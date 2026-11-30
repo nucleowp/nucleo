@@ -33,8 +33,19 @@ final class ScriptPolicy
         'wc-cart', 'wc-checkout', 'wc-cart-block*', 'wc-checkout-block*',
     ];
 
-    /** WordPress registra jquery-migrate senza dipendenze: senza questa voce resterebbe attivo senza jQuery. */
-    private const IMPLICIT_DEPS = ['jquery-migrate' => ['jquery-core']];
+    /**
+     * Dipendenze che la coda di WordPress non dichiara: handle => script che usa senza averli tra le deps.
+     * - jquery-migrate è registrato senza dipendenze: senza questa voce resterebbe attivo senza jQuery.
+     * - wc-single-product usa le librerie della galleria (anche con gli handle di WooCommerce precedenti al prefisso wc-),
+     *   ma dichiara solo jquery: con PhotoSwipeUI_Default ritardato, il clic sulla lente fatto come primo gesto dà errore.
+     */
+    private const IMPLICIT_DEPS = [
+        'jquery-migrate' => ['jquery-core'],
+        'wc-single-product' => [
+            'wc-flexslider', 'wc-photoswipe', 'wc-photoswipe-ui-default', 'wc-zoom',
+            'flexslider', 'photoswipe', 'photoswipe-ui-default', 'zoom',
+        ],
+    ];
 
     public static function isProtected(string $handle): bool
     {

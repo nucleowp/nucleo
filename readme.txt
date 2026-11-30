@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.9
+Stable tag: 0.5.10
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,6 +52,14 @@ Pages built with Nucleo work with any theme: Nucleo fills the content area of th
 = What is the difference with the Pro version? =
 
 The Pro version adds WooCommerce, multilingual sites, popups, the CSS purger, the asset audit and starter kits. See [plans and pricing](https://nucleowp.dev/en/pro/).
+
+== Screenshots ==
+
+1. The visual editor: page structure, live preview and the settings of the selected element.
+2. AI agents: the MCP server URL and the steps to connect an MCP client.
+3. Design system: color tokens with a contrast check and a live preview.
+4. A published page: static HTML and CSS, here with the Nucleo Canvas theme.
+5. Overview: site status, average SEO score and quick actions.
 
 == External services ==
 
@@ -114,6 +122,11 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.10 =
+
+* Fixed: On the WooCommerce product page, with JavaScript delayed until the first interaction, a click on the gallery magnifier opens the lightbox even when it is the visitor's first interaction. Before, that click was lost.
+* Other: Updates to the website, the plugin listing and the documentation, for the new guides and the screenshots.
 
 = 0.5.9 =
 
