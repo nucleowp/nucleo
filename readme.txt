@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.11
+Stable tag: 0.5.12
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -123,11 +123,15 @@ The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (
 
 == Changelog ==
 
+= 0.5.12 =
+
+* Other: Publishes 0.5.11 on the website, with a corrected changelog. No code changes.
+
 = 0.5.11 =
 
 * New: The Nucleo Canvas theme lets the plugin print the header, footer and content layouts, which the plugin compiles and sanitizes. Nucleo Canvas 0.5.11 requires Nucleo 0.5.11.
-* Theme: Mobile menu with an accessible toggle button, desktop dropdown submenus that open with touch and keyboard, floated images contained in the text.
-* Theme: 404 page with search, archive and search titles, links to the previous and next post, styles for galleries, wide and full alignments, tables, quotes, code, comments and forms.
+* New: In the Nucleo Canvas theme, a mobile menu with an accessible toggle button, desktop dropdown submenus that open with touch and keyboard, floated images contained in the text.
+* Improved: In the Nucleo Canvas theme, a 404 page with search, archive and search titles, links to the previous and next post, styles for galleries, wide and full alignments, tables, quotes, code, comments and forms.
 * Other: Updates to the website and the theme documentation.
 
 = 0.5.10 =
