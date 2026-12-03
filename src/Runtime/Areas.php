@@ -97,6 +97,22 @@ final class Areas
         return self::$html[$area] ?? '';
     }
 
+    /**
+     * Stampa l'area per il tema e dice se c'era un layout. Il tema chiama questa funzione invece di stampare
+     * l'HTML da sé: la stampa resta nel plugin che lo compila e lo sanifica (schema di elementor_theme_do_location).
+     */
+    public static function output(string $area): bool
+    {
+        $html = self::render($area);
+        if ($html === '') {
+            return false;
+        }
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- HTML del layout compilato da Nucleo: testi e attributi escapati dal compilatore, slot dai renderer.
+        echo $html;
+
+        return true;
+    }
+
     /** Area esclusa dalla richiesta: documento con layout "none" o scelta "none" della pagina per quell'area. */
     public static function disabled(string $area): bool
     {
