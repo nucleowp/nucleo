@@ -125,7 +125,7 @@ final class ModelSet implements AbilityDefinition
      *
      * @param array{added: list<string>, removed: list<string>, changed: list<string>, destructive: list<array{id: string, reason: string}>} $diff
      */
-    private static function structureChanged(array $diff): bool
+    public static function structureChanged(array $diff): bool
     {
         foreach (['added', 'removed', 'changed'] as $bucket) {
             foreach ($diff[$bucket] as $id) {

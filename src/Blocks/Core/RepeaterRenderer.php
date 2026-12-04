@@ -13,6 +13,7 @@ use Nucleo\Blocks\Node;
 use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Content\ModelValidator;
 use Nucleo\Runtime\CardRenderer;
 use Nucleo\Runtime\Loop;
 use Nucleo\Schema\ValidationError;
@@ -49,14 +50,16 @@ final class RepeaterRenderer implements Renderer, DynamicRenderer, NodeValidator
         $field = $this->str($data['field'] ?? null, '');
         $template = is_array($data['template'] ?? null) ? $data['template'] : ['html' => '', 'slots' => []];
 
-        $post = Loop::post() ?? get_queried_object();
-        $rows = $post instanceof WP_Post && $field !== '' ? BindingResolver::rows($post->ID, $field) : null;
+        $rows = $field === '' ? null : self::rows($field);
         if ($rows === null || $rows === []) {
             return $empty === '' ? '' : '<p class="' . $class . '">' . esc_html($empty) . '</p>';
         }
 
         $items = '';
         foreach ($rows as $i => $row) {
+            if (!is_array($row)) {
+                continue;
+            }
             // index non sostituisce un sottocampo con lo stesso nome.
             $row += ['index' => (string) ($i + 1)];
             $card = CardRenderer::render($template, $row);
@@ -64,6 +67,23 @@ final class RepeaterRenderer implements Renderer, DynamicRenderer, NodeValidator
         }
 
         return '<' . $tag . ' class="' . $class . '">' . $items . '</' . $tag . '>';
+    }
+
+    /**
+     * Righe da ripetere. Dentro la riga di un altro nc/repeater, il sottoripetitore della riga; fuori, il campo del
+     * post corrente (scheda o richiesta).
+     *
+     * @return array<mixed>|null
+     */
+    private static function rows(string $field): ?array
+    {
+        $item = Loop::item();
+        if ($item !== null && array_key_exists($field, $item)) {
+            return is_array($item[$field]) ? $item[$field] : [];
+        }
+        $post = Loop::post() ?? get_queried_object();
+
+        return $post instanceof WP_Post ? BindingResolver::rows($post->ID, $field) : null;
     }
 
     public function validateNode(array $node, string $path): array
@@ -84,14 +104,18 @@ final class RepeaterRenderer implements Renderer, DynamicRenderer, NodeValidator
         }
         if (is_array($children[0] ?? null)) {
             array_push($errors, ...CardRules::errors($children[0], "$path/children/0"));
-            $nested = self::nestedRepeater($children[0], "$path/children/0");
-            if ($nested !== null) {
+            $deep = self::deepRepeater($children[0], "$path/children/0", 1);
+            if ($deep !== null) {
                 $errors[] = new ValidationError(
-                    $nested,
-                    __('nc/repeater inside a repeater row is not allowed: it would repeat the rows of the post again', 'nucleo'),
+                    $deep,
+                    sprintf(
+                        /* translators: %d: maximum number of nested repeater levels */
+                        __('nc/repeater nests at most %d levels: the content model has no repeater at the third level', 'nucleo'),
+                        ModelValidator::MAX_REPEATER_DEPTH,
+                    ),
                     'nc/repeater',
                     [],
-                    __('use one nc/repeater per repeater field, outside the other rows', 'nucleo'),
+                    __('inside a row, use nc/repeater only for a sub-repeater of that row, and not inside its rows', 'nucleo'),
                     'card_block_not_allowed',
                 );
             }
@@ -113,16 +137,20 @@ final class RepeaterRenderer implements Renderer, DynamicRenderer, NodeValidator
     }
 
     /**
-     * Percorso del primo nc/repeater nel sottoalbero della riga, null se non ce n'è.
+     * Percorso del primo nc/repeater oltre il secondo livello nel sottoalbero della riga, null se non ce n'è.
+     * $level conta i nc/repeater che contengono il nodo.
      * @param array<string,mixed> $node
      */
-    private static function nestedRepeater(array $node, string $path): ?string
+    private static function deepRepeater(array $node, string $path, int $level): ?string
     {
         if (($node['type'] ?? null) === 'nc/repeater') {
-            return "$path/type";
+            $level++;
+            if ($level > ModelValidator::MAX_REPEATER_DEPTH) {
+                return "$path/type";
+            }
         }
         foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $i => $child) {
-            $hit = is_array($child) ? self::nestedRepeater($child, "$path/children/$i") : null;
+            $hit = is_array($child) ? self::deepRepeater($child, "$path/children/$i", $level) : null;
             if ($hit !== null) {
                 return $hit;
             }

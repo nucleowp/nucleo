@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.14
+Stable tag: 0.5.15
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,20 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.15 =
+
+* New: Content types and taxonomies with public false stay in the Dashboard and Nucleo accepts them, with labels built on the type name ("Add Event").
+* New: File, date and time, time and rich text fields. Relation and file fields work inside repeaters too.
+* New: A repeater can hold another repeater, up to two levels, in the Dashboard, in content-upsert and in nc/repeater.
+* New: Binds of a file field give its URL, name, size and extension, also in repeater rows.
+* New: nucleo pull and nucleo push carry the content model in model/model.json, before terms and content. So do wp nucleo export and import.
+* New: mobileArrows in nc/menu shows an arrow beside each item of the mobile panel.
+* Improved: The Nucleo AI menu icon in the Dashboard is the Nucleo mark.
+* Improved: The error for a $param in style names the exact bind key.
+* Fixed: In the Dashboard, a relation in a repeater row added or moved by hand is saved under the right row.
+* Fixed: 63 missing Italian translations.
+* Other: Documentation updates.
 
 = 0.5.14 =
 

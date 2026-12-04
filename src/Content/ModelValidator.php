@@ -21,6 +21,9 @@ final class ModelValidator
 
     private const TAXONOMY_MAX = 32;
 
+    /** Livelli di ripetitore: un ripetitore può contenere un ripetitore, che non ne contiene altri. */
+    public const MAX_REPEATER_DEPTH = 2;
+
     /** @var array<string,mixed>|null */
     private ?array $schema = null;
 
@@ -156,7 +159,7 @@ final class ModelValidator
      * @param array{postType: array<string,true>, taxonomy: array<string,true>} $declared
      * @param list<ModelError> $errors
      */
-    private function checkField(array $field, string $path, array $declared, array &$errors): void
+    private function checkField(array $field, string $path, array $declared, array &$errors, int $depth = 0): void
     {
         if ($field['type'] === 'relation') {
             foreach ($field['postTypes'] ?? [] as $k => $slug) {
@@ -165,12 +168,17 @@ final class ModelValidator
         }
 
         if ($field['type'] === 'repeater') {
+            $depth++;
             foreach ($field['fields'] ?? [] as $k => $sub) {
                 $subPath = "$path/fields/$k";
-                if ($sub['type'] === 'repeater') {
-                    $errors[] = new ModelError('nested_repeater', $subPath, __('a repeater cannot contain another repeater', 'nucleo'));
+                if ($sub['type'] === 'repeater' && $depth >= self::MAX_REPEATER_DEPTH) {
+                    $errors[] = new ModelError('repeater_depth', $subPath, sprintf(
+                        /* translators: %d: maximum number of nested repeater levels */
+                        __('repeaters nest at most %d levels: a repeater inside a repeater cannot contain another repeater', 'nucleo'),
+                        self::MAX_REPEATER_DEPTH,
+                    ));
                 }
-                $this->checkField($sub, $subPath, $declared, $errors);
+                $this->checkField($sub, $subPath, $declared, $errors, $depth);
             }
         }
     }

@@ -19,6 +19,7 @@ final class FieldInput
         match ((string) ($field['type'] ?? 'text')) {
             'repeater' => self::repeater($field, $value, $name),
             'image' => self::image($field, $value, $name),
+            'file' => self::file($field, $value, $name),
             'relation' => self::relation($field, $value, $name),
             'boolean' => self::boolean($field, $value, $name),
             default => self::simple($field, $value, $name),
@@ -40,7 +41,8 @@ final class FieldInput
     {
         $type = (string) $field['type'];
 
-        if ($type === 'textarea') {
+        // Il richtext è una textarea: nessun wp_editor, l'HTML viene ripulito in FieldsMetaBox::clean.
+        if ($type === 'textarea' || $type === 'richtext') {
             echo '<textarea class="nc-field__input" name="' . esc_attr($name) . '"';
             self::requiredAttr($field);
             echo '>' . esc_textarea(self::text($value)) . '</textarea>';
@@ -56,6 +58,8 @@ final class FieldInput
 
         $inputType = match ($type) {
             'number', 'url', 'email', 'date' => $type,
+            'datetime' => 'datetime-local',
+            'time' => 'time',
             default => 'text',
         };
         echo '<input class="nc-field__input" type="' . esc_attr($inputType) . '" name="' . esc_attr($name) . '" value="' . esc_attr(self::text($value)) . '"';
@@ -128,6 +132,26 @@ final class FieldInput
         echo '<p class="nc-image__actions">';
         echo '<button type="button" class="nc-btn nc-btn--secondary nc-btn--small" data-action="choose">' . esc_html__('Choose', 'nucleo') . '</button> ';
         // Rimuovi compare solo quando c'è un'immagine (fields.js lo mostra e lo nasconde).
+        echo '<button type="button" class="nc-btn nc-btn--danger nc-btn--small" data-action="remove"' . ($id > 0 ? '' : ' hidden') . '>' . esc_html__('Remove', 'nucleo') . '</button>';
+        echo '</p>';
+        self::help($field);
+        echo '</fieldset>';
+    }
+
+    /** @param array<string,mixed> $field */
+    private static function file(array $field, mixed $value, string $name): void
+    {
+        $id = is_int($value) && $value > 0 ? $value : 0;
+        // Nessuna miniatura: si mostra il nome del file, estensione compresa.
+        $fileName = $id > 0 ? wp_basename((string) get_attached_file($id)) : '';
+
+        echo '<fieldset class="nc-field nc-file" data-name="' . esc_attr($name) . '">';
+        echo '<legend class="nc-field__label">' . esc_html(self::label($field)) . '</legend>';
+        echo '<input class="nc-file__input" type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr($id > 0 ? (string) $id : '') . '">';
+        echo '<p class="nc-file__name">' . esc_html($fileName) . '</p>';
+        echo '<p class="nc-file__actions">';
+        echo '<button type="button" class="nc-btn nc-btn--secondary nc-btn--small" data-action="choose">' . esc_html__('Choose', 'nucleo') . '</button> ';
+        // Rimuovi compare solo quando c'è un file (fields.js lo mostra e lo nasconde).
         echo '<button type="button" class="nc-btn nc-btn--danger nc-btn--small" data-action="remove"' . ($id > 0 ? '' : ' hidden') . '>' . esc_html__('Remove', 'nucleo') . '</button>';
         echo '</p>';
         self::help($field);

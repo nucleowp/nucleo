@@ -111,6 +111,8 @@ final class FieldsMetaBox
                 'empty' => __('No results.', 'nucleo'),
                 'mediaTitle' => __('Choose an image', 'nucleo'),
                 'mediaButton' => __('Use this image', 'nucleo'),
+                'fileTitle' => __('Choose a file', 'nucleo'),
+                'fileButton' => __('Use this file', 'nucleo'),
             ],
         ]);
 
@@ -205,6 +207,8 @@ final class FieldsMetaBox
 
         return match ($field['type'] ?? '') {
             'textarea' => sanitize_textarea_field($raw),
+            // Il richtext conserva l'HTML consentito: mai sanitize_text_field, che toglierebbe i tag.
+            'richtext' => wp_kses_post($raw),
             'url' => sanitize_url($raw),
             'email' => sanitize_email($raw),
             default => sanitize_text_field($raw),

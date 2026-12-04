@@ -220,6 +220,24 @@ html.nc-menu-locked {
     display: block;
   }
 
+  /* Freccia a destra sulle voci di primo livello, solo nel pannello mobile (nc/menu, mobileArrows). */
+  .nc-menu--offcanvas.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .nc-menu--offcanvas.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: auto;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+
   .nc-menu--offcanvas.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
     position: fixed;
     top: var(--nc-menu-top, 0);
@@ -335,6 +353,24 @@ html.nc-menu-locked {
     display: block;
   }
 
+  /* Freccia a destra sulle voci di primo livello, solo nel pannello mobile (nc/menu, mobileArrows). */
+  .nc-menu--offcanvas.nc-menu--bp-lg.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: auto;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: rotate(45deg);
+  }
+
   .nc-menu--offcanvas.nc-menu--bp-lg.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
     position: fixed;
     top: var(--nc-menu-top, 0);
@@ -448,6 +484,24 @@ html.nc-menu-locked {
 
   .nc-menu--offcanvas.nc-menu--bp-xl.is-ready .nc-menu__extra {
     display: block;
+  }
+
+  /* Freccia a destra sulle voci di primo livello, solo nel pannello mobile (nc/menu, mobileArrows). */
+  .nc-menu--offcanvas.nc-menu--bp-xl.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+    content: "";
+    flex: none;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-left: auto;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    transform: rotate(45deg);
   }
 
   .nc-menu--offcanvas.nc-menu--bp-xl.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {

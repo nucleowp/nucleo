@@ -137,7 +137,8 @@ final class BindFields implements AbilityDefinition
     }
 
     /**
-     * Campi del modello dei contenuti per il tipo. Un ripetitore dà una voce per sottocampo, con indice 0.
+     * Campi del modello dei contenuti per il tipo. Un ripetitore dà una voce per sottocampo, con indice 0; un
+     * sottoripetitore scende di un altro livello (ripetitore.0.sottoripetitore.0.sottocampo).
      *
      * @return list<array{source: string, key: string, label: string}>
      */
@@ -146,16 +147,57 @@ final class BindFields implements AbilityDefinition
         $fields = [];
         foreach (self::modelFields($postType) as $field) {
             if ($field['type'] !== 'repeater') {
-                $fields[] = ['source' => 'nucleo', 'key' => $field['key'], 'label' => $field['label']];
+                $fields = array_merge($fields, self::nucleoField($field, $field['key'], $field['label']));
                 continue;
             }
-            foreach ($field['fields'] ?? [] as $sub) {
-                $fields[] = [
-                    'source' => 'nucleo',
-                    'key' => $field['key'] . '.0.' . $sub['key'],
-                    'label' => $field['label'] . ' / ' . $sub['label'],
-                ];
+            $fields = array_merge($fields, self::repeaterFields($field, $field['key'], $field['label']));
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Voci dei sottocampi di un ripetitore, con indice 0.
+     *
+     * @param array<string,mixed> $repeater
+     * @return list<array{source: string, key: string, label: string}>
+     */
+    private static function repeaterFields(array $repeater, string $key, string $label): array
+    {
+        $fields = [];
+        foreach (is_array($repeater['fields'] ?? null) ? $repeater['fields'] : [] as $sub) {
+            if (!is_array($sub) || !is_string($sub['key'] ?? null) || !is_string($sub['type'] ?? null) || !is_string($sub['label'] ?? null)) {
+                continue;
             }
+            $subKey = $key . '.0.' . $sub['key'];
+            $subLabel = $label . ' / ' . $sub['label'];
+            if ($sub['type'] === 'repeater') {
+                $fields = array_merge($fields, self::repeaterFields($sub, $subKey, $subLabel));
+                continue;
+            }
+            $def = ['key' => $sub['key'], 'type' => $sub['type'], 'label' => $sub['label']];
+            $fields = array_merge($fields, self::nucleoField($def, $subKey, $subLabel));
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Voce di un campo del modello. Un campo file ne dà altre quattro: le parti dell'allegato (url, name, size, ext).
+     *
+     * @param array{key: string, type: string, label: string} $def
+     * @return list<array{source: string, key: string, label: string}>
+     */
+    private static function nucleoField(array $def, string $key, string $label): array
+    {
+        $fields = [['source' => 'nucleo', 'key' => $key, 'label' => $label]];
+        if ($def['type'] !== 'file') {
+            return $fields;
+        }
+
+        $parts = ['url' => __('URL', 'nucleo'), 'name' => __('File name', 'nucleo'), 'size' => __('Size', 'nucleo'), 'ext' => __('Extension', 'nucleo')];
+        foreach ($parts as $part => $name) {
+            $fields[] = ['source' => 'nucleo', 'key' => $key . '.' . $part, 'label' => $label . ' / ' . $name];
         }
 
         return $fields;

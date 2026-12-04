@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use InvalidArgumentException;
 use JsonException;
+use Nucleo\Abilities\Write\ModelSet;
 use Nucleo\Assets\RulesPublisher;
 use Nucleo\Compiler\DocumentService;
 use Nucleo\Compiler\Invalidator;
@@ -16,6 +17,9 @@ use Nucleo\Compiler\SaveOptions;
 use Nucleo\Compiler\SaveResult;
 use Nucleo\Compiler\TokensPublisher;
 use Nucleo\Content\ContentWriter;
+use Nucleo\Content\ModelDiff;
+use Nucleo\Content\ModelRegistrar;
+use Nucleo\Content\ModelRepository;
 use Nucleo\Content\TermItems;
 use Nucleo\Guide\RuleCodes;
 use Nucleo\Layout\LayoutConditions;
@@ -198,6 +202,53 @@ final class SiteImporter
         return sha1((string) wp_json_encode($set->toArray()));
     }
 
+    /**
+     * Il modello come model-set: unione con le parti salvate, validazione, diff, salvataggio e registrazione dei tipi.
+     * Una modifica distruttiva (dati salvati che si perderebbero) si rifiuta senza force; il dry-run valida e basta.
+     */
+    private function model(string $json): void
+    {
+        $data = $this->decode('model/model.json', $json);
+        if ($data === null) {
+            return;
+        }
+
+        ['model' => $model, 'kept' => $kept] = ModelRepository::merge($data);
+        $errors = ModelRepository::explainKept(ModelRepository::validate($model), $kept);
+        if ($errors !== []) {
+            foreach ($errors as $error) {
+                $this->fail('model/model.json', ($error->path !== '' ? $error->path . ' ' : '') . $error->message, $error->code);
+            }
+
+            return;
+        }
+
+        $saved = ModelRepository::model();
+        $diff = ModelDiff::between($saved, $model, ModelRepository::usage($saved));
+        if ($diff['destructive'] !== [] && !$this->forced('model/model.json')) {
+            $this->fail('model/model.json', sprintf(
+                /* translators: %s: comma-separated ids of destructive changes */
+                __('Destructive changes refused without force: %s.', 'nucleo'),
+                implode(', ', array_column($diff['destructive'], 'id')),
+            ));
+
+            return;
+        }
+
+        if ($this->dryRun) {
+            // Solo per questa richiesta: content/ e terms/ dello stesso import trovano i tipi nuovi.
+            ModelRegistrar::registerModel($model);
+
+            return;
+        }
+
+        ModelRepository::save($model);
+        if (ModelSet::structureChanged($diff)) {
+            ModelRegistrar::registerAll();
+            flush_rewrite_rules();
+        }
+    }
+
     /** @param array<string,string> $files */
     private function run(array $files): void
     {
@@ -217,6 +268,12 @@ final class SiteImporter
         if (isset($files['media/manifest.json'])) {
             $json = $files['media/manifest.json'];
             $this->guard('media/manifest.json', fn () => $this->manifest($json));
+        }
+
+        // Il modello prima di termini e contenuti: il contenuto di un tipo nuovo deve trovare il tipo registrato.
+        if (isset($files['model/model.json'])) {
+            $json = $files['model/model.json'];
+            $this->guard('model/model.json', fn () => $this->model($json));
         }
 
         if ($this->plannedTokens === null) {

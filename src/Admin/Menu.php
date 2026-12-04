@@ -83,15 +83,24 @@ final class Menu
     }
 
     /**
-     * Icona monocromatica 20x20 per il menu, in data URI: una A maiuscola fusa con una i minuscola.
-     * La diagonale della A scende fino alla base dell'asta della i. Il punto della i è quadrato,
-     * allineato in alto con la A e separato dall'asta da un taglio di 1 px.
+     * Icona monocromatica 20x20 per il menu, in data URI: il marchio a bolle (store/assets/icons/marchio),
+     * con gli anelli resi come riempimenti pari-dispari. WordPress ricolora solo fill, non stroke.
      */
     private static function icon(): string
     {
-        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20">'
-            . '<path fill="currentColor" d="M4.8 3H7V17H4.8Z M4.8 3H7.2L15.2 17H12.9Z M12.9 6.3H15.2V17H12.9Z'
-            . ' M5.9 10.8H11V12.7H5.9Z M12.9 3H15.2V5.3H12.9Z"/></svg>';
+        $ring = static fn (float $cx, float $cy, float $r): string => sprintf(
+            '<path fill="currentColor" fill-rule="evenodd" d="M%1$s %2$sa%3$s %3$s 0 1 0 %4$s 0a%3$s %3$s 0 1 0 -%4$s 0Z'
+            . 'M%5$s %2$sa%6$s %6$s 0 1 0 %7$s 0a%6$s %6$s 0 1 0 -%7$s 0Z"/>',
+            $cx - $r - 1,
+            $cy,
+            $r + 1,
+            2 * ($r + 1),
+            $cx - $r + 1,
+            $r - 1,
+            2 * ($r - 1)
+        );
+        $svg = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">'
+            . $ring(8.95, 13.75, 6.5) . $ring(17.55, 7.75, 4.0) . $ring(17.5, 16.85, 2.6) . '</svg>';
 
         return 'data:image/svg+xml;base64,' . base64_encode($svg);
     }

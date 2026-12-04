@@ -93,7 +93,7 @@
       "additionalProperties": false,
       "properties": {
         "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
-        "type": { "enum": ["text", "textarea", "number", "url", "email", "image", "date", "select", "boolean", "relation", "repeater"] },
+        "type": { "enum": ["text", "textarea", "number", "url", "email", "image", "file", "date", "datetime", "time", "richtext", "select", "boolean", "relation", "repeater"] },
         "label": { "$ref": "#/$defs/label" },
         "required": { "type": "boolean" },
         "translation": { "enum": ["translate", "copy", "ignore"] },

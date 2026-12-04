@@ -548,7 +548,15 @@ final class SectionExpander
             return null;
         }
         if (($ctx['types'][$name] ?? null) !== 'color') {
-            $this->err($st, $ctx['override'], $at, __('only color parameters can be used in style', 'nucleo'), $name, [], __('declare the parameter with type color, or use bind with source param', 'nucleo'));
+            // "/.../style/columns/lg" → "style.columns.lg": la chiave di bind che fa la stessa cosa.
+            $key = 'style.' . str_replace('/', '.', substr($at, strrpos($at, '/style/') + 7));
+            $fix = sprintf(
+                /* translators: 1: bind key, for example style.columns.lg; 2: parameter name. */
+                __('remove the reference and add to the node "bind": {"%1$s": {"source": "param", "field": "%2$s"}}; a color parameter can stay as $param', 'nucleo'),
+                $key,
+                $name,
+            );
+            $this->err($st, $ctx['override'], $at, __('only color parameters can be used in style', 'nucleo'), $name, [], $fix);
             return null;
         }
         $value = $ctx['scope'][$name];

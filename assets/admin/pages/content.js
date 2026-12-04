@@ -14,7 +14,8 @@
 		fieldGroups: () => __( 'Field groups', 'nucleo' ),
 	};
 	const SUPPORTS = [ 'title', 'editor', 'thumbnail', 'excerpt' ];
-	const SIMPLE_TYPES = [ 'text', 'textarea', 'number', 'url', 'email', 'image', 'date', 'select', 'boolean' ];
+	// Livelli di ripetitore, come ModelValidator::MAX_REPEATER_DEPTH: un ripetitore ne contiene uno, che non ne contiene altri.
+	const MAX_REPEATER_DEPTH = 2;
 
 	const { __ } = ( root.wp && root.wp.i18n ) || { __: ( text ) => text };
 
@@ -75,16 +76,25 @@
 		return [
 			[ 'text', __( 'Text', 'nucleo' ) ],
 			[ 'textarea', __( 'Textarea', 'nucleo' ) ],
+			[ 'richtext', __( 'Rich text', 'nucleo' ) ],
 			[ 'number', __( 'Number', 'nucleo' ) ],
 			[ 'url', __( 'URL', 'nucleo' ) ],
 			[ 'email', __( 'Email', 'nucleo' ) ],
 			[ 'image', __( 'Image', 'nucleo' ) ],
+			[ 'file', __( 'File', 'nucleo' ) ],
 			[ 'date', __( 'Date', 'nucleo' ) ],
+			[ 'datetime', __( 'Date and time', 'nucleo' ) ],
+			[ 'time', __( 'Time', 'nucleo' ) ],
 			[ 'select', __( 'Select', 'nucleo' ) ],
 			[ 'boolean', __( 'Boolean', 'nucleo' ) ],
 			[ 'relation', __( 'Relation', 'nucleo' ) ],
 			[ 'repeater', __( 'Repeater', 'nucleo' ) ],
 		].map( ( [ value, label ] ) => ( { value, label } ) );
+	}
+
+	/** Tipi per un campo dentro depth ripetitori: al livello massimo il ripetitore non c'è. */
+	function fieldTypesAt( depth ) {
+		return fieldTypes().filter( ( t ) => t.value !== 'repeater' || depth < MAX_REPEATER_DEPTH );
 	}
 
 	/** Serializzazione con chiavi ordinate: due modelli uguali nel contenuto danno lo stesso testo. */
@@ -270,7 +280,7 @@
 		return str( item.id ) + ' · ' + ( loc.taxonomy || loc.postType || '' ) + ' · ' + ( item.fields || [] ).length + ' ' + __( 'fields', 'nucleo' );
 	}
 
-	const api = { emptyModel, slugify, pathLabel, fieldTypes, isDirty, moveItem };
+	const api = { emptyModel, slugify, pathLabel, fieldTypes, fieldTypesAt, isDirty, moveItem };
 
 	const el = root.wp && root.wp.element;
 	if ( el ) {
@@ -434,10 +444,10 @@
 				h( CheckField, { label: __( 'Public', 'nucleo' ), checked: t.public, onChange: ( v ) => set( { public: v } ) } ) );
 		}
 
-		/** Un campo del gruppo. Il ripetitore ospita sottocampi di tipo semplice (un livello solo). */
-		function FieldCard( { field: f, index, count, postTypes, nested, groupId, usage, onChange, onRemove, onMove } ) {
-			const types = fieldTypes().filter( ( t ) => ! nested || SIMPLE_TYPES.includes( t.value ) );
-			const n = ! nested && groupId && usage && usage.fields ? usage.fields[ groupId + '/' + f.key ] : undefined;
+		/** Un campo del gruppo, dentro depth ripetitori. Il ripetitore ospita sottocampi, al secondo livello senza ripetitori. */
+		function FieldCard( { field: f, index, count, postTypes, depth, groupId, usage, onChange, onRemove, onMove } ) {
+			const types = fieldTypesAt( depth );
+			const n = depth === 0 && groupId && usage && usage.fields ? usage.fields[ groupId + '/' + f.key ] : undefined;
 			const type = f.type;
 			return h( UI.Card, {
 				title: str( f.label ) || str( f.key ) || __( 'New field', 'nucleo' ),
@@ -493,14 +503,14 @@
 						fields: f.fields || [],
 						onChange: ( v ) => onChange( { ...f, fields: v } ),
 						postTypes,
-						nested: true,
+						depth: depth + 1,
 						groupId,
 						usage,
 					} ) ) );
 		}
 
 		/** Elenco dei campi di un gruppo (o dei sottocampi), con aggiunta. */
-		function FieldsEditor( { fields, onChange, postTypes, nested, groupId, usage } ) {
+		function FieldsEditor( { fields, onChange, postTypes, depth, groupId, usage } ) {
 			return h( 'div', { className: 'nc-stack' },
 				fields.map( ( f, i ) => h( FieldCard, {
 					key: i,
@@ -508,7 +518,7 @@
 					index: i,
 					count: fields.length,
 					postTypes,
-					nested,
+					depth,
 					groupId,
 					usage,
 					onChange: ( nf ) => onChange( fields.map( ( x, j ) => ( j === i ? nf : x ) ) ),
@@ -519,7 +529,7 @@
 					type: 'button',
 					className: 'nc-btn nc-btn--secondary nc-btn--small',
 					onClick: () => onChange( [ ...fields, emptyField() ] ),
-				}, nested ? __( 'Add subfield', 'nucleo' ) : __( 'Add field', 'nucleo' ) ) ) );
+				}, depth > 0 ? __( 'Add subfield', 'nucleo' ) : __( 'Add field', 'nucleo' ) ) ) );
 		}
 
 		function GroupModal( { initial, isNew, draftModel, usage, onDone, onClose } ) {
@@ -575,7 +585,7 @@
 					fields: g.fields,
 					onChange: ( fields ) => set( { fields } ),
 					postTypes: draftModel.postTypes,
-					nested: false,
+					depth: 0,
 					groupId: g.id,
 					usage,
 				} ) );

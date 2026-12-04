@@ -22,9 +22,18 @@ final class ModelRegistrar
     public static function registerAll(): void
     {
         $model = self::current();
-        if ($model === null) {
-            return;
+        if ($model !== null) {
+            self::registerModel($model);
         }
+    }
+
+    /**
+     * Registra tipi, tassonomie e meta di un modello dato: anche il dry-run di un import, solo per la richiesta in corso.
+     *
+     * @param array<string,mixed> $model
+     */
+    public static function registerModel(array $model): void
+    {
 
         foreach ($model['postTypes'] ?? [] as $postType) {
             if (!post_type_exists($postType['slug'])) {
@@ -86,20 +95,29 @@ final class ModelRegistrar
     }
 
     /**
+     * Visibilità: il tipo è sempre visibile nell'amministrazione; se non è pubblico non è nei menu, nella ricerca né interrogabile.
+     *
      * @param array<string,mixed> $type
      * @return array<string,mixed>
      */
     private static function postTypeArgs(array $type): array
     {
+        $public = $type['public'] ?? true;
         $args = [
             'label' => $type['plural'],
-            'labels' => ['name' => $type['plural'], 'singular_name' => $type['singular']],
-            'public' => $type['public'] ?? true,
+            'labels' => self::postTypeLabels($type['singular'], $type['plural']),
+            'public' => $public,
+            'show_ui' => true,
             'has_archive' => $type['hasArchive'] ?? false,
             'rewrite' => ['slug' => ($type['rewrite'] ?? '') ?: $type['slug']],
             'supports' => $type['supports'] ?? ['title'],
             'show_in_rest' => true,
         ];
+        if (!$public) {
+            $args['show_in_nav_menus'] = false;
+            $args['publicly_queryable'] = false;
+            $args['exclude_from_search'] = true;
+        }
         if (isset($type['icon'])) {
             $args['menu_icon'] = $type['icon'];
         }
@@ -113,13 +131,126 @@ final class ModelRegistrar
      */
     private static function taxonomyArgs(array $taxonomy): array
     {
-        return [
+        $public = $taxonomy['public'] ?? true;
+        $args = [
             'label' => $taxonomy['plural'],
-            'labels' => ['name' => $taxonomy['plural'], 'singular_name' => $taxonomy['singular']],
+            'labels' => self::taxonomyLabels($taxonomy['singular'], $taxonomy['plural']),
             'hierarchical' => $taxonomy['hierarchical'] ?? false,
-            'public' => $taxonomy['public'] ?? true,
+            'public' => $public,
+            'show_ui' => true,
             'rewrite' => ['slug' => $taxonomy['slug']],
             'show_in_rest' => true,
+        ];
+        if (!$public) {
+            $args['show_in_nav_menus'] = false;
+            $args['publicly_queryable'] = false;
+            $args['exclude_from_search'] = true;
+        }
+
+        return $args;
+    }
+
+    /**
+     * Etichette neutre: nessuna concordanza di genere, solo il nome singolare e plurale del modello.
+     *
+     * @return array<string,string>
+     */
+    private static function postTypeLabels(string $singular, string $plural): array
+    {
+        return [
+            'name' => $plural,
+            'singular_name' => $singular,
+            'menu_name' => $plural,
+            'name_admin_bar' => $singular,
+            'add_new' => __('Add new', 'nucleo'),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'add_new_item' => sprintf(__('Add %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'new_item' => sprintf(__('New %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'edit_item' => sprintf(__('Edit %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'view_item' => sprintf(__('View %s', 'nucleo'), $singular),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'view_items' => sprintf(__('View %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'all_items' => sprintf(__('All %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'search_items' => sprintf(__('Search %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'not_found' => sprintf(__('No %s found', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'not_found_in_trash' => sprintf(__('No %s found in Trash', 'nucleo'), $plural),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'archives' => sprintf(__('%s archives', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'attributes' => sprintf(__('%s attributes', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'insert_into_item' => sprintf(__('Insert into %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'uploaded_to_this_item' => sprintf(__('Uploaded to this %s', 'nucleo'), $singular),
+            'featured_image' => __('Featured image', 'nucleo'),
+            'set_featured_image' => __('Set featured image', 'nucleo'),
+            'remove_featured_image' => __('Remove featured image', 'nucleo'),
+            'use_featured_image' => __('Use as featured image', 'nucleo'),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'filter_items_list' => sprintf(__('Filter %s list', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'items_list_navigation' => sprintf(__('%s list navigation', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'items_list' => sprintf(__('%s list', 'nucleo'), $plural),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'item_published' => sprintf(__('%s published.', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'item_updated' => sprintf(__('%s updated.', 'nucleo'), $singular),
+        ];
+    }
+
+    /**
+     * @return array<string,string>
+     */
+    private static function taxonomyLabels(string $singular, string $plural): array
+    {
+        return [
+            'name' => $plural,
+            'singular_name' => $singular,
+            'menu_name' => $plural,
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'all_items' => sprintf(__('All %s', 'nucleo'), $plural),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'edit_item' => sprintf(__('Edit %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'view_item' => sprintf(__('View %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'update_item' => sprintf(__('Update %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'add_new_item' => sprintf(__('Add %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'new_item_name' => sprintf(__('New %s name', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'parent_item' => sprintf(__('Parent %s', 'nucleo'), $singular),
+            /* translators: %s: singular name of the content type or taxonomy, from the content model. */
+            'parent_item_colon' => sprintf(__('Parent %s:', 'nucleo'), $singular),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'search_items' => sprintf(__('Search %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'popular_items' => sprintf(__('Popular %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'separate_items_with_commas' => sprintf(__('Separate %s with commas', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'add_or_remove_items' => sprintf(__('Add or remove %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'choose_from_most_used' => sprintf(__('Choose from the most used %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'not_found' => sprintf(__('No %s found', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'no_terms' => sprintf(__('No %s', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'items_list_navigation' => sprintf(__('%s list navigation', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'items_list' => sprintf(__('%s list', 'nucleo'), $plural),
+            /* translators: %s: plural name of the content type or taxonomy, from the content model. */
+            'back_to_items' => sprintf(__('Back to %s', 'nucleo'), $plural),
         ];
     }
 
@@ -150,7 +281,7 @@ final class ModelRegistrar
         return match ($field['type']) {
             'number' => ['type' => 'number'],
             'boolean' => ['type' => 'boolean'],
-            'image' => ['type' => 'integer'],
+            'image', 'file' => ['type' => 'integer'],
             'relation' => $multiple ? ['type' => 'array', 'items' => ['type' => 'integer']] : ['type' => 'integer'],
             'select' => $multiple ? ['type' => 'array', 'items' => ['type' => 'string']] : ['type' => 'string'],
             'repeater' => ['type' => 'array', 'items' => ['type' => 'object']],

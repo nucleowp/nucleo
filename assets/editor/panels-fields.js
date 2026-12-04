@@ -131,6 +131,50 @@
 		);
 	}
 
+	/* Come ImageControl, ma senza filtro sul tipo e con il nome del file al posto dell'anteprima. */
+	function FileControl( { label, value, onChange } ) {
+		const [ current, setCurrent ] = useState( { id: 0, file: '' } );
+
+		useEffect( () => {
+			let live = true;
+			if ( ! value ) {
+				return undefined;
+			}
+			wp.apiFetch( { path: '/wp/v2/media/' + value } ).then( ( m ) => {
+				if ( live ) {
+					setCurrent( { id: value, file: m.source_url ? m.source_url.split( '/' ).pop() : '' } );
+				}
+			} ).catch( () => {} );
+			return () => {
+				live = false;
+			};
+		}, [ value ] );
+
+		const name = current.id === value ? current.file : '';
+
+		const pick = () => {
+			const frame = wp.media( {
+				title: label,
+				multiple: false,
+				button: { text: __( 'Use this file', 'nucleo' ) },
+			} );
+			frame.on( 'select', () => {
+				const att = frame.state().get( 'selection' ).first().toJSON();
+				onChange( att.id );
+				setCurrent( { id: att.id, file: att.filename || '' } );
+			} );
+			frame.open();
+		};
+
+		return h( 'fieldset', { className: 'nucleo-editor__group' },
+			h( 'legend', null, label ),
+			h( 'p', null, name || ( value ? 'ID ' + value : __( 'No file selected.', 'nucleo' ) ) ),
+			h( Button, { variant: 'secondary', size: 'small', onClick: pick }, value ? __( 'Replace file', 'nucleo' ) : __( 'Choose file', 'nucleo' ) ),
+			' ',
+			value && h( Button, { variant: 'link', isDestructive: true, onClick: () => onChange( null ) }, __( 'Remove', 'nucleo' ) )
+		);
+	}
+
 	function RelationControl( { label, field, value, onChange } ) {
 		const multiple = !! field.multiple;
 		const chosen = multiple ? ( Array.isArray( value ) ? value : [] ) : ( value ? [ value ] : [] );
@@ -235,6 +279,7 @@
 		const label = field.label || field.key;
 		switch ( field.type ) {
 			case 'textarea':
+			case 'richtext':
 				return h( TextareaControl, { label, value: value || '', onChange } );
 			case 'number':
 				return h( TextControl, {
@@ -248,6 +293,10 @@
 				} );
 			case 'date':
 				return h( TextControl, { label, type: 'date', value: value || '', onChange: ( v ) => onChange( v || null ) } );
+			case 'datetime':
+				return h( TextControl, { label, type: 'datetime-local', value: value || '', onChange: ( v ) => onChange( v || null ) } );
+			case 'time':
+				return h( TextControl, { label, type: 'time', value: value || '', onChange: ( v ) => onChange( v || null ) } );
 			case 'select': {
 				const options = ( field.options || [] ).map( ( o ) => ( { label: o.label || String( o.value ), value: String( o.value ) } ) );
 				if ( field.multiple ) {
@@ -270,6 +319,8 @@
 				return h( ToggleControl, { label, checked: !! value, onChange } );
 			case 'image':
 				return h( ImageControl, { label, value, onChange } );
+			case 'file':
+				return h( FileControl, { label, value, onChange } );
 			case 'relation':
 				return h( RelationControl, { label, field, value, onChange } );
 			case 'repeater':

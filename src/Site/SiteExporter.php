@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Assets\RulesPublisher;
 use Nucleo\Content\ContentReader;
+use Nucleo\Content\ModelRepository;
 use Nucleo\Content\TermItems;
 use Nucleo\Services;
 use Nucleo\Support\Optional;
@@ -91,6 +92,12 @@ final class SiteExporter
 
         $files['rules/assets.json'] = self::json(RulesPublisher::rules());
         $files['media/manifest.json'] = self::json($media);
+
+        // Il modello dei contenuti solo se ha almeno un tipo, una tassonomia o un gruppo di campi.
+        $model = ModelRepository::model();
+        if ($model['postTypes'] !== [] || $model['taxonomies'] !== [] || $model['fieldGroups'] !== []) {
+            $files['model/model.json'] = self::json($model);
+        }
 
         // Un file per menu: il nome del file è lo slug del menu, che è anche la chiave per ritrovarlo all'import.
         foreach (Menus::export($skipped) as $slug => $menu) {

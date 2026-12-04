@@ -67,11 +67,17 @@ final class VisibilitySlot implements DynamicRenderer
         if (BindSlot::read($source, $field) !== '') {
             return true;
         }
+        // Sottoripetitore della riga corrente di nc/repeater: pieno se ha almeno una riga.
+        if ($source === 'item') {
+            $rows = Loop::item()[$field] ?? null;
+
+            return is_array($rows) && array_filter($rows, 'is_array') !== [];
+        }
         if ($source !== 'nucleo') {
             return false;
         }
 
-        // Ripetitore: pieno se ha almeno una riga. Campo non ripetitore (null) = vuoto.
+        // Ripetitore, anche annidato (programma.0.relatori): pieno se ha almeno una riga. Campo non ripetitore (null) = vuoto.
         $postId = Loop::post()->ID ?? get_queried_object_id();
 
         return (BindingResolver::rowCount($postId, $field) ?? 0) > 0;

@@ -7,7 +7,7 @@ namespace Nucleo\Content;
 defined('ABSPATH') || exit;
 
 /**
- * Riferimenti simbolici dei campi image e relation (docs/contracts/content-items.md).
+ * Riferimenti simbolici dei campi image, file e relation (docs/contracts/content-items.md).
  * Scrittura: simbolo → ID. Lettura: ID → simbolo. Gli errori sono array { code, path, message }, aggiunti per riferimento.
  *
  * $media: mappa file → URL dal manifest. $pending: simboli che il push creerà (si tolgono solo con $dryRun).
@@ -222,7 +222,7 @@ final class ContentRefs
         if ($field['type'] === 'repeater') {
             return [true, $this->importRows($field, $value, $path, $errors)];
         }
-        if (!in_array($field['type'], ['image', 'relation'], true)) {
+        if (!in_array($field['type'], ['image', 'file', 'relation'], true)) {
             return [true, $value];
         }
 
@@ -254,7 +254,7 @@ final class ContentRefs
         if ((!is_string($input) && !is_int($input)) || (is_string($input) && trim($input) === '')) {
             return $input;
         }
-        if ($field['type'] === 'image') {
+        if (in_array($field['type'], ['image', 'file'], true)) {
             return $this->attachment($input, $path, $errors);
         }
 
@@ -358,11 +358,11 @@ final class ContentRefs
                 $value,
             );
         }
-        if (!in_array($field['type'], ['image', 'relation'], true)) {
+        if (!in_array($field['type'], ['image', 'file', 'relation'], true)) {
             return $value;
         }
 
-        $ref = static fn (int $id): string|int => $field['type'] === 'image' ? self::attachmentRef($id) : self::postRef($id);
+        $ref = static fn (int $id): string|int => in_array($field['type'], ['image', 'file'], true) ? self::attachmentRef($id) : self::postRef($id);
         if (is_array($value)) {
             return array_map(static fn (mixed $id): mixed => is_int($id) ? $ref($id) : $id, $value);
         }

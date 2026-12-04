@@ -1,36 +1,65 @@
 /**
- * Campi dei contenuti e dei termini: righe del ripetitore, immagine (wp.media), relazione (/wp/v2/search).
+ * Campi dei contenuti e dei termini: righe del ripetitore, immagine e file (wp.media), relazione (/wp/v2/search).
  * Nessuna dipendenza oltre wp.media. Configurazione da wp_localize_script: nucleoFields.
  */
 ( function () {
 	'use strict';
 
-	const cfg = window.nucleoFields || {};
+	const cfg = ( typeof window !== 'undefined' && window.nucleoFields ) || {};
 	const i18n = cfg.i18n || {};
 
-	/* Numera le righe in ordine (0, 1, 2…): PHP legge il ripetitore come lista. */
+	/* Cambia solo l'indice della riga nel nome: base[3][campo] diventa base[i][campo]. */
+	function rowName( name, base, i ) {
+		const head = base + '[';
+		if ( ! name || name.indexOf( head ) !== 0 ) {
+			return name;
+		}
+		const end = name.indexOf( ']', head.length );
+		if ( end < 0 ) {
+			return name;
+		}
+		return head + String( i ) + name.slice( end );
+	}
+
+	/*
+	 * Rinomina con l'indice i della riga i campi sotto root, anche quelli di un sottoripetitore (righe, data-name e
+	 * template): rowName cambia solo l'indice che segue base, quello di questo livello.
+	 */
+	function renameIn( root, base, i ) {
+		root.querySelectorAll( '[name]' ).forEach( ( el ) => {
+			el.name = rowName( el.name, base, i );
+		} );
+		root.querySelectorAll( '.nc-relation, .nc-file, .nc-repeater' ).forEach( ( el ) => {
+			el.dataset.name = rowName( el.dataset.name, base, i );
+		} );
+		root.querySelectorAll( 'template' ).forEach( ( t ) => renameIn( t.content, base, i ) );
+	}
+
+	/*
+	 * Numera le righe in ordine (0, 1, 2…): PHP legge il ripetitore come lista. I selettori :scope > restano su
+	 * questo ripetitore: un sottoripetitore nella riga ha righe e pulsanti propri.
+	 */
 	function renumber( repeater ) {
-		const rowsEl = repeater.querySelector( '.nc-repeater__rows' );
+		const base = repeater.dataset.name || '';
+		const rowsEl = repeater.querySelector( ':scope > .nc-repeater__rows' );
 		const rows = Array.from( rowsEl.children );
 		rows.forEach( ( row, i ) => {
-			row.querySelectorAll( '[name]' ).forEach( ( el ) => {
-				el.name = el.name.replace( /\[(\d+|__i__)\]/, '[' + i + ']' );
-			} );
-			row.querySelector( '[data-action="up"]' ).disabled = i === 0;
-			row.querySelector( '[data-action="down"]' ).disabled = i === rows.length - 1;
+			renameIn( row, base, i );
+			row.querySelector( ':scope > .nc-repeater__actions > [data-action="up"]' ).disabled = i === 0;
+			row.querySelector( ':scope > .nc-repeater__actions > [data-action="down"]' ).disabled = i === rows.length - 1;
 		} );
 
 		const max = parseInt( repeater.dataset.max, 10 );
-		repeater.querySelector( '[data-action="add"]' ).disabled = ! isNaN( max ) && rows.length >= max;
+		repeater.querySelector( ':scope > p > [data-action="add"]' ).disabled = ! isNaN( max ) && rows.length >= max;
 	}
 
 	function addRow( repeater ) {
-		const rowsEl = repeater.querySelector( '.nc-repeater__rows' );
+		const rowsEl = repeater.querySelector( ':scope > .nc-repeater__rows' );
 		const max = parseInt( repeater.dataset.max, 10 );
 		if ( ! isNaN( max ) && rowsEl.children.length >= max ) {
 			return;
 		}
-		const template = repeater.querySelector( 'template.nc-repeater__template' );
+		const template = repeater.querySelector( ':scope > template.nc-repeater__template' );
 		rowsEl.append( template.content.cloneNode( true ) );
 		renumber( repeater );
 		const row = rowsEl.lastElementChild;
@@ -71,6 +100,35 @@
 	function clearImage( box ) {
 		box.querySelector( '.nc-image__input' ).value = '';
 		box.querySelector( '.nc-image__preview' ).replaceChildren();
+		box.querySelector( '[data-action="remove"]' ).hidden = true;
+	}
+
+	/* Come chooseImage, ma senza filtro sul tipo: il file può essere di qualunque tipo. */
+	function chooseFile( box ) {
+		if ( ! window.wp || ! wp.media ) {
+			return;
+		}
+		const frame = wp.media( {
+			title: i18n.fileTitle || '',
+			button: { text: i18n.fileButton || '' },
+			multiple: false,
+		} );
+		frame.on( 'select', () => {
+			const attachment = frame.state().get( 'selection' ).first().toJSON();
+			setFile( box, attachment );
+		} );
+		frame.open();
+	}
+
+	function setFile( box, attachment ) {
+		box.querySelector( '.nc-file__input' ).value = String( attachment.id );
+		box.querySelector( '.nc-file__name' ).textContent = attachment.filename || '';
+		box.querySelector( '[data-action="remove"]' ).hidden = false;
+	}
+
+	function clearFile( box ) {
+		box.querySelector( '.nc-file__input' ).value = '';
+		box.querySelector( '.nc-file__name' ).textContent = '';
 		box.querySelector( '[data-action="remove"]' ).hidden = true;
 	}
 
@@ -153,6 +211,12 @@
 		results.hidden = false;
 	}
 
+	// In Node (test) si esporta solo renumber; nel browser il modulo collega gli eventi.
+	if ( typeof module !== 'undefined' && module.exports ) {
+		module.exports = { renumber };
+		return;
+	}
+
 	document.addEventListener( 'click', ( event ) => {
 		const button = event.target.closest( 'button[data-action]' );
 		if ( ! button ) {
@@ -167,6 +231,17 @@
 				chooseImage( image );
 			} else if ( action === 'remove' ) {
 				clearImage( image );
+			}
+			return;
+		}
+
+		const file = button.closest( '.nc-file' );
+		if ( file ) {
+			event.preventDefault();
+			if ( action === 'choose' ) {
+				chooseFile( file );
+			} else if ( action === 'remove' ) {
+				clearFile( file );
 			}
 			return;
 		}

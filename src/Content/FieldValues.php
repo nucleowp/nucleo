@@ -159,7 +159,7 @@ final class FieldValues
         return match ($field['type']) {
             'number' => is_numeric($raw) ? $raw + 0 : null,
             'boolean' => (bool) $raw,
-            'image' => (int) $raw,
+            'image', 'file' => (int) $raw,
             'relation' => $many ? array_map('intval', (array) $raw) : (int) $raw,
             'select' => $many ? array_map('strval', (array) $raw) : (string) $raw,
             'repeater' => (array) $raw,
@@ -221,9 +221,13 @@ final class FieldValues
             'url' => is_string($input) ? self::url($input) : null,
             'email' => is_string($input) && is_email(trim($input)) ? trim($input) : null,
             'date' => is_string($input) && self::isDate($input) ? $input : null,
+            'datetime' => is_string($input) && self::isDateTime($input) ? $input : null,
+            'time' => is_string($input) && self::isTime($input) ? $input : null,
+            'richtext' => is_string($input) ? wp_kses_post($input) : null,
             'number' => self::number($field, $input),
             'boolean' => self::boolean($input),
             'image' => self::image($input),
+            'file' => self::file($input),
             'relation' => self::relation($field, $input),
             'select' => self::option($field, $input),
             default => null,
@@ -348,6 +352,14 @@ final class FieldValues
         return $id !== null && wp_attachment_is_image($id) ? $id : null;
     }
 
+    /** Un allegato qualsiasi, non solo immagini. */
+    private static function file(mixed $input): ?int
+    {
+        $id = self::id($input);
+
+        return $id !== null && get_post_type($id) === 'attachment' ? $id : null;
+    }
+
     /** @param array<string,mixed> $field */
     private static function relation(array $field, mixed $input): ?int
     {
@@ -391,6 +403,20 @@ final class FieldValues
         $date = \DateTimeImmutable::createFromFormat('!Y-m-d', $value);
 
         return $date !== false && $date->format('Y-m-d') === $value;
+    }
+
+    private static function isDateTime(string $value): bool
+    {
+        $date = \DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $value);
+
+        return $date !== false && $date->format('Y-m-d\TH:i') === $value;
+    }
+
+    private static function isTime(string $value): bool
+    {
+        $time = \DateTimeImmutable::createFromFormat('!H:i', $value);
+
+        return $time !== false && $time->format('H:i') === $value;
     }
 
     /** Il bool si salva come '1' o '0': false scritto così com'è diventerebbe '' (meta vuoto). */

@@ -20,6 +20,9 @@ use WP_Term;
  */
 final class BindingResolver
 {
+    /** Parti di un allegato del campo file: "campo.url", "campo.name", "campo.size", "campo.ext". */
+    private const FILE_PARTS = ['url', 'name', 'size', 'ext'];
+
     public static function value(string $source, string $field, int $postId): ?string
     {
         if (!self::metaReadable($source, $field, $postId)) {
@@ -233,8 +236,32 @@ final class BindingResolver
         return (string) (int) $wp_query->found_posts;
     }
 
-    /** Campo del modello dei contenuti: "chiave" oppure "ripetitore.indice.sottocampo" (indice da 0). */
+    /**
+     * Campo del modello dei contenuti: "chiave", "ripetitore.indice.sottocampo" (indice da 0) o, per un ripetitore
+     * annidato, "ripetitore.indice.sottoripetitore.indice.sottocampo". Un campo file accetta in coda la parte (".url").
+     */
     private static function nucleo(string $field, int $postId): ?string
+    {
+        $found = self::locate($postId, $field);
+        if ($found === null) {
+            return null;
+        }
+        [$def, $raw, $rest] = $found;
+
+        if ($rest === []) {
+            return self::nucleoValue($def, $raw);
+        }
+
+        return count($rest) === 1 && $def['type'] === 'file' ? self::fileValue($raw, $rest[0]) : null;
+    }
+
+    /**
+     * Definizione e valore grezzo del campo indicato dal percorso, più le parti che restano (la parte di un file).
+     * Ogni coppia indice.sottocampo scende di un livello nelle righe. Null se il campo, la riga o il sottocampo mancano.
+     *
+     * @return array{0: array{key: string, type: string, label: string, options?: list<array{value: string, label: string}>, fields?: list<array{key: string, type: string, label: string, options?: list<array{value: string, label: string}>}>}, 1: mixed, 2: list<string>}|null
+     */
+    private static function locate(int $postId, string $field): ?array
     {
         $postType = get_post_type($postId);
         if ($postType === false) {
@@ -248,27 +275,27 @@ final class BindingResolver
         }
         $raw = get_post_meta($postId, $parts[0], true);
 
-        if (count($parts) === 1) {
-            return self::nucleoValue($def, $raw);
-        }
-        if (count($parts) !== 3 || $def['type'] !== 'repeater' || !ctype_digit($parts[1]) || !is_array($raw)) {
-            return null;
+        $rest = array_slice($parts, 1);
+        while (count($rest) >= 2 && $def['type'] === 'repeater' && ctype_digit($rest[0])) {
+            $row = is_array($raw) ? ($raw[(int) $rest[0]] ?? null) : null;
+            $sub = self::subField($def, $rest[1]);
+            if ($sub === null || !is_array($row) || !array_key_exists($rest[1], $row)) {
+                return null;
+            }
+            $def = $sub;
+            $raw = $row[$rest[1]];
+            $rest = array_slice($rest, 2);
         }
 
-        $row = $raw[(int) $parts[1]] ?? null;
-        $sub = self::subField($def, $parts[2]);
-        if ($sub === null || !is_array($row) || !array_key_exists($parts[2], $row)) {
-            return null;
-        }
-
-        return self::nucleoValue($sub, $row[$parts[2]]);
+        return [$def, $raw, $rest];
     }
 
     /**
-     * Righe di un ripetitore del modello: ogni riga è sottocampo → testo, come nucleoValue. Null se il campo non è
+     * Righe di un ripetitore del modello: ogni riga è sottocampo → testo, come nucleoValue. Un sottoripetitore dà
+     * la lista delle sue righe, nella stessa forma: la legge un nc/repeater dentro la riga. Null se il campo non è
      * un ripetitore del tipo del post; [] se il campo non ha righe.
      *
-     * @return list<array<string,string>>|null
+     * @return list<array<string,mixed>>|null
      */
     public static function rows(int $postId, string $field): ?array
     {
@@ -288,6 +315,16 @@ final class BindingResolver
         }
         self::primeRows($def, $raw);
 
+        return self::rowCells($def, $raw);
+    }
+
+    /**
+     * @param array<string,mixed> $def ripetitore
+     * @param array<mixed> $raw righe salvate
+     * @return list<array<string,mixed>>
+     */
+    private static function rowCells(array $def, array $raw): array
+    {
         $rows = [];
         foreach (array_values($raw) as $row) {
             if (!is_array($row)) {
@@ -295,7 +332,18 @@ final class BindingResolver
             }
             $cells = [];
             foreach ($def['fields'] ?? [] as $sub) {
-                $cells[$sub['key']] = self::nucleoValue($sub, $row[$sub['key']] ?? null) ?? '';
+                $value = $row[$sub['key']] ?? null;
+                if ($sub['type'] === 'repeater') {
+                    $cells[$sub['key']] = is_array($value) ? self::rowCells($sub, $value) : [];
+                    continue;
+                }
+                $cells[$sub['key']] = self::nucleoValue($sub, $value) ?? '';
+                if ($sub['type'] !== 'file') {
+                    continue;
+                }
+                foreach (self::FILE_PARTS as $part) {
+                    $cells[$sub['key'] . '.' . $part] = self::fileValue($value, $part) ?? '';
+                }
             }
             $rows[] = $cells;
         }
@@ -347,6 +395,7 @@ final class BindingResolver
         return match ($def['type']) {
             'boolean' => $raw ? '1' : '',
             'image' => is_numeric($raw) ? self::scalar(wp_get_attachment_url((int) $raw)) : null,
+            'file' => self::fileValue($raw, 'url'),
             'relation' => self::relationTitle(is_array($raw) ? (array_values($raw)[0] ?? null) : $raw),
             'select' => self::selectLabels($def, $raw),
             'repeater' => null,
@@ -355,18 +404,17 @@ final class BindingResolver
     }
 
     /**
-     * Numero di righe di un ripetitore senza formattare i valori; null se il campo non è un ripetitore del tipo del post.
+     * Numero di righe di un ripetitore senza formattare i valori, anche di un sottoripetitore
+     * ("programma.0.relatori"); null se il percorso non porta a un ripetitore del tipo del post o non esiste.
      */
     public static function rowCount(int $postId, string $field): ?int
     {
-        $postType = get_post_type($postId);
-        $def = $postType === false ? null : self::modelField($postType, $field);
-        if ($def === null || $def['type'] !== 'repeater') {
+        $found = self::locate($postId, $field);
+        if ($found === null || $found[0]['type'] !== 'repeater' || $found[2] !== []) {
             return null;
         }
-        $raw = get_post_meta($postId, $field, true);
 
-        return is_array($raw) ? count(array_filter($raw, 'is_array')) : 0;
+        return is_array($found[1]) ? count(array_filter($found[1], 'is_array')) : 0;
     }
 
     /**
@@ -376,13 +424,31 @@ final class BindingResolver
      */
     private static function primeRows(array $def, array $raw): void
     {
+        $ids = self::rowIds($def, $raw);
+        if ($ids !== []) {
+            _prime_post_caches(array_values(array_unique($ids)), false, true);
+        }
+    }
+
+    /**
+     * ID di immagini, file e relazioni nelle righe, anche dei sottoripetitori.
+     * @param array<string,mixed> $def
+     * @param array<mixed> $raw
+     * @return list<int>
+     */
+    private static function rowIds(array $def, array $raw): array
+    {
         $ids = [];
         foreach ($def['fields'] ?? [] as $sub) {
-            if ($sub['type'] !== 'image' && $sub['type'] !== 'relation') {
-                continue;
-            }
             foreach ($raw as $row) {
                 $value = is_array($row) ? ($row[$sub['key']] ?? null) : null;
+                if ($sub['type'] === 'repeater') {
+                    array_push($ids, ...(is_array($value) ? self::rowIds($sub, $value) : []));
+                    continue;
+                }
+                if ($sub['type'] !== 'image' && $sub['type'] !== 'relation' && $sub['type'] !== 'file') {
+                    continue;
+                }
                 foreach (is_array($value) ? $value : [$value] as $id) {
                     if (is_numeric($id) && (int) $id > 0) {
                         $ids[] = (int) $id;
@@ -390,9 +456,8 @@ final class BindingResolver
                 }
             }
         }
-        if ($ids !== []) {
-            _prime_post_caches(array_values(array_unique($ids)), false, true);
-        }
+
+        return $ids;
     }
 
     /** Titolo del primo contenuto collegato, solo se pubblicato: bozze e post privati non escono nel testo. */
@@ -427,6 +492,43 @@ final class BindingResolver
         }
 
         return $labels === [] ? null : implode(', ', $labels);
+    }
+
+    /**
+     * Parte di un allegato del campo file (url, name, size o ext). Null se il valore non è un ID o la parte non esiste;
+     * testo vuoto per tutte le parti se l'allegato non esiste più.
+     */
+    private static function fileValue(mixed $raw, string $part): ?string
+    {
+        if (!is_numeric($raw)) {
+            return null;
+        }
+        $id = (int) $raw;
+        $url = wp_get_attachment_url($id);
+        if (!is_string($url) || $url === '') {
+            return '';
+        }
+        $path = (string) get_attached_file($id);
+
+        return match ($part) {
+            'url' => $url,
+            'name' => basename($path),
+            'size' => self::fileSize($id, $path),
+            'ext' => strtoupper(pathinfo($path, PATHINFO_EXTENSION)),
+            default => null,
+        };
+    }
+
+    /** Dimensione dell'allegato: byte dai metadati, altrimenti dal file su disco; testo vuoto se non si conosce. */
+    private static function fileSize(int $id, string $path): string
+    {
+        $meta = wp_get_attachment_metadata($id);
+        $bytes = is_array($meta) ? (int) ($meta['filesize'] ?? 0) : 0;
+        if ($bytes <= 0 && $path !== '' && is_file($path)) {
+            $bytes = (int) filesize($path);
+        }
+
+        return $bytes > 0 ? size_format($bytes) : '';
     }
 
     /** Solo stringhe e numeri sono valori; array, oggetti, false e null non si scrivono nel testo. */
