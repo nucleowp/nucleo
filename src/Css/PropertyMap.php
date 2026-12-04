@@ -88,6 +88,15 @@ final class PropertyMap
         'submenuBackground' => ['menu', '--nc-menu-submenu-bg'],
         'panelWidth' => ['menu', '--nc-menu-panel-width'],
         'panelBackground' => ['menu', '--nc-menu-panel-bg'],
+        // Pulsante di apertura del menu (visibile sotto il breakpoint); le chiavi Open valgono con aria-expanded="true".
+        // Variabili lette dalle regole del bottone mobile, più specifiche di un selettore sul nodo.
+        'toggleColor' => ['menu', '--nc-menu-toggle-color'],
+        'toggleBackground' => ['menu', '--nc-menu-toggle-bg'],
+        'toggleBorderColor' => ['menu', '--nc-menu-toggle-border'],
+        'toggleRadius' => ['menu', '--nc-menu-toggle-radius'],
+        'toggleOpenColor' => ['menu', '--nc-menu-toggle-open-color'],
+        'toggleOpenBackground' => ['menu', '--nc-menu-toggle-open-bg'],
+        'toggleOpenBorderColor' => ['menu', '--nc-menu-toggle-open-border'],
         'animation' => ['motion', 'animation'],
         'animationDuration' => ['motion', 'animation-duration'],
         'animationDelay' => ['motion', 'animation-delay'],

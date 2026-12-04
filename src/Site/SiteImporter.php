@@ -9,6 +9,9 @@ defined('ABSPATH') || exit;
 use InvalidArgumentException;
 use JsonException;
 use Nucleo\Assets\RulesPublisher;
+use Nucleo\Compiler\DocumentService;
+use Nucleo\Compiler\Invalidator;
+use Nucleo\Compiler\RebuildQueue;
 use Nucleo\Compiler\SaveOptions;
 use Nucleo\Compiler\SaveResult;
 use Nucleo\Compiler\TokensPublisher;
@@ -24,6 +27,7 @@ use Nucleo\Support\Optional;
 use Nucleo\Tokens\TokenSet;
 use RuntimeException;
 use WP_Error;
+use WP_Post;
 use WP_Term;
 use WP_User;
 
@@ -104,6 +108,10 @@ final class SiteImporter
     private array $warnings = [];
     /** @var array<string,string> slug di una sezione non importata → motivo: le pagine che la usano falliscono con questo */
     private array $failedSections = [];
+    /** @var array<int,string> ID di una sezione già sul sito che questo push riscrive → slug */
+    private array $pushedSections = [];
+    /** @var list<int> ID dei documenti già sul sito che questo push riscrive */
+    private array $pushedPosts = [];
 
     /**
      * @param array<string,list<array{rule:string,node:string,reason:string}>> $acknowledge percorso → consensi dati da un umano
@@ -129,7 +137,7 @@ final class SiteImporter
      * @param array<string,list<array{rule:string,node:string,reason:string}>> $acknowledge percorso → consensi dati da un umano
      * @param list<string> $pending solo dry-run: simboli dei contenuti pubblicati e dei termini che lo stesso push crea prima
      *                              (content/ e terms/), per esempio "evento:congresso", "page:servizi/consulenza", "term:area/nutrizione"
-     * @return array{created:int,updated:int,unchanged:int,errors:list<array{file:string,message:string,code:string,guide?:string}>,ids:array<string,int>,base:array<string,string>,tokensBase?:string,siteBase?:array<string,string>}
+     * @return array{created:int,updated:int,unchanged:int,errors:list<array{file:string,message:string,code:string,guide?:string}>,warnings:list<array{file:string,message:string}>,ids:array<string,int>,base:array<string,string>,tokensBase?:string,siteBase?:array<string,string>}
      */
     public static function import(array $files, bool $dryRun = false, bool|array $force = false, array $acknowledge = [], array $pending = []): array
     {
@@ -144,9 +152,13 @@ final class SiteImporter
         }
         // Nel dry-run le sezioni dello stesso push valgono per le pagine che le inseriscono, solo dentro questo import.
         if ($dryRun) {
-            Services::documents()->planning(static fn () => $importer->run($files));
+            Services::documents()->planning(static function () use ($importer, $files): void {
+                $importer->run($files);
+                $importer->checkDependents();
+            });
         } else {
             $importer->run($files);
+            $importer->drainQueue();
         }
 
         $report = [
@@ -1084,6 +1096,12 @@ final class SiteImporter
 
         // Dry-run: stessa validazione del salvataggio (schema e qualità bloccante), senza scrivere.
         // Un documento che cita un altro creato in questo stesso import si conta soltanto: il riferimento non esiste ancora.
+        if ($existing !== null) {
+            $this->pushedPosts[] = $existing;
+            if ($postType === 'nucleo_section') {
+                $this->pushedSections[$existing] = $slug;
+            }
+        }
         if ($this->dryRun && $existing !== null && $parentId !== null) {
             $this->plannedParents[$existing] = $parentId;
         }
@@ -1782,6 +1800,95 @@ final class SiteImporter
         } catch (InvalidArgumentException | RuntimeException $e) {
             $this->fail($file, $e->getMessage());
         }
+    }
+
+    /**
+     * Dry-run: i documenti già sul sito che usano una sezione cambiata da questo push, e non sono nel push, si ricontrollano
+     * con le sezioni pianificate. Un errore si segnala prima di scrivere.
+     */
+    private function checkDependents(): void
+    {
+        $checked = [];
+        foreach ($this->pushedSections as $sectionId => $slug) {
+            foreach (Invalidator::sectionDependents($sectionId) as $dependent) {
+                if (isset($checked[$dependent]) || in_array($dependent, $this->pushedPosts, true)) {
+                    continue;
+                }
+                $checked[$dependent] = true;
+                $result = Services::documents()->dependentCheck($dependent);
+                if (!$result->ok) {
+                    $this->fail(
+                        $this->exportPath($dependent),
+                        sprintf(/* translators: 1: section slug, 2: validation message. */ __('uses section %1$s changed by this push: %2$s', 'nucleo'), $slug, (string) ($result->error['message'] ?? '')),
+                        (string) ($result->error['code'] ?? 'error')
+                    );
+                }
+            }
+        }
+    }
+
+    /** Dopo il push reale: svuota la coda di ricompilazione entro 15 secondi e avvisa di ciò che resta con la versione precedente. */
+    private function drainQueue(): void
+    {
+        // Si ferma quando la coda non scende: un altro worker ha il lock, o i documenti rimasti falliscono.
+        $deadline = microtime(true) + 15;
+        $left = RebuildQueue::pending();
+        while ($left > 0 && microtime(true) < $deadline) {
+            $now = RebuildQueue::run();
+            if ($now >= $left) {
+                break;
+            }
+            $left = $now;
+        }
+
+        $queued = RebuildQueue::pending();
+        if ($queued > 0) {
+            $this->warnings[] = ['file' => '', 'message' => sprintf(/* translators: %d: number of documents waiting for the rebuild queue. */ __('%d documents still use the previous version of a section until the rebuild queue (WP-Cron) runs; nucleo/cache-rebuild forces it', 'nucleo'), $queued)];
+        }
+
+        $seen = [];
+        foreach ($this->pushedSections as $sectionId => $slug) {
+            foreach (Invalidator::sectionDependents($sectionId) as $dependent) {
+                if (isset($seen[$dependent])) {
+                    continue;
+                }
+                $seen[$dependent] = true;
+                $reason = self::staleReason($dependent);
+                if ($reason !== null) {
+                    $this->warnings[] = ['file' => $this->exportPath($dependent), 'message' => get_the_title($dependent) . ': ' . $reason];
+                }
+            }
+        }
+    }
+
+    /** Motivo con cui un documento è rimasto stale (_nucleo_stale o _nucleo_stale_quality), null se è aggiornato. */
+    private static function staleReason(int $postId): ?string
+    {
+        foreach ([DocumentService::STALE_META, DocumentService::QUALITY_STALE_META] as $key) {
+            $issues = get_post_meta($postId, $key, true);
+            if (!is_array($issues) || $issues === []) {
+                continue;
+            }
+            $first = $issues[0] ?? null;
+            if (is_array($first) && is_string($first['message'] ?? null)) {
+                return $first['message'];
+            }
+            if (is_array($first) && is_string($first['rule'] ?? null)) {
+                return $first['rule'];
+            }
+
+            return $key;
+        }
+
+        return null;
+    }
+
+    /** Percorso di export del post; senza post si usa "<tipo>/<id>". */
+    private function exportPath(int $postId): string
+    {
+        $post = get_post($postId);
+
+        return $post instanceof WP_Post ? SiteExporter::pathOf($post) : get_post_type($postId) . '/' . $postId;
     }
 
     private function fail(string $file, string $message, string $code = 'error'): void

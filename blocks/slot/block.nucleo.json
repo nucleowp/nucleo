@@ -1,0 +1,24 @@
+{
+  "name": "nc/slot",
+  "version": 1,
+  "title": "Slot",
+  "category": "structure",
+  "description": "Place in a section where the children of the nc/section-ref that uses it are inserted.",
+  "aiHints": "Put exactly one slot in a section, where the blocks given by the caller belong, for example inside the main container. The nc/section-ref that uses the section replaces the slot with its own children. The slot is never rendered and has no content, settings or style.",
+  "content": {},
+  "settings": {},
+  "supports": {
+    "style": [],
+    "responsive": false,
+    "visibility": false
+  },
+  "children": false,
+  "parents": null,
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "renderer": "Nucleo\\Blocks\\Core\\SlotRenderer",
+  "migrations": {}
+}

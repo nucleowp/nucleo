@@ -213,7 +213,8 @@ final class SectionExpander
             // Nel clone e nei discendenti "item" vale la voce; ogni clone ha il suo refId, così gli id dei discendenti restano unici.
             $cloneCtx = $ctx;
             $cloneCtx['scope']['item'] = $voce;
-            $cloneCtx['types']['item'] = 'text';
+            // Una voce di lista di oggetti è di tipo object: i suoi campi si leggono con "item.<campo>".
+            $cloneCtx['types']['item'] = is_array($voce) ? 'object' : 'text';
             $cloneCtx['refId'] = $cloneId;
             $cloneCtx['repeated'] = true;
             $res = $this->processNode($child, $path, $cloneCtx, $st, false, $cloneId);
@@ -356,6 +357,20 @@ final class SectionExpander
             'chain' => [...$ctx['chain'], $slug],
         ];
         $expanded = $this->processNode($root, '/root', $inner, $st, true) ?? $node;
+
+        // I figli del ref appartengono al documento esterno: si espandono con il suo contesto e prendono il posto di nc/slot.
+        $slotted = [];
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $i => $child) {
+            if (is_array($child)) {
+                array_push($slotted, ...$this->processChild($child, $path . '/children/' . $i, $ctx, $st));
+            }
+        }
+        $filled = SlotFiller::fill($expanded, $slotted);
+        foreach ($filled['errors'] as $message) {
+            $this->err($st, $ctx['override'], $slotted === [] ? $at : $path . '/children', $message);
+        }
+        $expanded = $filled['root'];
+
         if (array_key_exists('visibility', $node)) {
             $expanded['visibility'] = $node['visibility'];
         }
@@ -364,7 +379,8 @@ final class SectionExpander
     }
 
     /**
-     * Applica un bind "param" a un nodo. Ritorna true se il nodo va tolto (visible falso, o visible su testo vuoto).
+     * Applica un bind "param" a un nodo. Ritorna true se il nodo va tolto (visible falso, o visible su testo vuoto,
+     * o immagine src vuota senza fallback).
      * Con $id e profondità 1 registra il parametro del nc/section-ref del documento in $st['bound'].
      *
      * @param array<mixed> $node
@@ -398,31 +414,61 @@ final class SectionExpander
             $st['bound'][$id][$key] = $name;
         }
 
+        // Percorso puntato ("item.photo.alt"): ogni segmento entra in un campo annidato.
         $value = $ctx['scope'][$name];
         if ($sub !== null) {
-            $value = is_array($value) ? ($value[$sub] ?? null) : null;
-        } elseif (is_array($value)) {
-            // Immagine senza sotto-campo: il bind prende la src.
+            foreach (explode('.', $sub) as $segment) {
+                $value = is_array($value) ? ($value[$segment] ?? null) : null;
+            }
+        }
+        // Immagine: il bind prende la src ("photo" o un parametro immagine senza sotto-campo).
+        if (is_array($value)) {
             $value = $value['src'] ?? null;
         }
 
+        // equals: il valore diventa true o false. Un'immagine confronta la sua src, già presa sopra.
+        $transformed = false;
+        if (array_key_exists('equals', $bind)) {
+            $value = $value === $bind['equals'];
+            $transformed = true;
+        }
+        // map: la chiave è "true"/"false" per un booleano, la stringa stessa per una stringa; altrimenti non c'è chiave.
+        if (is_array($bind['map'] ?? null)) {
+            $mapKey = is_bool($value) ? ($value ? 'true' : 'false') : (is_string($value) ? $value : null);
+            $value = $mapKey === null ? null : ($bind['map'][$mapKey] ?? null);
+            $transformed = true;
+        }
+
         if ($key === 'visible') {
+            if ($transformed) {
+                return $value === false || $value === null;
+            }
             if ($value === false) {
                 return true;
             }
-            // Testo, html, link e immagine: il nodo si toglie se il valore è vuoto o assente.
+            // Testo, html, link e immagine, e ogni campo di un oggetto (item.x): il nodo si toglie se il valore è vuoto o assente.
             $type = $ctx['types'][$name] ?? null;
 
-            return in_array($type, self::EMPTY_HIDES, true)
+            return ($sub !== null || in_array($type, self::EMPTY_HIDES, true))
                 && ($value === null || (is_string($value) && trim($value) === ''));
         }
-        if ($value === null) {
-            // Senza valore né fallback resta il valore scritto nel nodo: fa da segnaposto.
+
+        $blankSrc = $key === 'content.src' && is_string($value) && trim($value) === '';
+        if ($value === null || $blankSrc) {
             $fallback = $bind['fallback'] ?? null;
-            if (!is_string($fallback)) {
+            // Per la src di un'immagine un fallback vuoto non conta.
+            if ($key === 'content.src' && is_string($fallback) && trim($fallback) === '') {
+                $fallback = null;
+            }
+            if (is_string($fallback)) {
+                $value = $fallback;
+            } elseif ($key === 'content.src' && (!is_array($node['content'] ?? null) || !is_string($node['content']['src'] ?? null) || trim($node['content']['src']) === '')) {
+                // Src vuota senza fallback e nel nodo: l'immagine si toglie, senza errore.
+                return true;
+            } elseif ($value === null) {
+                // Senza valore né fallback resta il valore scritto nel nodo: fa da segnaposto.
                 return false;
             }
-            $value = $fallback;
         }
         self::setAt($node, $key, $value);
 
@@ -514,7 +560,7 @@ final class SectionExpander
      * Dichiarazioni di doc.params. Quelle non valide diventano errori e restano fuori.
      *
      * @param array<string,mixed> $st
-     * @return array<string,array{type:string,required:bool,hasDefault:bool,default:mixed}>
+     * @return array<string,array{type:string,required:bool,hasDefault:bool,default:mixed,fields:?array<string,string>}>
      */
     private function declared(mixed $params, ?string $override, array &$st): array
     {
@@ -533,9 +579,14 @@ final class SectionExpander
                 $this->err($st, $override, $own, __('unknown parameter type', 'nucleo'), $type, ParamTypes::TYPES);
                 continue;
             }
+            $fields = is_array($decl) ? ($decl['fields'] ?? null) : null;
+            if ($fields !== null && ($type !== 'list' || !ParamTypes::validFields($fields))) {
+                $this->err($st, $override, $own, __('invalid parameter fields', 'nucleo'), $fields, ParamTypes::FIELD_TYPES, __('fields only on list parameters: name => type, with types text, html, link, color, boolean or image', 'nucleo'));
+                continue;
+            }
             $default = is_array($decl) ? ($decl['default'] ?? null) : null;
             $hasDefault = $default !== null;
-            if ($hasDefault && !ParamTypes::matches($type, $default)) {
+            if ($hasDefault && !ParamTypes::matches($type, $default, $fields)) {
                 $this->err($st, $override, $own, sprintf(/* translators: %s: parameter type. */ __('wrong default type for %s', 'nucleo'), $type), $default, [], sprintf(/* translators: %s: parameter type. */ __('the default must be of type %s', 'nucleo'), $type));
                 $hasDefault = false;
             }
@@ -544,6 +595,7 @@ final class SectionExpander
                 'required' => is_array($decl) && ($decl['required'] ?? false) === true,
                 'hasDefault' => $hasDefault,
                 'default' => $hasDefault ? $default : null,
+                'fields' => $fields,
             ];
         }
 
@@ -553,7 +605,7 @@ final class SectionExpander
     /**
      * Valori di una sezione: quelli passati (null = non passato), poi i default. Ogni dichiarazione è presente, null se assente.
      *
-     * @param array<string,array{type:string,required:bool,hasDefault:bool,default:mixed}> $decls
+     * @param array<string,array{type:string,required:bool,hasDefault:bool,default:mixed,fields:?array<string,string>}> $decls
      * @param array<mixed> $given
      * @param array<string,mixed> $st
      * @return array<string,mixed>
@@ -570,7 +622,7 @@ final class SectionExpander
             if ($value === null) {
                 continue;
             }
-            if (!ParamTypes::matches($decls[$name]['type'], $value)) {
+            if (!ParamTypes::matches($decls[$name]['type'], $value, $decls[$name]['fields'])) {
                 $this->err($st, $override, $own, sprintf(/* translators: %s: parameter type. */ __('wrong value type: expected %s', 'nucleo'), $decls[$name]['type']), $value, [], sprintf(/* translators: %s: parameter type. */ __('use a value of type %s', 'nucleo'), $decls[$name]['type']));
                 continue;
             }

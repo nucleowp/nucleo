@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.12
+Stable tag: 0.5.13
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,20 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.13 =
+
+* New: A section list parameter can hold objects, with text, boolean and image fields declared in fields. Repeated copies read them with item.<field>.
+* New: equals and map in a parameter bind: a boolean or a text picks a background, a layout or a variant.
+* New: nc/slot block. The child blocks of nc/section-ref take its place in the section, for example the cards of a grid.
+* New: In the mobile menu, a full-width dropdown panel under the header, extra content with nc/menu-extra, and styles for the toggle button while the menu is open.
+* New: nc/accordion accepts child blocks through nc/accordion-item, including a menu. collapseBelow keeps the panels open from a breakpoint up, so footer columns fold into an accordion on mobile only.
+* Improved: nc/text and nc/accordion accept layout styles, for example a grid. style.custom has the expanded and opened states.
+* Improved: push --dry-run also checks the pages already on the site that use a section changed by the push.
+* Improved: After a push, the pages that use a changed section are recompiled right away, for up to 15 seconds. The report warns about those still queued and those left on the previous version.
+* Fixed: An empty image parameter removes the image instead of blocking the page with an error.
+* Fixed: wp nucleo import and wp nucleo sync exit with code 1 when there are errors, and print the warnings. With errors, sync does not run --prune.
+* Other: Documentation updates.
 
 = 0.5.12 =
 

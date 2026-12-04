@@ -31,13 +31,23 @@
 
     // Il pannello si abilita subito; l'animazione parte dal frame successivo, così non scorre al caricamento.
     nav.classList.add('is-ready');
+    // Lettura che applica subito lo stato chiuso: senza, il pannello già dipinto sfuma via al caricamento.
+    void nav.offsetWidth;
     win.requestAnimationFrame(() => nav.classList.add('is-animated'));
+
+    // Pannello a tendina: scende sotto la barra, cioè sotto l'header (o sotto il menu se non c'è header).
+    const dropdownPanel = nav.classList.contains('nc-menu--mobile-dropdown');
+    const setTop = () => {
+      const bar = nav.closest('header') || nav;
+      nav.style.setProperty('--nc-menu-top', `${bar.getBoundingClientRect().bottom}px`);
+    };
 
     // Elementi del focus trap: il toggle, poi link e pulsanti visibili del pannello.
     const focusables = () => [toggle, ...list.querySelectorAll('a[href], button')]
       .filter((el) => el.getClientRects().length > 0);
 
     const setOpen = (open) => {
+      if (open && dropdownPanel) setTop();
       nav.classList.toggle('is-open', open);
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       const locked = doc.querySelector('.nc-menu--offcanvas.is-open') !== null;
@@ -80,6 +90,7 @@
 
     win.addEventListener('resize', () => {
       if (isOpen(nav) && !isOffcanvasActive(nav, win.innerWidth)) setOpen(false);
+      if (isOpen(nav) && dropdownPanel) setTop();
     });
   }
 

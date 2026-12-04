@@ -21,6 +21,11 @@
   display: none;
 }
 
+/* Contenuto di nc/menu-extra: visibile solo dentro il pannello mobile (regole sotto i breakpoint). */
+.nc-menu__extra {
+  display: none;
+}
+
 /* Testo per lettori di schermo, nascosto alla vista. */
 .nc-menu__sr {
   position: absolute;
@@ -43,6 +48,15 @@ html.nc-menu-locked {
   display: block;
   width: 1.5rem;
   height: 1.5rem;
+}
+
+/* Le icone seguono il colore del pulsante (currentColor), così toggleColor e toggleOpenColor le colorano. */
+.nc-menu__toggle .nc-menu__icon {
+  color: inherit;
+}
+
+.nc-menu__toggle .nc-menu__icon svg {
+  stroke: currentColor;
 }
 
 .nc-menu__toggle--icon .nc-menu__icon--close {
@@ -118,6 +132,7 @@ html.nc-menu-locked {
  * Off-canvas attivo: solo con is-ready (lo aggiunge view.js). Senza JavaScript la lista resta un menu normale.
  * Soglie: senza classe bp sotto 767.98px, nc-menu--bp-lg sotto 1023.98px, nc-menu--bp-xl sotto 1919.98px.
  * Le stesse regole sono ripetute per ogni soglia, perché il selettore cambia con la classe bp.
+ * Con nc-menu--mobile-dropdown il pannello scende sotto la barra (--nc-menu-top, impostata da view.js) e non scorre di lato.
  */
 @media (max-width: 767.98px) {
   .nc-menu--offcanvas.is-ready .nc-menu__toggle {
@@ -126,11 +141,18 @@ html.nc-menu-locked {
     position: relative;
     z-index: 1001;
     padding: 0.5rem 0.75rem;
-    border: 1px solid currentColor;
-    background: transparent;
-    color: inherit;
+    border: 1px solid var(--nc-menu-toggle-border, currentColor);
+    border-radius: var(--nc-menu-toggle-radius, 0);
+    background: var(--nc-menu-toggle-bg, transparent);
+    color: var(--nc-menu-toggle-color, inherit);
     font: inherit;
     cursor: pointer;
+  }
+
+  .nc-menu--offcanvas.is-ready .nc-menu__toggle[aria-expanded="true"] {
+    color: var(--nc-menu-toggle-open-color, var(--nc-menu-toggle-color, inherit));
+    background: var(--nc-menu-toggle-open-bg, var(--nc-menu-toggle-bg, transparent));
+    border-color: var(--nc-menu-toggle-open-border, var(--nc-menu-toggle-border, currentColor));
   }
 
   .nc-menu--offcanvas.is-ready .nc-menu__toggle--icon {
@@ -193,6 +215,38 @@ html.nc-menu-locked {
   .nc-menu--offcanvas.is-ready .nc-menu__sub-toggle {
     display: none;
   }
+
+  .nc-menu--offcanvas.is-ready .nc-menu__extra {
+    display: block;
+  }
+
+  .nc-menu--offcanvas.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
+    position: fixed;
+    top: var(--nc-menu-top, 0);
+    right: 0;
+    bottom: auto;
+    left: 0;
+    z-index: 1000;
+    width: auto;
+    max-height: calc(100dvh - var(--nc-menu-top, 0px));
+    overflow: auto;
+    transform: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .nc-menu--offcanvas.nc-menu--mobile-dropdown.is-animated > .nc-menu__list {
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+
+  .nc-menu--offcanvas.nc-menu--mobile-dropdown.is-animated.is-open > .nc-menu__list {
+    transition: opacity 0.2s ease, visibility 0s;
+  }
+
+  .nc-menu--offcanvas.nc-menu--mobile-dropdown.is-ready.is-open > .nc-menu__list {
+    opacity: 1;
+    visibility: visible;
+  }
 }
 
 @media (max-width: 1023.98px) {
@@ -202,11 +256,18 @@ html.nc-menu-locked {
     position: relative;
     z-index: 1001;
     padding: 0.5rem 0.75rem;
-    border: 1px solid currentColor;
-    background: transparent;
-    color: inherit;
+    border: 1px solid var(--nc-menu-toggle-border, currentColor);
+    border-radius: var(--nc-menu-toggle-radius, 0);
+    background: var(--nc-menu-toggle-bg, transparent);
+    color: var(--nc-menu-toggle-color, inherit);
     font: inherit;
     cursor: pointer;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.is-ready .nc-menu__toggle[aria-expanded="true"] {
+    color: var(--nc-menu-toggle-open-color, var(--nc-menu-toggle-color, inherit));
+    background: var(--nc-menu-toggle-open-bg, var(--nc-menu-toggle-bg, transparent));
+    border-color: var(--nc-menu-toggle-open-border, var(--nc-menu-toggle-border, currentColor));
   }
 
   .nc-menu--offcanvas.nc-menu--bp-lg.is-ready .nc-menu__toggle--icon {
@@ -269,6 +330,38 @@ html.nc-menu-locked {
   .nc-menu--offcanvas.nc-menu--bp-lg.is-ready .nc-menu__sub-toggle {
     display: none;
   }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.is-ready .nc-menu__extra {
+    display: block;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
+    position: fixed;
+    top: var(--nc-menu-top, 0);
+    right: 0;
+    bottom: auto;
+    left: 0;
+    z-index: 1000;
+    width: auto;
+    max-height: calc(100dvh - var(--nc-menu-top, 0px));
+    overflow: auto;
+    transform: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.nc-menu--mobile-dropdown.is-animated > .nc-menu__list {
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.nc-menu--mobile-dropdown.is-animated.is-open > .nc-menu__list {
+    transition: opacity 0.2s ease, visibility 0s;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.nc-menu--mobile-dropdown.is-ready.is-open > .nc-menu__list {
+    opacity: 1;
+    visibility: visible;
+  }
 }
 
 @media (max-width: 1919.98px) {
@@ -278,11 +371,18 @@ html.nc-menu-locked {
     position: relative;
     z-index: 1001;
     padding: 0.5rem 0.75rem;
-    border: 1px solid currentColor;
-    background: transparent;
-    color: inherit;
+    border: 1px solid var(--nc-menu-toggle-border, currentColor);
+    border-radius: var(--nc-menu-toggle-radius, 0);
+    background: var(--nc-menu-toggle-bg, transparent);
+    color: var(--nc-menu-toggle-color, inherit);
     font: inherit;
     cursor: pointer;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.is-ready .nc-menu__toggle[aria-expanded="true"] {
+    color: var(--nc-menu-toggle-open-color, var(--nc-menu-toggle-color, inherit));
+    background: var(--nc-menu-toggle-open-bg, var(--nc-menu-toggle-bg, transparent));
+    border-color: var(--nc-menu-toggle-open-border, var(--nc-menu-toggle-border, currentColor));
   }
 
   .nc-menu--offcanvas.nc-menu--bp-xl.is-ready .nc-menu__toggle--icon {
@@ -344,6 +444,38 @@ html.nc-menu-locked {
 
   .nc-menu--offcanvas.nc-menu--bp-xl.is-ready .nc-menu__sub-toggle {
     display: none;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.is-ready .nc-menu__extra {
+    display: block;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
+    position: fixed;
+    top: var(--nc-menu-top, 0);
+    right: 0;
+    bottom: auto;
+    left: 0;
+    z-index: 1000;
+    width: auto;
+    max-height: calc(100dvh - var(--nc-menu-top, 0px));
+    overflow: auto;
+    transform: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.nc-menu--mobile-dropdown.is-animated > .nc-menu__list {
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.nc-menu--mobile-dropdown.is-animated.is-open > .nc-menu__list {
+    transition: opacity 0.2s ease, visibility 0s;
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.nc-menu--mobile-dropdown.is-ready.is-open > .nc-menu__list {
+    opacity: 1;
+    visibility: visible;
   }
 }
 

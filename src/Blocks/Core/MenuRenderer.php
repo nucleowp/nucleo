@@ -14,8 +14,8 @@ use Nucleo\Compiler\Translated;
 /**
  * Markup (contratto tra renderer, style.css e view.js):
  *
- * <nav class="nc-menu … nc-menu--{horizontal|vertical} [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-{lg|xl}] [nc-menu--panel-right]]" aria-label="{nome menu}">
- *   [solo offcanvas] <button type="button" class="nc-menu__toggle[ nc-menu__toggle--icon]" aria-expanded="false" aria-controls="{listId}"[ aria-label="{etichetta}"]>
+ * <nav class="nc-menu … nc-menu--{horizontal|vertical} [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-{lg|xl}] [nc-menu--panel-right] | nc-menu--offcanvas [nc-menu--bp-{lg|xl}] nc-menu--mobile-dropdown]" aria-label="{nome menu}">
+ *   [mobile offcanvas o dropdown] <button type="button" class="nc-menu__toggle[ nc-menu__toggle--icon]" aria-expanded="false" aria-controls="{listId}"[ aria-label="{etichetta}"]>
  *       testo: {etichetta} | icona: <span class="nc-menu__icon nc-menu__icon--menu">svg "menu"</span><span class="nc-menu__icon nc-menu__icon--close">svg "close"</span></button>
  *   <ul class="nc-menu__list"[ id="{listId}"]>
  *     <li class="nc-menu__item[ nc-menu__item--has-children]">
@@ -24,8 +24,11 @@ use Nucleo\Compiler\Translated;
  *           <span class="nc-menu__sr">{Submenu: titolo}</span> svg chevron (aria-hidden)</button>
  *       [mega panel]
  *       [figli] <ul class="nc-menu__submenu" id="{listId}-sub-{id voce}"> … </ul>
+ *     </li>
+ *     [nc/menu-extra] <li class="nc-menu__extra" role="none"> {figli} </li>, ultimo della lista radice; visibile solo nel pannello mobile
+ *   </ul>
  *
- * Senza le impostazioni nuove (submenus, toggle, breakpoint, panelSide) l'aspetto resta quello della versione 1.
+ * Senza le impostazioni nuove (submenus, toggle, breakpoint, panelSide, mobile dropdown) l'aspetto resta quello della versione 1.
  * Voce corrente: MenuCurrent a runtime (aria-current="page", classi is-current e is-ancestor sul link).
  */
 final class MenuRenderer implements Renderer
@@ -65,14 +68,19 @@ final class MenuRenderer implements Renderer
 
         // Un pannello mega per voce: il figlio nc/mega-panel con settings.item uguale all'id della voce.
         $panels = [];
+        $extras = '';
         foreach ($node->children as $child) {
             if ($child->type === 'nc/mega-panel' && isset($child->settings['item'])) {
                 $panels[(int) $child->settings['item']] ??= $child;
+            } elseif ($child->type === 'nc/menu-extra') {
+                $extras .= '<li class="nc-menu__extra" role="none">' . (new MenuExtraRenderer())->render($child, $ctx) . '</li>';
             }
         }
 
         $orientation = ($node->settings['orientation'] ?? 'horizontal') === 'vertical' ? 'vertical' : 'horizontal';
-        $offcanvas = ($node->settings['mobile'] ?? 'none') === 'offcanvas';
+        $mobile = $node->settings['mobile'] ?? 'none';
+        $offcanvas = $mobile === 'offcanvas' || $mobile === 'dropdown';
+        $mobileDropdown = $mobile === 'dropdown';
         $dropdown = ($node->settings['submenus'] ?? 'nested') === 'dropdown';
         $breakpoint = $node->settings['breakpoint'] ?? 'md';
         $listId = 'nc-menu-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $node->id);
@@ -86,7 +94,10 @@ final class MenuRenderer implements Renderer
             if (in_array($breakpoint, ['lg', 'xl'], true)) {
                 $modifiers[] = 'nc-menu--bp-' . $breakpoint;
             }
-            if (($node->settings['panelSide'] ?? 'left') === 'right') {
+            // Con il pannello a tendina il lato non conta: il pannello occupa la larghezza intera.
+            if ($mobileDropdown) {
+                $modifiers[] = 'nc-menu--mobile-dropdown';
+            } elseif (($node->settings['panelSide'] ?? 'left') === 'right') {
                 $modifiers[] = 'nc-menu--panel-right';
             }
         }
@@ -95,7 +106,7 @@ final class MenuRenderer implements Renderer
         $toggle = $offcanvas ? $this->toggle($node, $listId) : '';
 
         return '<nav class="' . esc_attr($class) . '" aria-label="' . esc_attr($menu->name) . '">'
-            . $toggle . $this->list($children, 0, $panels, $ctx, $listId, $dropdown, $offcanvas, []) . '</nav>';
+            . $toggle . $this->list($children, 0, $panels, $ctx, $listId, $dropdown, $offcanvas, [], $extras) . '</nav>';
     }
 
     /** @param array<string,mixed> $row */
@@ -131,6 +142,7 @@ final class MenuRenderer implements Renderer
      * @param array<int,list<array{id:int,title:string,url:string,mt:?string}>> $children
      * @param array<int,Node> $panels
      * @param list<int> $ancestors id delle voci antenate, dalla più vicina alla radice
+     * @param string $extras li di nc/menu-extra, accodati alla lista radice
      */
     private function list(
         array $children,
@@ -141,13 +153,14 @@ final class MenuRenderer implements Renderer
         bool $dropdown,
         bool $offcanvas,
         array $ancestors,
+        string $extras = '',
     ): string {
-        if (!isset($children[$parent])) {
+        if (!isset($children[$parent]) && ($parent !== 0 || $extras === '')) {
             return '';
         }
 
         $out = '';
-        foreach ($children[$parent] as $item) {
+        foreach ($children[$parent] ?? [] as $item) {
             $hasChildren = isset($children[$item['id']]);
             $sub = $this->list($children, $item['id'], $panels, $ctx, $listId, $dropdown, $offcanvas, [...$ancestors, $item['id']]);
 
@@ -162,6 +175,7 @@ final class MenuRenderer implements Renderer
         }
 
         if ($parent === 0) {
+            $out .= $extras;
             $class = 'nc-menu__list';
             $attr = $offcanvas ? ' id="' . esc_attr($listId) . '"' : '';
         } else {

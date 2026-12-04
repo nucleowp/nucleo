@@ -1,0 +1,25 @@
+{
+  "name": "nc/menu-extra",
+  "version": 1,
+  "title": "Menu extra",
+  "category": "navigation",
+  "description": "Content shown inside the mobile panel of nc/menu, below its links.",
+  "aiHints": "Use it only as a child of nc/menu. Its children are shown only inside the mobile panel (mobile offcanvas or dropdown, below the breakpoint) and are hidden on desktop and when mobile is none. It has no settings.",
+  "content": {},
+  "settings": {},
+  "supports": {
+    "style": [],
+    "responsive": false,
+    "visibility": false,
+    "bind": []
+  },
+  "children": true,
+  "parents": ["nc/menu"],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "renderer": "Nucleo\\Blocks\\Core\\MenuExtraRenderer",
+  "migrations": {}
+}

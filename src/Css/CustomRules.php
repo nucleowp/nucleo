@@ -27,6 +27,10 @@ final class CustomRules
         'checked' => ':checked',
         'disabled' => ':disabled',
         'open' => '[open]',
+        // Bottoni che aprono un pannello (nc/menu, nc/offcanvas): aria-expanded è vero quando il pannello è aperto.
+        'expanded' => '[aria-expanded="true"]',
+        // Contenitore aperto dallo script del blocco: nav del menu mobile, voce di sottomenu, nc/offcanvas.
+        'opened' => '.is-open',
         'empty' => ':empty',
         'current' => '.is-current',
     ];

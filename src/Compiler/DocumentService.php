@@ -346,6 +346,40 @@ final class DocumentService
         return new WpBindingSource($postId, is_string($doc['kind'] ?? null) ? $doc['kind'] : '');
     }
 
+    /**
+     * Ricontrolla un documento salvato con le sezioni correnti (o pianificate dal dry-run): come recompile, ma senza scrivere.
+     * Un documento non valido o con problemi bloccanti restituisce un risultato non riuscito con codice e messaggio.
+     */
+    public function dependentCheck(int $postId): SaveResult
+    {
+        $found = $this->repository->find($postId);
+        if ($found === null || $found['document'] === null) {
+            return new SaveResult(true, $postId, $found['revision'] ?? 0);
+        }
+
+        // Come nel dry-run di save(): le sezioni pianificate dal push valgono al posto di quelle salvate.
+        $was = $this->inDryRun;
+        $this->inDryRun = true;
+        try {
+            $expansion = $this->prepare($found['document'], $postId);
+        } finally {
+            $this->inDryRun = $was;
+        }
+        $errors = $this->check($expansion);
+        if ($errors !== []) {
+            $list = array_values(array_map(static fn (ValidationError $e): array => $e->toArray(), $errors));
+
+            return $this->failure($postId, $found['revision'], 'invalid_document', __('Invalid document after a section change: the previous version stays online.', 'nucleo'), $list);
+        }
+        $compiled = ContentLocale::runForPost($postId, fn () => $this->compiler->compile($expansion->doc, $this->bindingsFor($postId, $expansion->doc)));
+        $report = $this->qualityOf($postId, $expansion->doc, $expansion, $this->storedAcks($postId, $expansion->doc), strlen($compiled->css));
+        if ($report->blocking() && self::isPublished($postId)) {
+            return $this->failure($postId, $found['revision'], 'quality_blocking', __('Blocking quality issues after a section change: the previous version stays online.', 'nucleo'), [], $report->toArray()['quality']);
+        }
+
+        return new SaveResult(true, $postId, $found['revision']);
+    }
+
     /** @param callable(): mixed $fn */
     private static function scoped(callable $fn): mixed
     {

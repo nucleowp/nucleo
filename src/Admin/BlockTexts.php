@@ -16,6 +16,10 @@ final class BlockTexts
     public static function get(string $name): ?array
     {
         return match ($name) {
+            'nc/accordion-item' => [
+                'title' => __('Accordion item', 'nucleo'),
+                'description' => __('Expandable section of nc/accordion: the title is the summary, the children are the panel.', 'nucleo'),
+            ],
             'nc/accordion' => [
                 'title' => __('Accordion', 'nucleo'),
                 'description' => __('List of expandable sections based on details and summary.', 'nucleo'),
@@ -96,6 +100,10 @@ final class BlockTexts
                 'title' => __('Mega panel', 'nucleo'),
                 'description' => __('Full-width panel linked to an nc/menu item. Shown on mouse hover or focus from 768px.', 'nucleo'),
             ],
+            'nc/menu-extra' => [
+                'title' => __('Menu extra', 'nucleo'),
+                'description' => __('Content shown inside the mobile panel of nc/menu, below its links.', 'nucleo'),
+            ],
             'nc/menu' => [
                 'title' => __('Menu', 'nucleo'),
                 'description' => __('WordPress menu with nested or dropdown submenus. Updates when the menu changes.', 'nucleo'),
@@ -151,6 +159,10 @@ final class BlockTexts
             'nc/slider' => [
                 'title' => __('Carousel', 'nucleo'),
                 'description' => __('Series of slides: scroll-snap by slide (effect slide) or one slide at a time with a cross-fade (effect fade). Optional arrows, dots, autoplay with a pause button, loop and speed.', 'nucleo'),
+            ],
+            'nc/slot' => [
+                'title' => __('Slot', 'nucleo'),
+                'description' => __('Place in a section where the children of the nc/section-ref that uses it are inserted.', 'nucleo'),
             ],
             'nc/spacer' => [
                 'title' => __('Spacing', 'nucleo'),

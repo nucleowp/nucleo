@@ -58,7 +58,13 @@
         "properties": {
           "type": { "enum": ["text", "html", "image", "link", "color", "boolean", "list"] },
           "label": { "type": "string" },
-          "required": { "type": "boolean" }
+          "required": { "type": "boolean" },
+          "fields": {
+            "description": "Solo per list: campi di ogni voce oggetto, nome → tipo (text, html, link, color, boolean, image).",
+            "type": "object",
+            "propertyNames": { "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+            "additionalProperties": { "enum": ["text", "html", "link", "color", "boolean", "image"] }
+          }
         }
       }
     },
@@ -174,7 +180,16 @@
           "enum": ["post", "term", "author", "site", "nucleo", "acf", "metabox", "jetengine", "woo", "user", "query", "param", "item"]
         },
         "field": { "type": "string", "minLength": 1 },
-        "fallback": { "type": "string" }
+        "fallback": { "type": "string" },
+        "equals": {
+          "description": "Solo con source param: il valore diventa true o false, secondo il confronto con questo valore.",
+          "type": ["string", "number", "boolean"]
+        },
+        "map": {
+          "description": "Solo con source param: mappa il valore (true/false per un booleano, la stringa per un testo) in un altro valore.",
+          "type": "object",
+          "additionalProperties": { "type": ["string", "number", "boolean"] }
+        }
       }
     },
     "bind": {

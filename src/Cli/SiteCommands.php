@@ -60,7 +60,7 @@ final class SiteCommands
     {
         self::requireAdmin();
         $dir = self::dir($args);
-        self::report(SiteImporter::import(SiteFolder::read($dir), isset($assoc['dry-run']), isset($assoc['force'])));
+        self::report(SiteImporter::import(SiteFolder::read($dir), isset($assoc['dry-run']), isset($assoc['force'])), isset($assoc['dry-run']));
     }
 
     /**
@@ -112,12 +112,21 @@ final class SiteCommands
         return $trashed;
     }
 
-    /** @param array{created:int,updated:int,unchanged:int,errors:list<array{file:string,message:string,code:string}>,ids:array<string,int>} $report */
-    private static function report(array $report): void
+    /** @param array{created:int,updated:int,unchanged:int,errors:list<array{file:string,message:string,code:string}>,warnings:list<array{file:string,message:string}>,ids:array<string,int>} $report */
+    private static function report(array $report, bool $dryRun = false): void
     {
         WP_CLI::line(sprintf(/* translators: 1: created items, 2: updated items, 3: unchanged items */ __('Created: %1$d, updated: %2$d, unchanged: %3$d.', 'nucleo'), $report['created'], $report['updated'], $report['unchanged']));
         foreach ($report['errors'] as $error) {
             WP_CLI::warning("{$error['file']}: {$error['message']}");
+        }
+        foreach ($report['warnings'] as $warning) {
+            WP_CLI::warning($warning['file'] === '' ? $warning['message'] : "{$warning['file']}: {$warning['message']}");
+        }
+        if ($dryRun) {
+            WP_CLI::line(__('(dry-run: nothing saved)', 'nucleo'));
+        }
+        if ($report['errors'] !== []) {
+            WP_CLI::error(sprintf(/* translators: %d: number of errors that stopped the import. */ __('Import stopped with %d errors.', 'nucleo'), count($report['errors'])));
         }
     }
 

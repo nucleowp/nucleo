@@ -7,45 +7,108 @@ namespace Nucleo\Blocks\Core;
 defined('ABSPATH') || exit;
 
 use Nucleo\Blocks\Node;
+use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Schema\ValidationError;
 
-/** Basato su details/summary: nessuno script. */
-final class AccordionRenderer implements Renderer
+/** Basato su details/summary: nessuno script di apertura; collapseBelow usa view.js. */
+final class AccordionRenderer implements Renderer, NodeValidator
 {
+    /** Valori di collapseBelow con la classe nc-accordion--collapse-<bp>. */
+    private const COLLAPSE = ['md', 'lg', 'xl'];
+
     public function render(Node $node, RenderContext $ctx): string
     {
         $openFirst = ($node->settings['openFirst'] ?? false) === true;
 
         $items = $node->content['items'] ?? [];
+        $items = is_array($items) ? $items : [];
         $html = '';
-        $index = 0;
-        foreach (is_array($items) ? $items : [] as $item) {
-            if (!is_array($item)) {
-                continue;
+        if ($node->children !== []) {
+            // Voci nc/accordion-item: la prima è il primo details, quindi l'apertura va su quello.
+            $html = $ctx->renderChildren($node);
+            if ($openFirst) {
+                $html = preg_replace('/<details(?=[\s>])/', '<details open', $html, 1) ?? $html;
             }
+        } else {
+            $index = 0;
+            foreach ($items as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
 
-            $title = is_string($item['title'] ?? null) ? $item['title'] : '';
-            $body = is_string($item['html'] ?? null) ? $item['html'] : '';
-            $open = $openFirst && $index === 0 ? ' open' : '';
-            $index++;
+                $title = is_string($item['title'] ?? null) ? $item['title'] : '';
+                $body = is_string($item['html'] ?? null) ? $item['html'] : '';
+                $open = $openFirst && $index === 0 ? ' open' : '';
+                $index++;
 
-            $html .= '<details class="nc-accordion__item"' . $open . '>'
-                . '<summary>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</summary>'
-                . '<div class="nc-accordion__panel">' . $ctx->richText($body) . '</div>'
-                . '</details>';
+                $html .= '<details class="nc-accordion__item"' . $open . '>'
+                    . '<summary>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</summary>'
+                    . '<div class="nc-accordion__panel">' . $ctx->richText($body) . '</div>'
+                    . '</details>';
+            }
         }
 
         // Icona a destra del summary: il CSS la disegna, il marcatore nativo e nascosto.
         $modifier = ($node->settings['icon'] ?? null) === 'plus' ? ' nc-accordion--plus' : '';
-        $class = htmlspecialchars($ctx->classes($node) . $modifier, ENT_QUOTES, 'UTF-8');
+        $below = $node->settings['collapseBelow'] ?? null;
+        $collapse = is_string($below) && in_array($below, self::COLLAPSE, true)
+            ? ' nc-accordion--collapse-' . $below
+            : '';
+        $class = htmlspecialchars($ctx->classes($node) . $modifier . $collapse, ENT_QUOTES, 'UTF-8');
 
         $schema = '';
         if (($node->settings['faq'] ?? false) === true && (bool) apply_filters('nucleo/faq_schema', true)) {
-            $schema = self::faqSchema(is_array($items) ? $items : []);
+            $schema = self::faqSchema($items);
         }
 
         return '<div class="' . $class . '">' . $html . '</div>' . $schema;
+    }
+
+    /**
+     * Items e figli si escludono; senza nessuno l'accordion è vuoto. Il FAQ JSON-LD legge content.items.
+     */
+    public function validateNode(array $node, string $path): array
+    {
+        $content = is_array($node['content'] ?? null) ? $node['content'] : [];
+        $items = is_array($content['items'] ?? null) ? $content['items'] : [];
+        $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
+        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+        $errors = [];
+
+        if ($items !== [] && $children !== []) {
+            $errors[] = new ValidationError(
+                "$path/children",
+                __('nc/accordion takes either content.items or nc/accordion-item children, not both', 'nucleo'),
+                count($children),
+                [],
+                __('move the items into nc/accordion-item children, or remove the children', 'nucleo'),
+                'items_and_children',
+            );
+        }
+        if ($items === [] && $children === []) {
+            $errors[] = new ValidationError(
+                "$path/children",
+                __('nc/accordion needs content.items or nc/accordion-item children', 'nucleo'),
+                0,
+                [],
+                __('add one item, or nc/accordion-item children', 'nucleo'),
+                'items_missing',
+            );
+        }
+        if (($settings['faq'] ?? false) === true && $children !== []) {
+            $errors[] = new ValidationError(
+                "$path/settings/faq",
+                __('faq needs content.items: the FAQ schema is built from the items text, not from children', 'nucleo'),
+                true,
+                [],
+                __('turn faq off with children, or use content.items', 'nucleo'),
+                'faq_with_children',
+            );
+        }
+
+        return $errors;
     }
 
     /**

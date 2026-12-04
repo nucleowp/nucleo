@@ -58,3 +58,55 @@
   font-size: inherit;
   color: inherit;
 }
+
+/* collapseBelow: dal breakpoint in su i pannelli sono aperti; summary senza clic e senza icona. */
+@media (min-width: 768px) {
+  .nc-accordion--collapse-md > .nc-accordion__item > summary {
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .nc-accordion--collapse-md > .nc-accordion__item > summary::after {
+    display: none;
+  }
+
+  /* Pannelli visibili prima che view.js aggiunga open: niente salto di layout. */
+  .nc-accordion--collapse-md > .nc-accordion__item::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .nc-accordion--collapse-lg > .nc-accordion__item > summary {
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .nc-accordion--collapse-lg > .nc-accordion__item > summary::after {
+    display: none;
+  }
+
+  /* Pannelli visibili prima che view.js aggiunga open: niente salto di layout. */
+  .nc-accordion--collapse-lg > .nc-accordion__item::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+}
+
+@media (min-width: 1920px) {
+  .nc-accordion--collapse-xl > .nc-accordion__item > summary {
+    pointer-events: none;
+    cursor: default;
+  }
+
+  .nc-accordion--collapse-xl > .nc-accordion__item > summary::after {
+    display: none;
+  }
+
+  /* Pannelli visibili prima che view.js aggiunga open: niente salto di layout. */
+  .nc-accordion--collapse-xl > .nc-accordion__item::details-content {
+    content-visibility: visible;
+    block-size: auto;
+  }
+}

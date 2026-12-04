@@ -4,14 +4,14 @@
   "title": "Menu",
   "category": "navigation",
   "description": "WordPress menu with nested or dropdown submenus. Updates when the menu changes.",
-  "aiHints": "Choose an existing menu. An empty or missing menu outputs nothing. With mobile offcanvas, a toggle opens the menu below the breakpoint (md by default). Submenus are nested or dropdown. Its parts for style.parts are list, link and submenu, for example style.parts.link.fontWeight 600.",
+  "aiHints": "Choose an existing menu; an empty one outputs nothing. Below the breakpoint (md) a toggle opens it: mobile offcanvas is a side panel, dropdown a full-width panel under the header. nc/menu-extra children appear only in that panel. Parts: list, link, submenu. toggleOpen* keys style the open toggle.",
   "content": {
     "toggleLabel": { "type": "string", "translatable": true }
   },
   "settings": {
     "menu": { "type": "integer", "default": 0 },
     "orientation": { "type": "string", "enum": ["horizontal", "vertical"], "default": "horizontal" },
-    "mobile": { "type": "string", "enum": ["none", "offcanvas"], "default": "none" },
+    "mobile": { "type": "string", "enum": ["none", "offcanvas", "dropdown"], "default": "none" },
     "submenus": { "type": "string", "enum": ["nested", "dropdown"], "default": "nested" },
     "toggle": { "type": "string", "enum": ["text", "icon"], "default": "text" },
     "breakpoint": { "type": "string", "enum": ["md", "lg", "xl"], "default": "md" },
@@ -28,7 +28,7 @@
     "link": " .nc-menu__link",
     "submenu": " .nc-menu__submenu"
   },
-  "children": ["nc/mega-panel"],
+  "children": ["nc/mega-panel", "nc/menu-extra"],
   "parents": null,
   "deps": ["menu:{settings.menu}"],
   "assets": {

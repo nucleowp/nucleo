@@ -13,7 +13,7 @@ final class CardRules
 {
     public const NOT_ALLOWED = [
         'nc/query', 'nc/collection', 'nc/pagination', 'nc/form', 'nc/native-form', 'nc/search', 'nc/breadcrumbs',
-        'nc/archive-title', 'nc/archive-description', 'nc/post-content', 'nc/menu', 'nc/mega-panel',
+        'nc/archive-title', 'nc/archive-description', 'nc/post-content', 'nc/menu', 'nc/mega-panel', 'nc/menu-extra',
     ];
 
     /** Sorgenti di bind che cambiano per visitatore o richiesta: non ammesse nelle schede. */

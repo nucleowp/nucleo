@@ -1,7 +1,12 @@
 {
     "nc/accordion": {
-        "html": "<div class=\"nc-accordion …\"><details class=\"nc-accordion__item\" (open on the first item when openFirst)><summary>…</summary><div class=\"nc-accordion__panel\">…</div></details>… one per item; with faq also a <script type=\"application/ld+json\"> FAQPage after the div</div>",
-        "css": "item: bottom border 1px currentColor; summary: pointer cursor, padding var(--nc-space-4) 0, font-weight 600, 3px outline on focus; panel: padding-bottom var(--nc-space-4)",
+        "html": "<div class=\"nc-accordion …\"><details class=\"nc-accordion__item\" (open on the first item when openFirst)><summary>…</summary><div class=\"nc-accordion__panel\">…</div></details>… one per item, or the nc/accordion-item children; with faq also a <script type=\"application/ld+json\"> FAQPage after the div</div>; collapseBelow adds nc-accordion--collapse-<bp>",
+        "css": "item: bottom border 1px currentColor; summary: pointer cursor, padding var(--nc-space-4) 0, font-weight 600, 3px outline on focus; panel: padding-bottom var(--nc-space-4); with collapseBelow, from that breakpoint up every panel is open and the summary has no icon and no click (view.js sets open, and restores the initial state below)",
+        "dynamic": false
+    },
+    "nc/accordion-item": {
+        "html": "<details class=\"nc-accordion__item …\"><summary>title</summary><div class=\"nc-accordion__panel\">children</div></details>",
+        "css": "the styles of nc/accordion",
         "dynamic": false
     },
     "nc/archive-description": {
@@ -99,9 +104,14 @@
         "css": "hidden by default; from 768px, inside .nc-menu, the item is relative and the panel is absolute below it (top 100%, left 0, min-width 20rem, padding 1.5rem, white background, shadow), shown on item hover or focus-within",
         "dynamic": false
     },
+    "nc/menu-extra": {
+        "html": "<li class=\"nc-menu__extra …\" role=\"none\">children</li>, last item of the menu list",
+        "css": "hidden; shown only inside the mobile panel of nc/menu (offcanvas or dropdown) below the breakpoint",
+        "dynamic": false
+    },
     "nc/menu": {
-        "html": "<nav class=\"nc-menu … (nc-menu--horizontal|nc-menu--vertical) [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-lg|nc-menu--bp-xl] [nc-menu--panel-right]]\" aria-label=\"menu name\">[offcanvas: <button type=\"button\" class=\"nc-menu__toggle [nc-menu__toggle--icon]\" aria-expanded=\"false\" aria-controls=\"list id\">label or icon</button>]<ul class=\"nc-menu__list\" [id]><li class=\"nc-menu__item [nc-menu__item--has-children]\"><a class=\"nc-menu__link\" href=\"…\" data-nc-mi=\"id\" [data-nc-mt] [data-nc-ma]>title</a>[dropdown: <button type=\"button\" class=\"nc-menu__sub-toggle\" aria-expanded=\"false\" aria-controls=\"…\"><span class=\"nc-menu__sr\">…</span><svg…></button>][mega panel]<ul class=\"nc-menu__submenu\" [id]>…</ul></li>…</ul></nav>; empty when the menu is missing or has no items",
-        "css": "lists are wrapped flex rows with 1rem gaps and no bullets; nested lists are columns with 0.25rem gaps and 1rem left padding; dropdown submenus are absolute panels below the item (min-width 12rem, padding 0.5rem, background var(--nc-menu-submenu-bg, #fff)), deeper levels open to the side; below 767.98px, 1023.98px or 1919.98px an off-canvas menu shows a bordered toggle and a fixed side panel (width min(20rem, 85vw), background var(--nc-menu-panel-bg, #fff)) that slides in once JS is ready, with submenus static and expanded; screen reader text hidden; transitions off under prefers-reduced-motion",
+        "html": "<nav class=\"nc-menu … (nc-menu--horizontal|nc-menu--vertical) [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-lg|nc-menu--bp-xl] [nc-menu--panel-right]] [nc-menu--mobile-dropdown]\" aria-label=\"menu name\">[offcanvas or dropdown: <button type=\"button\" class=\"nc-menu__toggle [nc-menu__toggle--icon]\" aria-expanded=\"false\" aria-controls=\"list id\">label or icon</button>]<ul class=\"nc-menu__list\" [id]><li class=\"nc-menu__item [nc-menu__item--has-children]\"><a class=\"nc-menu__link\" href=\"…\" data-nc-mi=\"id\" [data-nc-mt] [data-nc-ma]>title</a>[dropdown: <button type=\"button\" class=\"nc-menu__sub-toggle\" aria-expanded=\"false\" aria-controls=\"…\"><span class=\"nc-menu__sr\">…</span><svg…></button>][mega panel]<ul class=\"nc-menu__submenu\" [id]>…</ul></li>…[nc/menu-extra]</ul></nav>; empty when the menu is missing or has no items",
+        "css": "lists are wrapped flex rows with 1rem gaps and no bullets; nested lists are columns with 0.25rem gaps and 1rem left padding; dropdown submenus are absolute panels below the item (min-width 12rem, padding 0.5rem, background var(--nc-menu-submenu-bg, #fff)), deeper levels open to the side; below 767.98px, 1023.98px or 1919.98px an off-canvas menu shows a bordered toggle and a fixed side panel (width min(20rem, 85vw), background var(--nc-menu-panel-bg, #fff)) that slides in once JS is ready, with submenus static and expanded; transitions off under prefers-reduced-motion; mobile dropdown: full-width fixed panel under the header",
         "dynamic": false
     },
     "nc/native-form": {
@@ -162,6 +172,11 @@
     "nc/section-ref": {
         "html": "",
         "css": "",
+        "dynamic": false
+    },
+    "nc/slot": {
+        "html": "nothing: when the section is used, the children of nc/section-ref take its place",
+        "css": "none",
         "dynamic": false
     },
     "nc/slider": {

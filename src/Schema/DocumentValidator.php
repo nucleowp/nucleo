@@ -198,6 +198,17 @@ final class DocumentValidator
                     __('use content.<name> or settings.<name> with a property of the block', 'nucleo'),
                 );
             }
+            // equals e map valgono solo con source param: negli altri casi il valore non si trasforma.
+            $spec = $bind[$key] ?? null;
+            if (is_array($spec) && (array_key_exists('equals', $spec) || array_key_exists('map', $spec)) && ($spec['source'] ?? null) !== 'param') {
+                $errors[] = new ValidationError(
+                    "$path/bind/$key",
+                    __('equals and map need source param', 'nucleo'),
+                    $spec['source'] ?? null,
+                    ['param'],
+                    __('use source param, or remove equals and map', 'nucleo'),
+                );
+            }
         }
     }
 

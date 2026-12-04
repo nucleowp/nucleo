@@ -4,12 +4,11 @@
   "title": "Accordion",
   "category": "interactive",
   "description": "List of expandable sections based on details and summary.",
-  "aiHints": "Each item has a short title and text content. Use openFirst only if the first item is the most important. Its parts for style.parts are item, summary and panel, for example style.parts.summary.fontWeight 600.",
+  "aiHints": "Each item has a short title and text content, either in content.items or as nc/accordion-item children, never both. Use children when the panel holds blocks, for example nc/menu. Use openFirst only if the first item is the most important. collapseBelow md, with nc/accordion-item children holding nc/menu, is the footer link column that folds on mobile: from md up every panel is open and the summary has no icon, below it works as usual; style display {md: grid} and columns {md: 3} put the columns side by side. Its parts for style.parts are item, summary and panel, for example style.parts.summary.fontWeight 600.",
   "content": {
     "items": {
       "type": "array",
       "translatable": true,
-      "required": true,
       "item": {
         "title": { "type": "string", "required": true },
         "html": { "type": "rich-text", "required": true }
@@ -19,10 +18,11 @@
   "settings": {
     "openFirst": { "type": "boolean", "default": false },
     "faq": { "type": "boolean", "default": false },
-    "icon": { "type": "string", "enum": ["chevron", "plus"], "default": "chevron" }
+    "icon": { "type": "string", "enum": ["chevron", "plus"], "default": "chevron" },
+    "collapseBelow": { "type": "string", "enum": ["none", "md", "lg", "xl"], "default": "none" }
   },
   "supports": {
-    "style": ["spacing", "color", "typography", "border", "motion"],
+    "style": ["spacing", "color", "typography", "layout", "border", "motion"],
     "responsive": true,
     "visibility": true
   },
@@ -31,11 +31,12 @@
     "summary": " summary",
     "panel": " .nc-accordion__panel"
   },
-  "children": false,
+  "children": ["nc/accordion-item"],
   "parents": null,
   "assets": {
     "style": "style.css",
-    "script": null
+    "script": "view.js",
+    "strategy": "idle"
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\AccordionRenderer",

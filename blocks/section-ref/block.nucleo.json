@@ -4,7 +4,7 @@
   "title": "Reusable section",
   "category": "structure",
   "description": "Inserts a reusable section (nucleo_section) with its own parameter values.",
-  "aiHints": "Use it when the same group of blocks repeats across pages: create the section once with params, then insert it here by slug. Read nucleo/section-list for slugs and params before creating a new section. A changed section updates every document that uses it.",
+  "aiHints": "Use it when the same group of blocks repeats across pages: create the section once with params, then insert it here by slug. Read nucleo/section-list for slugs and params before creating a new section. A changed section updates every document that uses it. Its children take the place of the nc/slot of the section, in the slot's position: use them only if the section has exactly one nc/slot, otherwise the section is reported as an error.",
   "content": {},
   "settings": {
     "section": {
@@ -22,7 +22,7 @@
     "responsive": false,
     "visibility": true
   },
-  "children": false,
+  "children": true,
   "parents": null,
   "assets": {
     "style": null,

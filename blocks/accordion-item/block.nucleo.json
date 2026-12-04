@@ -1,0 +1,30 @@
+{
+  "name": "nc/accordion-item",
+  "version": 1,
+  "title": "Accordion item",
+  "category": "interactive",
+  "description": "Expandable section of nc/accordion: the title is the summary, the children are the panel.",
+  "aiHints": "Section of nc/accordion, only as its child. content.title is the summary, the children are the panel content, for example nc/menu for footer links. Its parts for style.parts are summary and panel, for example style.parts.summary.fontWeight 600.",
+  "content": {
+    "title": { "type": "string", "translatable": true, "required": true }
+  },
+  "settings": {},
+  "supports": {
+    "style": ["spacing", "color", "typography", "border", "motion"],
+    "responsive": true,
+    "visibility": true
+  },
+  "parts": {
+    "summary": " summary",
+    "panel": " .nc-accordion__panel"
+  },
+  "children": true,
+  "parents": ["nc/accordion"],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "renderer": "Nucleo\\Blocks\\Core\\AccordionItemRenderer",
+  "migrations": {}
+}

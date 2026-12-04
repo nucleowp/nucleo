@@ -9,7 +9,7 @@
     "html": { "type": "inline-rich-text", "translatable": true }
   },
   "supports": {
-    "style": ["typography", "color", "spacing", "border", "size", "motion"],
+    "style": ["typography", "color", "spacing", "layout", "border", "size", "motion"],
     "responsive": true,
     "visibility": true,
     "bind": ["content.html"]
