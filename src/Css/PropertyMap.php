@@ -97,6 +97,9 @@ final class PropertyMap
         'toggleOpenColor' => ['menu', '--nc-menu-toggle-open-color'],
         'toggleOpenBackground' => ['menu', '--nc-menu-toggle-open-bg'],
         'toggleOpenBorderColor' => ['menu', '--nc-menu-toggle-open-border'],
+        // Freccia delle voci nel pannello mobile (mobileArrows): colore e dimensione, chevron o carattere →.
+        'arrowColor' => ['menu', '--nc-menu-arrow-color'],
+        'arrowSize' => ['menu', '--nc-menu-arrow-size'],
         'animation' => ['motion', 'animation'],
         'animationDuration' => ['motion', 'animation-duration'],
         'animationDelay' => ['motion', 'animation-delay'],

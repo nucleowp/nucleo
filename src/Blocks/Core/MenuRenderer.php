@@ -14,7 +14,7 @@ use Nucleo\Compiler\Translated;
 /**
  * Markup (contratto tra renderer, style.css e view.js):
  *
- * <nav class="nc-menu … nc-menu--{horizontal|vertical} [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-{lg|xl}] [nc-menu--panel-right] | nc-menu--offcanvas [nc-menu--bp-{lg|xl}] nc-menu--mobile-dropdown] [nc-menu--mobile-arrows]" aria-label="{nome menu}">
+ * <nav class="nc-menu … nc-menu--{horizontal|vertical} [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-{lg|xl}] [nc-menu--panel-right] | nc-menu--offcanvas [nc-menu--bp-{lg|xl}] nc-menu--mobile-dropdown] [nc-menu--mobile-arrows [nc-menu--arrow-symbol]]" aria-label="{nome menu}">
  *   [mobile offcanvas o dropdown] <button type="button" class="nc-menu__toggle[ nc-menu__toggle--icon]" aria-expanded="false" aria-controls="{listId}"[ aria-label="{etichetta}"]>
  *       testo: {etichetta} | icona: <span class="nc-menu__icon nc-menu__icon--menu">svg "menu"</span><span class="nc-menu__icon nc-menu__icon--close">svg "close"</span></button>
  *   <ul class="nc-menu__list"[ id="{listId}"]>
@@ -28,7 +28,7 @@ use Nucleo\Compiler\Translated;
  *     [nc/menu-extra] <li class="nc-menu__extra" role="none"> {figli} </li>, ultimo della lista radice; visibile solo nel pannello mobile
  *   </ul>
  *
- * Senza le impostazioni nuove (submenus, toggle, breakpoint, panelSide, mobile dropdown, mobileArrows) l'aspetto resta quello della versione 1.
+ * Senza le impostazioni nuove (submenus, toggle, breakpoint, panelSide, mobile dropdown, mobileArrows, mobileArrowIcon) l'aspetto resta quello della versione 1.
  * Voce corrente: MenuCurrent a runtime (aria-current="page", classi is-current e is-ancestor sul link).
  */
 final class MenuRenderer implements Renderer
@@ -103,6 +103,9 @@ final class MenuRenderer implements Renderer
             // Freccia a destra sulle voci di primo livello nel pannello mobile (non ha effetto con mobile none).
             if (($node->settings['mobileArrows'] ?? false) === true) {
                 $modifiers[] = 'nc-menu--mobile-arrows';
+                if (($node->settings['mobileArrowIcon'] ?? 'chevron') === 'arrow') {
+                    $modifiers[] = 'nc-menu--arrow-symbol';
+                }
             }
         }
         $class = trim($ctx->classes($node) . ' ' . implode(' ', $modifiers));

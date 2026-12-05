@@ -4,7 +4,7 @@
   "title": "Menu",
   "category": "navigation",
   "description": "WordPress menu with nested or dropdown submenus. Updates when the menu changes.",
-  "aiHints": "Choose an existing menu; an empty one outputs nothing. Below the breakpoint (md) a toggle opens it: mobile offcanvas is a side panel, dropdown a full-width panel under the header. nc/menu-extra children appear only in that panel. Parts: list, link, submenu. toggleOpen* keys style the open toggle. mobileArrows adds a right chevron to top-level links inside that mobile panel (offcanvas or dropdown only).",
+  "aiHints": "Choose an existing menu; an empty one outputs nothing. Below the breakpoint (md) a toggle opens it: mobile offcanvas is a side panel, dropdown a full-width panel under the header. nc/menu-extra children appear only in that panel. Parts: list, link, submenu. toggleOpen* keys style the open toggle. mobileArrows adds a right arrow to top-level links inside that mobile panel (offcanvas or dropdown only): mobileArrowIcon chevron (default) or arrow (→); style keys arrowColor and arrowSize set its color and size.",
   "content": {
     "toggleLabel": { "type": "string", "translatable": true }
   },
@@ -16,7 +16,8 @@
     "toggle": { "type": "string", "enum": ["text", "icon"], "default": "text" },
     "breakpoint": { "type": "string", "enum": ["md", "lg", "xl"], "default": "md" },
     "panelSide": { "type": "string", "enum": ["left", "right"], "default": "left" },
-    "mobileArrows": { "type": "boolean", "default": false }
+    "mobileArrows": { "type": "boolean", "default": false },
+    "mobileArrowIcon": { "type": "string", "enum": ["chevron", "arrow"], "default": "chevron" }
   },
   "supports": {
     "style": ["typography", "color", "spacing", "layout", "border", "motion", "menu"],

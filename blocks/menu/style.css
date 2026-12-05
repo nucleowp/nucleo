@@ -230,12 +230,34 @@ html.nc-menu-locked {
   .nc-menu--offcanvas.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
     content: "";
     flex: none;
-    width: 0.5rem;
-    height: 0.5rem;
+    width: var(--nc-menu-arrow-size, 0.5rem);
+    height: var(--nc-menu-arrow-size, 0.5rem);
     margin-left: auto;
-    border-top: 2px solid currentColor;
-    border-right: 2px solid currentColor;
+    border-top: 2px solid var(--nc-menu-arrow-color, currentColor);
+    border-right: 2px solid var(--nc-menu-arrow-color, currentColor);
     transform: rotate(45deg);
+  }
+
+  /* mobileArrowIcon "arrow": il carattere → al posto della chevron; arrowSize è la dimensione del carattere.
+     Fuori dal flusso, così non eredita la sottolineatura del link. */
+  .nc-menu--offcanvas.is-ready.nc-menu--mobile-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+    position: relative;
+    box-sizing: border-box;
+    padding-right: calc(var(--nc-menu-arrow-size, 1em) + 0.75rem);
+  }
+
+  .nc-menu--offcanvas.is-ready.nc-menu--mobile-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+    content: "\2192";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: auto;
+    height: auto;
+    border: 0;
+    transform: translateY(-50%);
+    font-size: var(--nc-menu-arrow-size, 1em);
+    line-height: 1;
+    color: var(--nc-menu-arrow-color, currentColor);
   }
 
   .nc-menu--offcanvas.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
@@ -363,12 +385,34 @@ html.nc-menu-locked {
   .nc-menu--offcanvas.nc-menu--bp-lg.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
     content: "";
     flex: none;
-    width: 0.5rem;
-    height: 0.5rem;
+    width: var(--nc-menu-arrow-size, 0.5rem);
+    height: var(--nc-menu-arrow-size, 0.5rem);
     margin-left: auto;
-    border-top: 2px solid currentColor;
-    border-right: 2px solid currentColor;
+    border-top: 2px solid var(--nc-menu-arrow-color, currentColor);
+    border-right: 2px solid var(--nc-menu-arrow-color, currentColor);
     transform: rotate(45deg);
+  }
+
+  /* mobileArrowIcon "arrow": il carattere → al posto della chevron; arrowSize è la dimensione del carattere.
+     Fuori dal flusso, così non eredita la sottolineatura del link. */
+  .nc-menu--offcanvas.nc-menu--bp-lg.is-ready.nc-menu--mobile-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+    position: relative;
+    box-sizing: border-box;
+    padding-right: calc(var(--nc-menu-arrow-size, 1em) + 0.75rem);
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-lg.is-ready.nc-menu--mobile-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+    content: "\2192";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: auto;
+    height: auto;
+    border: 0;
+    transform: translateY(-50%);
+    font-size: var(--nc-menu-arrow-size, 1em);
+    line-height: 1;
+    color: var(--nc-menu-arrow-color, currentColor);
   }
 
   .nc-menu--offcanvas.nc-menu--bp-lg.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
@@ -496,12 +540,34 @@ html.nc-menu-locked {
   .nc-menu--offcanvas.nc-menu--bp-xl.is-ready.nc-menu--mobile-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
     content: "";
     flex: none;
-    width: 0.5rem;
-    height: 0.5rem;
+    width: var(--nc-menu-arrow-size, 0.5rem);
+    height: var(--nc-menu-arrow-size, 0.5rem);
     margin-left: auto;
-    border-top: 2px solid currentColor;
-    border-right: 2px solid currentColor;
+    border-top: 2px solid var(--nc-menu-arrow-color, currentColor);
+    border-right: 2px solid var(--nc-menu-arrow-color, currentColor);
     transform: rotate(45deg);
+  }
+
+  /* mobileArrowIcon "arrow": il carattere → al posto della chevron; arrowSize è la dimensione del carattere.
+     Fuori dal flusso, così non eredita la sottolineatura del link. */
+  .nc-menu--offcanvas.nc-menu--bp-xl.is-ready.nc-menu--mobile-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+    position: relative;
+    box-sizing: border-box;
+    padding-right: calc(var(--nc-menu-arrow-size, 1em) + 0.75rem);
+  }
+
+  .nc-menu--offcanvas.nc-menu--bp-xl.is-ready.nc-menu--mobile-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+    content: "\2192";
+    position: absolute;
+    top: 50%;
+    right: 0;
+    width: auto;
+    height: auto;
+    border: 0;
+    transform: translateY(-50%);
+    font-size: var(--nc-menu-arrow-size, 1em);
+    line-height: 1;
+    color: var(--nc-menu-arrow-color, currentColor);
   }
 
   .nc-menu--offcanvas.nc-menu--bp-xl.nc-menu--mobile-dropdown.is-ready > .nc-menu__list {
