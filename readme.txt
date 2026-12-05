@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.21
+Stable tag: 0.5.22
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,23 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.22 =
+
+* New: nc/query and nc/collection accept settings.where, a fixed filter on model fields (eq, neq, in, not_in, gt, gte, lt, lte, filled, empty). The value "today" is the site date: a list of upcoming events updates itself at midnight.
+* New: nc/query with relatedTo "field:<key>" lists as cards the items chosen in the relation field of the current post, in the saved order.
+* New: nc/collection with settings.archive on a term archive layout shows only the items of the current term, also after filters and pagination.
+* New: Date filters of nc/collection have the year preset, with one option for each year found in the content.
+* New: nc/search with settings.target refreshes an nc/collection on the page instead of searching the whole site.
+* New: format, equals and map work for binds of every source. equals and map compare the saved value: for a select the value, not the label.
+* New: Post data exposes image.alt and tax:<taxonomy> (the term names). A model image field also exposes <key>.alt.
+* New: visibility.when accepts equals, not_equals and in, also in the cards of nc/query and nc/collection.
+* New: A bind or visibility condition on a field that does not exist returns the validation error unknown_field, with the list of allowed fields.
+* New: Model types with public false can be listed in nc/query and nc/collection.
+* Fixed: An nc/container with a link and no label takes the link name from the text of its children.
+* Fixed: nc/breadcrumbs with archive shows the archive also on term pages and post type archives.
+* Fixed: nc/collection without filters no longer prints the "Filters" button.
+* Fixed: Under a Nucleo single layout the Canvas theme no longer adds the post navigation.
 
 = 0.5.21 =
 

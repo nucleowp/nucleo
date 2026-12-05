@@ -15,8 +15,11 @@ final class CollectionView
     /** Preset del filtro data: con etichetta in labels, sostituisce il testo dell'opzione. */
     private const PRESETS = ['upcoming', 'past', 'month'];
 
-    /** @param array<string,mixed> $data */
-    public static function render(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, int $doc): string
+    /**
+     * @param array<string,mixed> $data
+     * @param array{taxonomy: string, term: int}|null $context termine dell'archivio: va nell'endpoint firmato (ctx, sig)
+     */
+    public static function render(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, int $doc, ?array $context = null): string
     {
         $extra = trim(is_string($data['class'] ?? null) ? $data['class'] : '');
         $class = trim('nc-collection ' . $extra);
@@ -33,26 +36,40 @@ final class CollectionView
             . ' data-prefix="' . self::e($config->prefix) . '"'
             . ' data-view="' . self::e($view) . '"';
         if ($doc > 0) {
-            $attrs .= ' data-endpoint="' . self::e(rest_url('nucleo/v1/collection/' . $doc . '/' . $config->node)) . '"';
+            $endpoint = rest_url('nucleo/v1/collection/' . $doc . '/' . $config->node);
+            if ($context !== null) {
+                $sig = CollectionRest::signature($doc, $config->node, $context['taxonomy'], $context['term']);
+                $endpoint .= '?ctx=' . rawurlencode($context['taxonomy'] . ':' . $context['term']) . '&sig=' . $sig;
+            }
+            $attrs .= ' data-endpoint="' . self::e($endpoint) . '"';
         }
 
         $panelId = 'nc-' . $config->node . '-panel';
         $reset = is_string($data['reset'] ?? null)
             ? '<a class="' . self::e(self::className($data, 'resetClass', 'nc-collection-reset')) . '" href="?">' . self::e($data['reset'] !== '' ? $data['reset'] : __('Reset filters', 'nucleo')) . '</a>'
             : '';
+        // Senza filtri non ci sono né pannello né bottone per aprirlo.
+        $panel = '';
+        if ($config->filters !== []) {
+            $panel = '<button type="button" class="nc-collection__open" aria-expanded="false" aria-controls="' . self::e($panelId) . '" hidden>'
+                . self::e(self::label($data, 'filters')) . '</button>'
+                . '<div class="nc-collection__panel" id="' . self::e($panelId) . '">'
+                . '<button type="button" class="nc-collection__close" hidden>' . self::e(self::label($data, 'close')) . '</button>'
+                . self::filters($data, $config, $state, $page)
+                . $reset
+                . '<button type="submit" class="nc-collection__apply">' . self::e(self::label($data, 'apply')) . '</button>'
+                . '</div>';
+        }
+        // Il conteggio c'è con il figlio nc/collection-count o quando ci sono filtri da riassumere.
+        $countParagraph = is_array($data['count'] ?? null) || $config->filters !== []
+            ? '<p class="' . self::e(self::className($data, 'countClass', 'nc-collection-count')) . '">' . self::e(self::countText($data, $page->total)) . '</p>'
+            : '';
 
         return '<div class="' . self::e($class) . '"' . $attrs . '>'
             . '<form class="nc-collection__form" method="get" action="">'
-            . '<button type="button" class="nc-collection__open" aria-expanded="false" aria-controls="' . self::e($panelId) . '" hidden>'
-            . self::e(self::label($data, 'filters')) . '</button>'
-            . '<div class="nc-collection__panel" id="' . self::e($panelId) . '">'
-            . '<button type="button" class="nc-collection__close" hidden>' . self::e(self::label($data, 'close')) . '</button>'
-            . self::filters($data, $config, $state, $page)
-            . $reset
-            . '<button type="submit" class="nc-collection__apply">' . self::e(self::label($data, 'apply')) . '</button>'
-            . '</div>'
+            . $panel
             . '<div class="nc-collection__bar">'
-            . '<p class="' . self::e(self::className($data, 'countClass', 'nc-collection-count')) . '">' . self::e(self::countText($data, $page->total)) . '</p>'
+            . $countParagraph
             . self::sortControl($data, $config, $state)
             . self::viewControl($data, $config)
             . '</div>'

@@ -66,11 +66,12 @@ final class CollectionRest
         $state = CollectionState::fromRequest($config, $params);
         $template = is_array($data['template'] ?? null) ? $data['template'] : [];
         $append = ($query['append'] ?? null) === '1';
+        $context = self::requestContext($doc, $node, $config, $query);
 
         // Query e schede nella lingua del documento: con un plugin multilingua il documento è la traduzione di una lingua.
         // La cache distingue già per documento.
-        $body = ContentLocale::runForPost($post->ID, static function () use ($doc, $config, $state, $template, $data, $append): array {
-            $page = CollectionCache::page($doc, $config, $state, $template);
+        $body = ContentLocale::runForPost($post->ID, static function () use ($doc, $config, $state, $template, $data, $append, $context): array {
+            $page = CollectionCache::page($doc, $config, $state, $template, $context);
 
             return [
                 'ok' => true,
@@ -86,6 +87,53 @@ final class CollectionRest
         $response->header('Cache-Control', self::CACHE_CONTROL);
 
         return $response;
+    }
+
+    /**
+     * Firma del contesto di archivio (ctx) per il documento, il nodo e il termine: la stampa CollectionView e la verifica
+     * requestContext. Senza firma valida il parametro ctx non ha effetto.
+     */
+    public static function signature(int $doc, string $node, string $taxonomy, int $term): string
+    {
+        return substr(wp_hash("coll|$doc|$node|$taxonomy:$term"), 0, 16);
+    }
+
+    /**
+     * Contesto di archivio di un termine (settings.archive): null se la sorgente non è posts, l'opzione è spenta o la
+     * tassonomia non è ammessa per il postType.
+     * @return array{taxonomy: string, term: int}|null
+     */
+    public static function archiveContext(CollectionConfig $config, string $taxonomy, int $term): ?array
+    {
+        if (!$config->archive || $config->source !== 'posts' || $term < 1) {
+            return null;
+        }
+        if (!CollectionQuery::taxonomyAllowed($taxonomy) || !is_object_in_taxonomy($config->postType, $taxonomy)) {
+            return null;
+        }
+
+        return ['taxonomy' => $taxonomy, 'term' => $term];
+    }
+
+    /**
+     * Contesto dalla richiesta: ctx "<taxonomy>:<id>" e sig firmati; firma errata o ctx malformato → null.
+     * @param array<string,mixed> $query
+     * @return array{taxonomy: string, term: int}|null
+     */
+    private static function requestContext(int $doc, string $node, CollectionConfig $config, array $query): ?array
+    {
+        $ctx = $query['ctx'] ?? null;
+        $sig = $query['sig'] ?? null;
+        if (!is_string($ctx) || !is_string($sig) || preg_match('/\A([a-z0-9_-]{1,32}):([1-9]\d{0,9})\z/', $ctx, $m) !== 1) {
+            return null;
+        }
+        $taxonomy = $m[1];
+        $term = (int) $m[2];
+        if (!hash_equals(self::signature($doc, $node, $taxonomy, $term), $sig)) {
+            return null;
+        }
+
+        return self::archiveContext($config, $taxonomy, $term);
     }
 
     /**

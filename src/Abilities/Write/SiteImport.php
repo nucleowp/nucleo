@@ -7,6 +7,7 @@ namespace Nucleo\Abilities\Write;
 defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\AbilityDefinition;
+use Nucleo\Content\ModelRepository;
 use Nucleo\Site\SiteImporter;
 use Nucleo\Storage\AuditLog;
 
@@ -39,6 +40,7 @@ final class SiteImport implements AbilityDefinition
                         'default' => false,
                         'description' => 'true for every file, or the file paths to overwrite even if they changed on the site (nucleo push --force <file>).',
                     ],
+                    'model' => ['type' => 'object', 'description' => 'Only with dryRun: the model/model.json the same push saves first, same format as model-set. Fields cited by bind and visibility are checked against it instead of the saved model.'],
                     'pending' => [
                         'type' => 'array',
                         'items' => ['type' => 'string'],
@@ -137,7 +139,9 @@ final class SiteImport implements AbilityDefinition
             return new \WP_Error('invalid_input', __('Invalid pending field: a list of symbols.', 'nucleo'));
         }
 
-        $report = SiteImporter::import($clean, $dryRun, $force, $acknowledge, array_values($pending));
+        $model = $input['model'] ?? null;
+        $run = static fn (): array => SiteImporter::import($clean, $dryRun, $force, $acknowledge, array_values($pending));
+        $report = $dryRun && is_array($model) ? ModelRepository::preview($model, $run) : $run();
         AuditLog::record('site-import', 0, $report['errors'] === [], $dryRun ? 'dry-run' : 'import');
 
         return $report;

@@ -17,6 +17,7 @@ use Nucleo\Runtime\Collection\CollectionConfig;
 use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Collection\CollectionState;
 use Nucleo\Runtime\Collection\CollectionView;
+use Nucleo\Runtime\Collection\Where;
 use Nucleo\Schema\ValidationError;
 
 /**
@@ -141,11 +142,20 @@ final class CollectionRenderer implements Renderer, NodeValidator
                     "$path/settings/postType",
                     __('post type not registered', 'nucleo'),
                     $settings['postType'] ?? null,
-                    __('use the slug of a public post type of the model', 'nucleo'),
+                    __('use the slug of a post type of the model, public or not', 'nucleo'),
                     'unknown_post_type',
                 );
             } else {
                 $fieldTypes = $this->fieldTypes($postType);
+                foreach (Where::parse($settings['where'] ?? null, CollectionConfig::modelFields($postType))[1] as $message) {
+                    $errors[] = $this->error(
+                        "$path/settings/where",
+                        $message,
+                        $settings['where'] ?? null,
+                        __('use a list of {field, op, value} conditions on fields of the content model', 'nucleo'),
+                        'invalid_where',
+                    );
+                }
                 if ($this->badOrderby($settings['orderby'] ?? null, $fieldTypes)) {
                     $errors[] = $this->error(
                         "$path/settings/orderby",

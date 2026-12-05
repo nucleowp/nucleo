@@ -6,6 +6,8 @@ namespace Nucleo\Runtime\Collection;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Content\FieldValues;
+
 /**
  * Configurazione di una nc/collection, validata e normalizzata (docs/15-dati-dinamici.md, livello 2).
  * Nasce dai settings al salvataggio e viaggia come array nei dati dello slot.
@@ -15,6 +17,7 @@ defined('ABSPATH') || exit;
  * Ordinamento: {key, label, orderby, order}.
  * Sorgente terms (tassonomia): taxonomy, parent ("" tutti, "0" primo livello, "<slug>" figli diretti), hideEmpty.
  * cardSize: "auto" o "small" (classe nc-collection--small).
+ * where: filtro fisso {field, op, value} di Where (solo sorgente posts). archive: solo su un archivio di termine.
  */
 final class CollectionConfig
 {
@@ -32,7 +35,7 @@ final class CollectionConfig
     private const PREFIX_RE = '/\A[a-z]{1,8}\z/';
     private const PICK_UI = ['pills', 'select', 'checkboxes', 'dropdown'];
     private const PARAM_UI = ['pills', 'select', 'checkboxes', 'dropdown', 'text', 'range'];
-    private const PRESETS = ['upcoming', 'past', 'month'];
+    private const PRESETS = ['upcoming', 'past', 'month', 'year'];
     private const TERM_ORDERBY = ['name', 'slug', 'count'];
 
     /**
@@ -59,6 +62,9 @@ final class CollectionConfig
         public readonly string $parent = '',
         public readonly bool $hideEmpty = true,
         public readonly string $cardSize = 'auto',
+        /** @var list<array{field: string, op: string, value: mixed}> */
+        public readonly array $where = [],
+        public readonly bool $archive = false,
     ) {
     }
 
@@ -107,16 +113,18 @@ final class CollectionConfig
             parent: $parent,
             hideEmpty: is_bool($settings['hideEmpty'] ?? null) ? $settings['hideEmpty'] : true,
             cardSize: self::enum($settings['cardSize'] ?? null, ['auto', 'small'], 'auto'),
+            where: $source === 'posts' ? Where::parse($settings['where'] ?? null, self::modelFields($postType))[0] : [],
+            archive: $source === 'posts' && ($settings['archive'] ?? false) === true,
         );
     }
 
     /**
      * @param array<string,mixed> $data output di toArray(); null se malformato.
-     * I campi della sorgente terms mancanti (dati salvati prima) prendono il default.
+     * I campi della sorgente terms e where/archive mancanti (dati salvati prima) prendono il default.
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto'];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -124,9 +132,15 @@ final class CollectionConfig
             'filters' => 'list', 'sorts' => 'list', 'views' => 'list', 'paging' => 'string',
             'counts' => 'bool', 'mobileFilters' => 'string',
             'taxonomy' => 'string', 'parent' => 'string', 'hideEmpty' => 'bool', 'cardSize' => 'string',
+            'where' => 'list', 'archive' => 'bool',
             ])
         ) {
             return null;
+        }
+        foreach ($data['where'] as $clause) {
+            if (!is_array($clause) || !is_string($clause['field'] ?? null) || !is_string($clause['op'] ?? null)) {
+                return null;
+            }
         }
         if ($data['node'] === '' || !in_array($data['source'], ['posts', 'component', 'terms'], true)) {
             return null;
@@ -190,6 +204,8 @@ final class CollectionConfig
             parent: $data['parent'],
             hideEmpty: $data['hideEmpty'],
             cardSize: $data['cardSize'],
+            where: $data['where'],
+            archive: $data['archive'],
         );
     }
 
@@ -215,7 +231,25 @@ final class CollectionConfig
             'parent' => $this->parent,
             'hideEmpty' => $this->hideEmpty,
             'cardSize' => $this->cardSize,
+            'where' => $this->where,
+            'archive' => $this->archive,
         ];
+    }
+
+    /**
+     * Definizioni dei campi del postType per chiave (campi dei gruppi con location postType).
+     * @return array<string,array<string,mixed>>
+     */
+    public static function modelFields(string $postType): array
+    {
+        $fields = [];
+        foreach (FieldValues::fieldsFor(['postType' => $postType]) as $field) {
+            if (is_string($field['key'] ?? null)) {
+                $fields[$field['key']] = $field;
+            }
+        }
+
+        return $fields;
     }
 
     /** Nome del parametro URL: "<prefix>_<name>" (name = chiave di filtro, "sort", "page", "<key>_min"…). */

@@ -466,11 +466,13 @@ final class SectionExpander
             return null;
         }
         $at = $path . '/bind/' . $key;
-        $plain = ($parts[1] ?? null) === null || $parts[1] === 'src';
-        $transformed = array_key_exists('equals', $bind) || array_key_exists('map', $bind);
+        $sub = $parts[1] ?? null;
+        $transformed = array_key_exists('format', $bind) || array_key_exists('equals', $bind) || array_key_exists('map', $bind);
+        // Sotto-campo alt: testo alternativo di un'immagine (post con campo image, o campo nucleo).
+        $alt = $key !== 'visible' && $sub === 'alt' && ($data['source'] === 'nucleo' || ($data['source'] === 'post' && $data['field'] === 'image'));
         $allowed = $key === 'visible' || preg_match('/^(content|settings)\./', $key) === 1;
-        if (!$allowed || !$plain || $transformed) {
-            $this->err($st, $ctx['override'], $at, __('a parameter bound to data fills only content and settings, or visible, without equals, map or sub-fields', 'nucleo'), $key, [], __('visible hides the node when the data is empty', 'nucleo'));
+        if (!$allowed || ($sub !== null && $sub !== 'src' && !$alt) || ($key === 'visible' && $transformed)) {
+            $this->err($st, $ctx['override'], $at, __('a parameter bound to data fills only content and settings, or visible, without sub-fields other than src and alt; format, equals and map do not apply to visible', 'nucleo'), $key, [], __('visible hides the node when the data is empty', 'nucleo'));
             return false;
         }
         // Fallback: quello del nodo, poi quello del nc/section-ref, poi il valore fisso del parametro.
@@ -483,9 +485,14 @@ final class SectionExpander
                 ? []
                 : ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']];
         }
-        $out = ['source' => $data['source'], 'field' => $data['field']];
+        $out = ['source' => $data['source'], 'field' => $alt ? ((string) $data['field']) . '.alt' : $data['field']];
         if (is_string($fallback) && $fallback !== '') {
             $out['fallback'] = $fallback;
+        }
+        foreach (['format', 'equals', 'map'] as $name) {
+            if (array_key_exists($name, $bind)) {
+                $out[$name] = $bind[$name];
+            }
         }
 
         return $out;

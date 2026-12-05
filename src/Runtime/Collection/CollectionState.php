@@ -15,6 +15,7 @@ final class CollectionState
 {
     private const VALUE_RE = '/\A[A-Za-z0-9_-]{1,64}\z/';
     private const DATE_RE = '/\A\d{4}-\d{2}-\d{2}\z/';
+    private const YEAR_RE = '/\A\d{4}\z/';
     private const NUMBER_RE = '/\A-?\d{1,15}(\.\d{1,6})?\z/';
     private const PAGE_RE = '/\A\d{1,3}\z/';
     private const SEARCH_RE = '/\A(.{0,100})/su';
@@ -164,8 +165,12 @@ final class CollectionState
             if (!is_string($value) || preg_match(self::VALUE_RE, $value) !== 1) {
                 continue;
             }
-            if ($filter['type'] === 'date' && !in_array($value, $filter['presets'], true)) {
-                continue;
+            if ($filter['type'] === 'date' && ($value === 'year' || !in_array($value, $filter['presets'], true))) {
+                // Anno: solo se il preset "year" è attivo nel filtro. Il nome del preset non è un valore.
+                $isYear = in_array('year', $filter['presets'], true) && preg_match(self::YEAR_RE, $value) === 1;
+                if (!$isYear) {
+                    continue;
+                }
             }
             if (!in_array($value, $options, true)) {
                 $options[] = $value;

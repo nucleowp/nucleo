@@ -24,8 +24,13 @@ final class CollectionSlot implements DynamicRenderer
         $state = CollectionState::fromRequest($config, CollectionState::pickParams($config, $_GET));
         $doc = Slots::document();
         $template = is_array($data['template'] ?? null) ? $data['template'] : [];
-        $page = CollectionCache::page($doc, $config, $state, $template);
+        // Archivio di termine (settings.archive): il termine della pagina corrente, se la tassonomia è collegata al postType.
+        $queried = get_queried_object();
+        $context = $config->archive && $queried instanceof \WP_Term
+            ? CollectionRest::archiveContext($config, $queried->taxonomy, (int) $queried->term_id)
+            : null;
+        $page = CollectionCache::page($doc, $config, $state, $template, $context);
 
-        return CollectionView::render($data, $config, $state, $page, $doc);
+        return CollectionView::render($data, $config, $state, $page, $doc, $context);
     }
 }

@@ -75,7 +75,7 @@ final class ContentVersion
     }
 
     /**
-     * Solo i contenuti che una collezione può mostrare: tipi pubblici, niente revisioni né salvataggi automatici.
+     * Solo i contenuti che una collezione può mostrare (CollectionQuery::postTypeAllowed), niente revisioni né salvataggi automatici.
      * Gli invii dei moduli (nucleo_submission), oembed_cache e i tipi privati non svuotano le cache.
      */
     public static function onPost(mixed $postId): void
@@ -84,7 +84,7 @@ final class ContentVersion
         if (!$post instanceof \WP_Post || wp_is_post_revision($post) !== false || wp_is_post_autosave($post) !== false) {
             return;
         }
-        if (!is_post_type_viewable($post->post_type)) {
+        if (!CollectionQuery::postTypeAllowed($post->post_type)) {
             return;
         }
         self::bump();

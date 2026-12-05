@@ -69,6 +69,9 @@ final class BindingResolver
         if (str_starts_with($field, 'meta:')) {
             return self::scalar(get_post_meta($postId, substr($field, 5), true));
         }
+        if (str_starts_with($field, 'tax:')) {
+            return self::postTerms(substr($field, 4), $postId);
+        }
 
         return match ($field) {
             'title' => self::scalar(get_the_title($postId)),
@@ -76,8 +79,44 @@ final class BindingResolver
             'date' => self::scalar(get_the_date('', $postId)),
             'url' => self::scalar(get_permalink($postId)),
             'image' => self::scalar(get_the_post_thumbnail_url($postId, 'large')),
+            'image.alt' => self::thumbnailAlt($postId),
             default => null,
         };
+    }
+
+    /** Nomi dei termini del post uniti da ", "; null se non ce ne sono o la tassonomia non è visibile. */
+    private static function postTerms(string $taxonomy, int $postId): ?string
+    {
+        if (!is_taxonomy_viewable($taxonomy)) {
+            return null;
+        }
+        $terms = get_the_terms($postId, $taxonomy);
+        if (!is_array($terms) || $terms === []) {
+            return null;
+        }
+
+        return implode(', ', array_map(static fn (WP_Term $term): string => $term->name, $terms));
+    }
+
+    /** Alt dell'immagine in evidenza; null se il post non ne ha una. */
+    private static function thumbnailAlt(int $postId): ?string
+    {
+        $id = (int) get_post_thumbnail_id($postId);
+        if ($id <= 0) {
+            return null;
+        }
+
+        return self::scalar(get_post_meta($id, '_wp_attachment_image_alt', true));
+    }
+
+    /** Testo alternativo dell'allegato di un campo immagine; testo vuoto se l'allegato non ha alt. */
+    private static function imageAlt(mixed $raw): ?string
+    {
+        if (!is_numeric($raw) || (int) $raw <= 0) {
+            return null;
+        }
+
+        return self::scalar(get_post_meta((int) $raw, '_wp_attachment_image_alt', true));
     }
 
     private static function site(string $field): ?string
@@ -252,7 +291,14 @@ final class BindingResolver
             return self::nucleoValue($def, $raw);
         }
 
-        return count($rest) === 1 && $def['type'] === 'file' ? self::fileValue($raw, $rest[0]) : null;
+        if (count($rest) !== 1) {
+            return null;
+        }
+        if ($def['type'] === 'image' && $rest[0] === 'alt') {
+            return self::imageAlt($raw);
+        }
+
+        return $def['type'] === 'file' ? self::fileValue($raw, $rest[0]) : null;
     }
 
     /**
@@ -401,6 +447,37 @@ final class BindingResolver
             'repeater' => null,
             default => self::scalar($raw),
         };
+    }
+
+    /**
+     * Valori salvati di un campo del modello, non formattati: il valore di un select (non l'etichetta), ogni valore
+     * se il campo è multiplo, '1' o '' per un booleano. Segue i percorsi dei ripetitori ("rip.0.sotto"). [] se manca.
+     *
+     * @return list<string>
+     */
+    public static function stored(int $postId, string $field): array
+    {
+        $found = self::locate($postId, $field);
+        if ($found === null && !str_contains($field, '.')) {
+            // Booleano mai salvato: vale falso (''), come nei filtri where.
+            $def = self::modelField((string) get_post_type($postId), $field);
+
+            return ($def['type'] ?? null) === 'boolean' ? [''] : [];
+        }
+        if ($found === null || $found[2] !== []) {
+            return [];
+        }
+        if ($found[0]['type'] === 'boolean') {
+            return [in_array($found[1], [true, 1, '1'], true) ? '1' : ''];
+        }
+        $values = [];
+        foreach (is_array($found[1]) ? $found[1] : [$found[1]] as $value) {
+            if (is_string($value) || is_int($value) || is_float($value)) {
+                $values[] = (string) $value;
+            }
+        }
+
+        return $values;
     }
 
     /**

@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use InvalidArgumentException;
 use Nucleo\Bindings\BindingSource;
+use Nucleo\Bindings\BindTransform;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Registry;
 use Nucleo\Blocks\RenderContext;
@@ -244,7 +245,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
 
     /**
      * Applica i bind del nodo: i valori statici entrano nel nodo, i dinamici diventano token da sostituire a runtime.
-     * @return array{0:Node,1:list<array{token:string,source:string,field:string,fallback:string,escape:string}>}
+     * @return array{0:Node,1:list<array{token:string,source:string,field:string,fallback:string,escape:string,format?:mixed,equals?:mixed,map?:mixed}>}
      */
     private function applyBindings(Node $node): array
     {
@@ -272,18 +273,25 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
 
             $static = $this->bindings?->staticValue($source, $field);
             if ($static !== null) {
-                $value = $static === '' ? $fallback : $static;
+                $value = BindTransform::text(BindTransform::apply($static, $spec));
+                $value = $value === '' ? $fallback : $value;
                 $this->addDep("bind:$source:$field");
             } else {
                 $token = '__NCB' . (++$this->bindSeq) . '__';
                 $value = $token;
-                $pending[] = [
+                $entry = [
                     'token' => $token,
                     'source' => $source,
                     'field' => $field,
                     'fallback' => $fallback,
                     'escape' => self::escapeFor($path, $m[2]),
                 ];
+                foreach (['format', 'equals', 'map'] as $key) {
+                    if (array_key_exists($key, $spec)) {
+                        $entry[$key] = $spec[$key];
+                    }
+                }
+                $pending[] = $entry;
             }
 
             if ($m[1] === 'content') {

@@ -32,8 +32,8 @@ final class DocumentValidator
     /** Regola dell'id di un nodo: stessa di document.schema.json $defs.nodeId. */
     private const NODE_ID = '/^[a-z0-9]{1,12}$/D';
 
-    /** Condizioni sul valore di un campo: filled e empty, con source e field. */
-    private const FIELD_CONDITIONS = ['filled', 'empty'];
+    /** Condizioni sul valore di un campo: con source e field; equals, not_equals e in anche con value. */
+    private const FIELD_CONDITIONS = ['filled', 'empty', 'equals', 'not_equals', 'in'];
 
     /** Sorgenti ammesse in visibility.when: stesso elenco di document.schema.json. */
     private const FIELD_SOURCES = ['post', 'nucleo', 'item', 'acf', 'metabox', 'jetengine', 'author', 'term', 'site'];
@@ -200,16 +200,19 @@ final class DocumentValidator
                     __('use content.<name> or settings.<name> with a property of the block', 'nucleo'),
                 );
             }
-            // equals e map valgono solo con source param: negli altri casi il valore non si trasforma.
             $spec = $bind[$key] ?? null;
-            if (is_array($spec) && (array_key_exists('equals', $spec) || array_key_exists('map', $spec)) && ($spec['source'] ?? null) !== 'param') {
-                $errors[] = new ValidationError(
-                    "$path/bind/$key",
-                    __('equals and map need source param', 'nucleo'),
-                    $spec['source'] ?? null,
-                    ['param'],
-                    __('use source param, or remove equals and map', 'nucleo'),
-                );
+            if (is_array($spec) && is_string($spec['source'] ?? null) && is_string($spec['field'] ?? null)) {
+                $unknown = FieldCatalog::check($spec['source'], $spec['field']);
+                if ($unknown !== null) {
+                    $errors[] = new ValidationError(
+                        "$path/bind/$key/field",
+                        $unknown,
+                        $spec['field'],
+                        [],
+                        __('use a field that exists for the source', 'nucleo'),
+                        'unknown_field',
+                    );
+                }
             }
         }
     }
@@ -691,7 +694,7 @@ final class DocumentValidator
     }
 
     /**
-     * Condizioni di visibility.when: logged_in, logged_out, role:<slug>, oppure filled/empty con source e field.
+     * Condizioni di visibility.when: logged_in, logged_out, role:<slug>, oppure condizioni su un campo (FIELD_CONDITIONS).
      *
      * @param array<string,mixed> $node
      * @param list<ValidationError> $errors
@@ -710,7 +713,7 @@ final class DocumentValidator
                 continue;
             }
             if (is_string($is) && in_array($is, self::FIELD_CONDITIONS, true)) {
-                $this->checkFieldCondition(is_array($condition) ? $condition : [], "$path/visibility/when/$i", $errors);
+                $this->checkFieldCondition(is_array($condition) ? $condition : [], $is, "$path/visibility/when/$i", $errors);
                 continue;
             }
 
@@ -718,19 +721,20 @@ final class DocumentValidator
                 "$path/visibility/when/$i/is",
                 sprintf(/* translators: %s: condition found, or "missing" when absent */ __('visibility condition not allowed: %s', 'nucleo'), is_string($is) ? $is : __('missing', 'nucleo')),
                 is_string($is) ? $is : null,
-                ['logged_in', 'logged_out', 'role:<slug>', 'filled', 'empty'],
-                __('use logged_in, logged_out, role: followed by a slug [a-z0-9_-]+, or filled and empty with a source and a field', 'nucleo'),
+                ['logged_in', 'logged_out', 'role:<slug>', 'filled', 'empty', 'equals', 'not_equals', 'in'],
+                __('use logged_in, logged_out, role: followed by a slug [a-z0-9_-]+, or filled, empty, equals, not_equals and in with a source and a field (equals, not_equals and in also with a value)', 'nucleo'),
             );
         }
     }
 
     /**
-     * Condizione filled o empty: source tra quelli di bind (elenco FIELD_SOURCES) e field non vuoto.
+     * Condizione su un campo: source tra quelli di bind (elenco FIELD_SOURCES), field non vuoto e che esiste
+     * per la sorgente (FieldCatalog), value dove la condizione lo richiede.
      *
      * @param array<string,mixed> $condition
      * @param list<ValidationError> $errors
      */
-    private function checkFieldCondition(array $condition, string $path, array &$errors): void
+    private function checkFieldCondition(array $condition, string $is, string $path, array &$errors): void
     {
         $source = $condition['source'] ?? null;
         if (!is_string($source) || !in_array($source, self::FIELD_SOURCES, true)) {
@@ -751,6 +755,31 @@ final class DocumentValidator
                 is_string($field) ? $field : null,
                 [],
                 __('add the field key, for example meta:pdf or the key of a repeater', 'nucleo'),
+            );
+        } elseif (is_string($source) && in_array($source, self::FIELD_SOURCES, true)) {
+            $unknown = FieldCatalog::check($source, $field);
+            if ($unknown !== null) {
+                $errors[] = new ValidationError("$path/field", $unknown, $field, [], __('use a field that exists for the source', 'nucleo'), 'unknown_field');
+            }
+        }
+
+        $value = $condition['value'] ?? null;
+        if (in_array($is, ['equals', 'not_equals'], true) && !is_scalar($value)) {
+            $errors[] = new ValidationError(
+                "$path/value",
+                __('visibility value missing or not a scalar', 'nucleo'),
+                null,
+                [],
+                __('add value with a string, number or boolean', 'nucleo'),
+            );
+        }
+        if ($is === 'in' && !(is_array($value) && $value !== [] && array_is_list($value) && array_filter($value, static fn (mixed $v): bool => !is_scalar($v)) === [])) {
+            $errors[] = new ValidationError(
+                "$path/value",
+                __('visibility value missing or not a list with at least one scalar', 'nucleo'),
+                is_scalar($value) ? $value : null,
+                [],
+                __('add value as a list with at least one string, number or boolean', 'nucleo'),
             );
         }
     }

@@ -91,6 +91,28 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
 
             return is_string($link) ? $link : null;
         }
+        if ($object instanceof WP_Post_Type) {
+            $link = get_post_type_archive_link($object->name);
+
+            return is_string($link) ? $link : null;
+        }
+
+        return null;
+    }
+
+    /** Primo tipo di contenuto della tassonomia che ha un archivio; null se nessuno ce l'ha. */
+    private static function taxonomyPostType(string $taxonomy): ?string
+    {
+        $object = get_taxonomy($taxonomy);
+        if (!$object instanceof \WP_Taxonomy) {
+            return null;
+        }
+        foreach ($object->object_type as $type) {
+            $link = get_post_type_archive_link($type);
+            if (is_string($link) && $link !== '') {
+                return $type;
+            }
+        }
 
         return null;
     }
@@ -129,8 +151,14 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
         $object = get_queried_object();
         if ($parent !== null) {
             $items[] = $parent;
-        } elseif ($object instanceof WP_Post && ($data['archive'] ?? false) === true) {
-            $archive = $this->archiveItem($object->post_type);
+        } elseif (($data['archive'] ?? false) === true) {
+            // Sul singolo l'archivio del suo tipo; sul termine l'archivio del tipo collegato alla tassonomia.
+            $postType = match (true) {
+                $object instanceof WP_Post => $object->post_type,
+                $object instanceof WP_Term => self::taxonomyPostType($object->taxonomy),
+                default => null,
+            };
+            $archive = $postType === null ? null : $this->archiveItem($postType);
             if ($archive !== null) {
                 $items[] = $archive;
             }
@@ -154,6 +182,9 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
                 }
             }
             $current = $object->name;
+        } elseif ($object instanceof WP_Post_Type) {
+            // Archivio del tipo di contenuto: è la voce corrente.
+            $current = (string) $object->labels->name;
         }
 
         $trail = [];

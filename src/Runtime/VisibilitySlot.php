@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Bindings\BindingResolver;
 use Nucleo\Bindings\BindSlot;
+use Nucleo\Bindings\BindTransform;
 use Nucleo\Blocks\DynamicRenderer;
 
 /**
@@ -52,11 +53,54 @@ final class VisibilitySlot implements DynamicRenderer
 
             return $is === 'filled' ? self::filled($condition) : !self::filled($condition);
         }
+        if ($is === 'equals' || $is === 'not_equals' || $is === 'in') {
+            return self::compare($is, $condition);
+        }
         if (preg_match(self::ROLE_PATTERN, $is, $m) === 1) {
             return in_array($m[1], wp_get_current_user()->roles, true);
         }
 
         return false;
+    }
+
+    /**
+     * equals, not_equals e in: confronta il valore di un campo con "value" (scalare, o lista per in).
+     *
+     * @param array<string,mixed> $condition
+     */
+    private static function compare(string $is, array $condition): bool
+    {
+        if (!is_string($condition['source'] ?? null) || !is_string($condition['field'] ?? null)) {
+            return false;
+        }
+        $value = $condition['value'] ?? null;
+        $stored = BindSlot::stored((string) $condition['source'], (string) $condition['field']);
+
+        if ($is === 'in') {
+            if (!is_array($value)) {
+                return false;
+            }
+            $expected = [];
+            foreach ($value as $item) {
+                if (is_scalar($item)) {
+                    $expected[] = self::text($item);
+                }
+            }
+
+            return array_intersect($stored, $expected) !== [];
+        }
+        if (!is_scalar($value)) {
+            return false;
+        }
+        $held = in_array(self::text($value), $stored, true);
+
+        return $is === 'equals' ? $held : !$held;
+    }
+
+    /** Testo di un valore scalare: true è '1', false è vuoto. */
+    private static function text(int|float|string|bool $v): string
+    {
+        return is_bool($v) ? BindTransform::text($v) : (string) $v;
     }
 
     /** @param array<string,mixed> $condition */

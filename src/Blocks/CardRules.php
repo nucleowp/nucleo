@@ -53,7 +53,7 @@ final class CardRules
                 __('visitor conditions (logged_in, logged_out, role:) are not allowed in a card', 'nucleo'),
                 null,
                 [],
-                __('remove logged_in, logged_out and role: from the card nodes; filled and empty are allowed', 'nucleo'),
+                __('remove logged_in, logged_out and role: from the card nodes; filled, empty, equals, not_equals and in are allowed', 'nucleo'),
                 'card_block_not_allowed',
             );
         }
@@ -83,7 +83,7 @@ final class CardRules
         return null;
     }
 
-    /** Condizioni del visitatore nella scheda: tutto ciò che non è filled o empty. */
+    /** Condizioni del visitatore nella scheda: tutto ciò che non legge un campo del contenuto (filled, empty, equals, not_equals, in). */
     private static function hasVisitorCondition(mixed $when): bool
     {
         if (!is_array($when)) {
@@ -91,7 +91,7 @@ final class CardRules
         }
         foreach ($when as $condition) {
             $is = is_array($condition) ? ($condition['is'] ?? null) : null;
-            if ($is !== 'filled' && $is !== 'empty') {
+            if (!in_array($is, ['filled', 'empty', 'equals', 'not_equals', 'in'], true)) {
                 return true;
             }
         }

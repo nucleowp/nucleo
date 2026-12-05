@@ -49,10 +49,26 @@
           "field": { "type": "string" },
           "param": { "type": "string" },
           "multiple": { "type": "boolean" },
-          "presets": { "type": "array", "items": { "type": "string", "enum": ["upcoming", "past", "month"] } }
+          "presets": { "type": "array", "items": { "type": "string", "enum": ["upcoming", "past", "month", "year"] } }
         }
       }
     },
+    "where": {
+      "type": "array",
+      "maxItems": 10,
+      "default": [],
+      "description": "Posts: fixed conditions applied to every result, each {field, op, value} on a field of the model; op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields.",
+      "items": {
+        "type": "object",
+        "required": ["field", "op"],
+        "properties": {
+          "field": { "type": "string" },
+          "op": { "type": "string", "enum": ["eq", "neq", "in", "not_in", "gt", "gte", "lt", "lte", "filled", "empty"] },
+          "value": {}
+        }
+      }
+    },
+    "archive": { "type": "boolean", "default": false, "description": "Posts: on a term archive (or a taxonomy archive) list only the posts of that term." },
     "sorts": {
       "type": "array",
       "maxItems": 8,

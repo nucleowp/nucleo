@@ -41,7 +41,9 @@ final class BindSlot implements DynamicRenderer
                 continue;
             }
 
-            $value = self::read($source, $field);
+            // Trasformazione prima del fallback: un valore vuoto dopo la trasformazione usa il fallback.
+            $stored = isset($bind['equals']) || isset($bind['map']) ? self::stored($source, $field) : [];
+            $value = BindTransform::text(BindTransform::apply(self::read($source, $field), $bind, $stored));
             if ($value === '') {
                 $value = $fallback;
             }
@@ -78,10 +80,32 @@ final class BindSlot implements DynamicRenderer
         return BindingResolver::value($source, $field, $objectId) ?? '';
     }
 
-    /** @param array<string,mixed>|null $item */
+    /**
+     * Valori salvati, non formattati, di un campo del modello (source nucleo) per il nodo corrente: servono a
+     * confrontare un select con il valore dell'opzione. Per le altre source il valore letto.
+     *
+     * @return list<string>
+     */
+    public static function stored(string $source, string $field): array
+    {
+        if ($source !== 'nucleo') {
+            return [self::read($source, $field)];
+        }
+
+        return BindingResolver::stored(Loop::post()->ID ?? get_queried_object_id(), $field);
+    }
+
+    /**
+     * Campo dell'elemento corrente; con punti ("sessioni.1.titolo") scende nelle righe annidate, indice da 0.
+     *
+     * @param array<string,mixed>|null $item
+     */
     private static function itemValue(?array $item, string $field): ?string
     {
-        $value = $item[$field] ?? null;
+        $value = $item;
+        foreach (explode('.', $field) as $segment) {
+            $value = is_array($value) ? ($value[$segment] ?? null) : null;
+        }
 
         return is_string($value) || is_int($value) || is_float($value) ? (string) $value : null;
     }

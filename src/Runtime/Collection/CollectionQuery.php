@@ -7,6 +7,7 @@ namespace Nucleo\Runtime\Collection;
 defined('ABSPATH') || exit;
 
 use Nucleo\Content\FieldValues;
+use Nucleo\Content\ModelRegistrar;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\Components;
 use Nucleo\Runtime\CardRenderer;
@@ -22,9 +23,14 @@ final class CollectionQuery
     private const MAX_PAGES = 100;
     /** Tipi di contenuto di sistema, mai in una collezione anche se pubblici. */
     private const HIDDEN_TYPES = ['nucleo_section', 'nucleo_layout', 'nucleo_submission', 'wp_block', 'shop_coupon', 'shop_order'];
+    /** Anno di un preset "year" (opzione del filtro o valore di stato). */
+    private const YEAR_RE = '/\A\d{4}\z/';
 
-    /** @param array<string,mixed> $template modello della scheda {html, slots} */
-    public static function page(CollectionConfig $config, CollectionState $state, array $template): CollectionPage
+    /**
+     * @param array<string,mixed> $template modello della scheda {html, slots}
+     * @param array{taxonomy: string, term: int}|null $context termine dell'archivio (settings.archive), null senza
+     */
+    public static function page(CollectionConfig $config, CollectionState $state, array $template, ?array $context = null): CollectionPage
     {
         if ($config->source === 'component') {
             return self::componentPage($config, $state, $template);
@@ -37,7 +43,7 @@ final class CollectionQuery
         }
 
         $page = max(1, $state->page);
-        $query = new WP_Query(self::args($config, $state, $page));
+        $query = new WP_Query(self::args($config, $state, $page, $context));
         $items = [];
         $posts = is_array($query->posts) ? $query->posts : [];
         foreach ($posts as $post) {
@@ -53,15 +59,22 @@ final class CollectionQuery
             $total,
             $page,
             min(self::MAX_PAGES, max(1, (int) ceil($total / $config->perPage))),
-            $config->counts ? self::counts($config, $state, $options) : [],
+            $config->counts ? self::counts($config, $state, $options, $context) : [],
             $options,
         );
     }
 
-    /** Tipo di contenuto ammesso in una collezione: pubblico (viewable) e non di sistema. */
+    /**
+     * Tipo di contenuto ammesso in nc/collection e nc/query: pubblico (viewable) o tipo del modello dei contenuti
+     * anche non pubblico (public false, come le certificazioni da scaricare), mai di sistema.
+     */
     public static function postTypeAllowed(string $postType): bool
     {
-        return is_post_type_viewable($postType) && !in_array($postType, self::HIDDEN_TYPES, true);
+        if ($postType === '' || in_array($postType, self::HIDDEN_TYPES, true)) {
+            return false;
+        }
+
+        return is_post_type_viewable($postType) || ModelRegistrar::registered('postType', $postType);
     }
 
     /** Tassonomia ammessa in una collezione di termini: registrata, pubblica, non nav_menu né wp_*. */
@@ -313,8 +326,11 @@ final class CollectionQuery
         return $options;
     }
 
-    /** @return array<string,mixed> */
-    private static function args(CollectionConfig $config, CollectionState $state, int $page): array
+    /**
+     * @param array{taxonomy: string, term: int}|null $context
+     * @return array<string,mixed>
+     */
+    private static function args(CollectionConfig $config, CollectionState $state, int $page, ?array $context): array
     {
         return array_merge(
             [
@@ -326,7 +342,7 @@ final class CollectionQuery
                 'has_password' => false,
             ],
             self::sortArgs($config, $state),
-            self::filterArgs($config, $state),
+            self::filterArgs($config, $state, $context),
         );
     }
 
@@ -356,10 +372,12 @@ final class CollectionQuery
     }
 
     /**
-     * Clausole dei filtri: tax_query, meta_query, date_query e s.
+     * Clausole dei filtri: tax_query, meta_query, date_query e s. Il termine dell'archivio e il where fisso
+     * (settings.where) entrano in AND.
+     * @param array{taxonomy: string, term: int}|null $context
      * @return array<string,mixed>
      */
-    private static function filterArgs(CollectionConfig $config, CollectionState $state): array
+    private static function filterArgs(CollectionConfig $config, CollectionState $state, ?array $context): array
     {
         $tax = [];
         $meta = [];
@@ -411,6 +429,10 @@ final class CollectionQuery
             }
         }
 
+        if ($context !== null) {
+            $tax[] = ['taxonomy' => $context['taxonomy'], 'field' => 'term_id', 'terms' => [$context['term']], 'operator' => 'IN'];
+        }
+        $meta = [...$meta, ...Where::metaQuery($config->where, CollectionConfig::modelFields($config->postType))];
         if ($tax !== []) {
             $args['tax_query'] = ['relation' => 'AND', ...$tax];
         }
@@ -493,6 +515,9 @@ final class CollectionQuery
      */
     private static function presetDateQuery(string $preset): array
     {
+        if (preg_match(self::YEAR_RE, $preset) === 1) {
+            return ['year' => (int) $preset];
+        }
         $today = current_time('Y-m-d');
         if ($preset === 'upcoming') {
             return ['after' => $today, 'inclusive' => true];
@@ -510,6 +535,9 @@ final class CollectionQuery
      */
     private static function presetMeta(string $field, string $preset): array
     {
+        if (preg_match(self::YEAR_RE, $preset) === 1) {
+            return ['key' => $field, 'value' => [$preset . '-01-01', $preset . '-12-31'], 'compare' => 'BETWEEN', 'type' => 'DATE'];
+        }
         $today = current_time('Y-m-d');
         if ($preset === 'upcoming') {
             return ['key' => $field, 'value' => $today, 'compare' => '>=', 'type' => 'DATE'];
@@ -543,18 +571,19 @@ final class CollectionQuery
     /**
      * Conteggi per i filtri taxonomy e select/boolean, con gli altri filtri attivi.
      * @param array<string,list<array{value:string,label:string}>> $options
+     * @param array{taxonomy: string, term: int}|null $context
      * @return array<string,array<string,int>>
      */
-    private static function counts(CollectionConfig $config, CollectionState $state, array $options): array
+    private static function counts(CollectionConfig $config, CollectionState $state, array $options, ?array $context): array
     {
         $counts = [];
         foreach ($config->filters as $filter) {
             $key = $filter['key'];
             if ($filter['type'] === 'taxonomy') {
-                $ids = self::matchingIds($config, $state->without($key));
+                $ids = self::matchingIds($config, $state->without($key), $context);
                 $counts[$key] = self::termCounts($ids, $filter['taxonomy']);
             } elseif ($filter['type'] === 'field' && in_array($filter['fieldType'], ['select', 'boolean'], true)) {
-                $ids = self::matchingIds($config, $state->without($key));
+                $ids = self::matchingIds($config, $state->without($key), $context);
                 $counts[$key] = self::metaCounts($ids, $filter['field']);
             } else {
                 continue;
@@ -568,8 +597,11 @@ final class CollectionQuery
         return $counts;
     }
 
-    /** @return list<int> */
-    private static function matchingIds(CollectionConfig $config, CollectionState $state): array
+    /**
+     * @param array{taxonomy: string, term: int}|null $context
+     * @return list<int>
+     */
+    private static function matchingIds(CollectionConfig $config, CollectionState $state, ?array $context): array
     {
         $query = new WP_Query(array_merge(
             [
@@ -582,7 +614,7 @@ final class CollectionQuery
                 'ignore_sticky_posts' => true,
                 'has_password' => false,
             ],
-            self::filterArgs($config, $state),
+            self::filterArgs($config, $state, $context),
         ));
 
         $ids = [];
@@ -660,10 +692,43 @@ final class CollectionQuery
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'boolean') {
                 $options[$key] = [['value' => '1', 'label' => $filter['label']]];
             } elseif ($filter['type'] === 'date' && $filter['ui'] !== 'range') {
-                $options[$key] = array_map(
-                    static fn (string $preset): array => ['value' => $preset, 'label' => self::presetLabel($preset)],
-                    $filter['presets'],
-                );
+                // Con il preset year le opzioni sono gli anni dei contenuti, al posto dei preset.
+                $options[$key] = in_array('year', $filter['presets'], true)
+                    ? self::yearOptions($config->postType, $filter['field'])
+                    : array_map(
+                        static fn (string $preset): array => ['value' => $preset, 'label' => self::presetLabel($preset)],
+                        $filter['presets'],
+                    );
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * Anni dei contenuti pubblicati, decrescenti: data del post se il campo è vuoto, altrimenti il campo data del modello.
+     * @return list<array{value:string,label:string}>
+     */
+    private static function yearOptions(string $postType, string $field): array
+    {
+        global $wpdb;
+        if ($field === '') {
+            $rows = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT YEAR(p.post_date) FROM {$wpdb->posts} p WHERE p.post_type = %s AND p.post_status = 'publish' ORDER BY 1 DESC",
+                $postType,
+            ));
+        } else {
+            $rows = $wpdb->get_col($wpdb->prepare(
+                "SELECT DISTINCT LEFT(pm.meta_value, 4) FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id WHERE pm.meta_key = %s AND p.post_type = %s AND p.post_status = 'publish' AND pm.meta_value <> '' ORDER BY 1 DESC",
+                $field,
+                $postType,
+            ));
+        }
+        $options = [];
+        foreach (is_array($rows) ? $rows : [] as $year) {
+            $year = (string) $year;
+            if (preg_match(self::YEAR_RE, $year) === 1) {
+                $options[] = ['value' => $year, 'label' => $year];
             }
         }
 

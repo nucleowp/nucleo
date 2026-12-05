@@ -138,7 +138,7 @@ final class BlockTexts
             ],
             'nc/query' => [
                 'title' => __('Post list', 'nucleo'),
-                'description' => __('Post list. Without children: card with image, linked title and excerpt. With one child: the child is the card, repeated for each post. Static: updates when posts change. With relatedTo (a taxonomy slug): lists the other posts of the same type that share a term of that taxonomy with the current post, computed at request time and cached per post.', 'nucleo'),
+                'description' => __('Post list. Without children: card with image, linked title and excerpt. With one child: the child is the card, repeated for each post. Static: updates when posts change. With relatedTo (a taxonomy slug): lists the other posts of the same type that share a term of that taxonomy with the current post, computed at request time and cached per post. With relatedTo "field:<key>" (a relation field of the post): lists the posts chosen in that field, in saved order. With where ([{field, op, value}], AND): filters on the fields of the content model; value "today" is the site date.', 'nucleo'),
             ],
             'nc/repeater' => [
                 'title' => __('Repeater', 'nucleo'),

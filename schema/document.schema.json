@@ -165,7 +165,12 @@
             "properties": {
               "is": { "type": "string", "minLength": 1 },
               "source": { "enum": ["post", "nucleo", "item", "acf", "metabox", "jetengine", "author", "term", "site"] },
-              "field": { "type": "string", "minLength": 1 }
+              "field": { "type": "string", "minLength": 1 },
+              "value": {
+                "description": "Valore di confronto per equals, not_equals (uno scalare) e in (lista non vuota di scalari).",
+                "type": ["string", "number", "boolean", "array"],
+                "items": { "type": ["string", "number", "boolean"] }
+              }
             }
           }
         }
@@ -181,12 +186,16 @@
         },
         "field": { "type": "string", "minLength": 1 },
         "fallback": { "type": "string" },
+        "format": {
+          "description": "Formato data PHP per un campo data, per esempio \"j F Y\".",
+          "type": "string"
+        },
         "equals": {
-          "description": "Solo con source param: il valore diventa true o false, secondo il confronto con questo valore.",
+          "description": "Con source param: il valore diventa true o false, secondo il confronto con questo valore. Con le altre source (nucleo, post, term, author, site, user, query, woo, acf, metabox, jetengine, item): il valore del campo diventa true o false, secondo il confronto con questo valore.",
           "type": ["string", "number", "boolean"]
         },
         "map": {
-          "description": "Solo con source param: mappa il valore (true/false per un booleano, la stringa per un testo) in un altro valore.",
+          "description": "Con source param: mappa il valore (true/false per un booleano, la stringa per un testo) in un altro valore. Con le altre source (nucleo, post, term, author, site, user, query, woo, acf, metabox, jetengine, item): mappa il valore del campo in un altro valore, con la stessa regola.",
           "type": "object",
           "additionalProperties": { "type": ["string", "number", "boolean"] }
         }

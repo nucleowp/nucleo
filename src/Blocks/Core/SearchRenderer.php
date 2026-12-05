@@ -22,6 +22,7 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             'button' => self::text($node->content['buttonLabel'] ?? null, ''),
             'placeholder' => self::text($node->content['placeholder'] ?? null, ''),
             'hideLabel' => ($node->settings['hideLabel'] ?? false) === true,
+            'target' => self::text($node->settings['target'] ?? null, ''),
         ], '');
     }
 
@@ -35,9 +36,23 @@ final class SearchRenderer implements Renderer, DynamicRenderer
         $labelClass = ($data['hideLabel'] ?? false) === true ? 'nc-search__label screen-reader-text' : 'nc-search__label';
         $id = wp_unique_id('nc-search-');
 
-        return '<form role="search" method="get" action="' . esc_url(home_url('/')) . '" class="' . esc_attr($class) . '">'
+        // Target valido: il form resta sulla pagina corrente e il campo ha il nome del parametro della collezione.
+        $target = is_string($data['target'] ?? null) ? $data['target'] : '';
+        $targeted = preg_match('/\A[a-z]{1,8}_[a-z0-9_-]{1,40}\z/', $target) === 1;
+        $action = $targeted ? '' : ' action="' . esc_url(home_url('/')) . '"';
+        $targetAttr = $targeted ? ' data-nc-target="' . esc_attr($target) . '"' : '';
+        $name = $targeted ? $target : 's';
+        if ($targeted) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- valore di ricerca solo da mostrare nel campo, senza modificare dati.
+            $raw = isset($_GET[$target]) && is_string($_GET[$target]) ? sanitize_text_field(wp_unslash($_GET[$target])) : '';
+            $value = mb_substr($raw, 0, 100);
+        } else {
+            $value = get_search_query();
+        }
+
+        return '<form role="search" method="get"' . $action . $targetAttr . ' class="' . esc_attr($class) . '">'
             . '<label class="' . $labelClass . '" for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'
-            . '<input class="nc-search__field" type="search" id="' . esc_attr($id) . '" name="s" value="' . esc_attr(get_search_query()) . '"'
+            . '<input class="nc-search__field" type="search" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"'
             . ($placeholder !== '' ? ' placeholder="' . esc_attr($placeholder) . '"' : '') . '>'
             . '<button class="nc-search__button" type="submit">' . esc_html($button) . '</button>'
             . '</form>';

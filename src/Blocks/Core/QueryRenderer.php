@@ -12,9 +12,11 @@ use Nucleo\Blocks\Node;
 use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Content\FieldValues;
 use Nucleo\Runtime\CardRenderer;
 use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Collection\ContentVersion;
+use Nucleo\Runtime\Collection\Where;
 use Nucleo\Runtime\Loop;
 use Nucleo\Runtime\Slots;
 use Nucleo\Schema\ValidationError;
@@ -25,14 +27,17 @@ use WP_Term;
 /**
  * Elenco di post disegnato al salvataggio. Con un figlio, il figlio è la scheda: si ripete per ogni post
  * con i bind letti dal post. Senza figli, scheda fissa con immagine, titolo ed estratto.
- * Con relatedTo l'elenco è uno slot a runtime: post correlati al post corrente per termine, in cache sul post.
+ * Con relatedTo o con un "today" in where l'elenco è uno slot a runtime: post correlati al post corrente
+ * (per termine o per campo relation), in cache sul post.
  */
 final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
 {
     private const DEFAULT_PER_PAGE = 6;
+    /** Prefisso di relatedTo che punta al campo relation del post corrente. */
+    private const FIELD_PREFIX = 'field:';
 
     /**
-     * Cache dell'HTML di relatedTo. Con un object cache persistente: wp_cache, gruppo CACHE_GROUP.
+     * Cache dell'HTML dello slot. Con un object cache persistente: wp_cache, gruppo CACHE_GROUP.
      * Senza: meta del post corrente, già in memoria nella richiesta (nessuna query in lettura).
      * Chiave stabile: documento e nodo. Valore: ['v' => ContentVersion, 't' => md5 del modello, 'html' => string].
      */
@@ -44,8 +49,8 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $class = esc_attr(trim($ctx->classes($node)));
         $empty = $this->str($node->settings['empty'] ?? null, __('No content', 'nucleo'));
 
-        $relatedTo = sanitize_key($this->str($node->settings['relatedTo'] ?? null, ''));
-        if ($relatedTo !== '') {
+        $where = is_array($node->settings['where'] ?? null) ? $node->settings['where'] : [];
+        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where)) {
             return $ctx->slot('nc/query', [
                 'node' => $node->id,
                 'class' => trim($ctx->classes($node)),
@@ -71,7 +76,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         return '<div class="' . $class . '">' . $cards . '</div>';
     }
 
-    /** Slot relatedTo: i post correlati si calcolano a ogni richiesta, l'HTML si riusa finché la versione non cambia. */
+    /** Slot: i post si calcolano a ogni richiesta, l'HTML si riusa finché la versione e la data non cambiano. */
     public function renderSlot(array $data): string
     {
         $class = esc_attr($this->str($data['class'] ?? null, ''));
@@ -81,20 +86,26 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
 
         $current = Loop::post() ?? get_queried_object();
         $current = $current instanceof WP_Post ? $current : null;
-        if ($current === null) {
-            return $this->relatedHtml($this->relatedPosts($query, null), $template, $class, $empty);
+        // Senza post corrente la voce va sulla chiave '0', solo con object cache: la meta serve un post.
+        $postId = $current !== null ? $current->ID : 0;
+        if ($postId === 0 && !wp_using_ext_object_cache()) {
+            return $this->relatedHtml($this->slotPosts($query, null), $template, $class, $empty);
         }
 
         $key = Slots::document() . ':' . $this->str($data['node'] ?? null, '');
-        // La lingua entra nella firma: l'HTML contiene date ed etichette tradotte.
-        $stamp = ['v' => ContentVersion::get(), 't' => md5((string) wp_json_encode([$query, $template, $class, $empty, determine_locale()]))];
-        $cached = $this->cacheGet($current->ID, $key);
+        $where = is_array($query['where'] ?? null) ? $query['where'] : [];
+        // La lingua entra nella firma: l'HTML contiene date ed etichette tradotte. Con "today" entra la data del sito.
+        $stamp = [
+            'v' => ContentVersion::get(),
+            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, determine_locale(), Where::usesToday($where) ? current_time('Y-m-d') : ''])),
+        ];
+        $cached = $this->cacheGet($postId, $key);
         if ($cached !== null && ($cached['v'] ?? null) === $stamp['v'] && ($cached['t'] ?? null) === $stamp['t'] && is_string($cached['html'] ?? null)) {
             return $cached['html'];
         }
 
-        $html = $this->relatedHtml($this->relatedPosts($query, $current), $template, $class, $empty);
-        $this->cacheSet($current->ID, $key, $stamp + ['html' => $html]);
+        $html = $this->relatedHtml($this->slotPosts($query, $current), $template, $class, $empty);
+        $this->cacheSet($postId, $key, $stamp + ['html' => $html]);
 
         return $html;
     }
@@ -153,6 +164,89 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     }
 
     /**
+     * Relazione del nodo: "" nessuna, "field:<chiave>" campo relation del post corrente, altrimenti slug di tassonomia.
+     * Il prefisso si controlla prima di sanitize_key, che toglierebbe i due punti.
+     *
+     * @param array<string,mixed> $settings
+     */
+    private function relationOf(array $settings): string
+    {
+        $raw = $this->str($settings['relatedTo'] ?? null, '');
+        if (str_starts_with($raw, self::FIELD_PREFIX)) {
+            return self::FIELD_PREFIX . sanitize_key(substr($raw, strlen(self::FIELD_PREFIX)));
+        }
+
+        return sanitize_key($raw);
+    }
+
+    /**
+     * @param array<string,mixed> $query
+     * @return list<WP_Post>
+     */
+    private function slotPosts(array $query, ?WP_Post $current): array
+    {
+        $relation = $this->relationOf($query);
+        if ($relation === '') {
+            return $this->posts($query);
+        }
+        if (str_starts_with($relation, self::FIELD_PREFIX)) {
+            return $this->fieldPosts($query, $current, substr($relation, strlen(self::FIELD_PREFIX)));
+        }
+
+        return $this->relatedPosts($query, $current);
+    }
+
+    /**
+     * Post scelti nel campo relation $key del post corrente, nell'ordine salvato. Nessun valore: nessun post.
+     * Il tipo è quello dei postTypes del campo, oppure qualsiasi tipo se il campo non ne indica.
+     *
+     * @param array<string,mixed> $query
+     * @return list<WP_Post>
+     */
+    private function fieldPosts(array $query, ?WP_Post $current, string $key): array
+    {
+        if ($current === null || $key === '') {
+            return [];
+        }
+        $field = $this->fieldIndex($current->post_type)[$key] ?? null;
+        if ($field === null || ($field['type'] ?? null) !== 'relation') {
+            return [];
+        }
+
+        // Valore: id singolo o lista di id, con ordine salvato; senza duplicati né id non validi.
+        $saved = get_post_meta($current->ID, $key, true);
+        $ids = [];
+        foreach (is_array($saved) ? $saved : [$saved] as $id) {
+            $id = is_numeric($id) ? (int) $id : 0;
+            if ($id > 0 && !in_array($id, $ids, true)) {
+                $ids[] = $id;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+
+        $args = $this->args($query);
+        if ($args === null) {
+            return [];
+        }
+        $declared = is_array($field['postTypes'] ?? null) ? $field['postTypes'] : [];
+        $types = array_values(array_filter($declared, static fn (mixed $t): bool => is_string($t) && CollectionQuery::postTypeAllowed($t)));
+        if ($declared !== [] && $types === []) {
+            return [];
+        }
+        if ($types === []) {
+            // Nessun tipo dichiarato: ogni tipo ammesso negli elenchi ('any' escluderebbe i tipi del modello non pubblici).
+            $types = array_values(array_filter(get_post_types(), [CollectionQuery::class, 'postTypeAllowed']));
+        }
+        $args['post_type'] = $types;
+        $args['post__in'] = $ids;
+        $args['orderby'] = 'post__in';
+
+        return $this->run($args);
+    }
+
+    /**
      * Post dello stesso tipo che condividono almeno un termine di relatedTo con $current, escluso $current.
      * Il filtro fisso taxonomy/term resta in AND.
      *
@@ -161,7 +255,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
      */
     private function relatedPosts(array $query, ?WP_Post $current): array
     {
-        $relatedTo = sanitize_key($this->str($query['relatedTo'] ?? null, ''));
+        $relatedTo = $this->relationOf($query);
         if ($current === null || $relatedTo === '' || !taxonomy_exists($relatedTo)) {
             return [];
         }
@@ -220,12 +314,12 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
 
     /**
      * @param array<string,mixed> $settings
-     * @return array<string,mixed>|null null se il tipo di post non esiste
+     * @return array<string,mixed>|null null se il tipo di post non è ammesso
      */
     private function args(array $settings): ?array
     {
         $postType = sanitize_key($this->str($settings['postType'] ?? null, 'post'));
-        // Stessa regola delle collezioni: solo tipi pubblici e non di sistema (niente coupon, blocchi, sezioni).
+        // Stessa regola delle collezioni: tipi pubblici o del modello, mai tipi di sistema (niente coupon, blocchi, sezioni).
         if (!CollectionQuery::postTypeAllowed($postType)) {
             return null;
         }
@@ -238,7 +332,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
 
         $byTitle = ($settings['orderby'] ?? 'date') === 'title';
 
-        return [
+        $args = [
             'post_type' => $postType,
             'post_status' => 'publish',
             'posts_per_page' => $perPage,
@@ -249,6 +343,44 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
             // Un post protetto da password non entra negli elenchi: la scheda mostrerebbe estratto e campi.
             'has_password' => false,
         ];
+
+        $meta = $this->metaQuery($settings, $postType);
+        if ($meta !== []) {
+            $args['meta_query'] = ['relation' => 'AND', ...$meta];
+        }
+
+        return $args;
+    }
+
+    /**
+     * Clausole di settings.where (AND) sui campi del tipo indicato. Condizioni non valide: saltate, l'errore è in validateNode.
+     *
+     * @param array<string,mixed> $settings
+     * @return list<array<int|string,mixed>>
+     */
+    private function metaQuery(array $settings, string $postType): array
+    {
+        $fields = $this->fieldIndex($postType);
+        [$clauses] = Where::parse($settings['where'] ?? null, $fields);
+
+        return Where::metaQuery($clauses, $fields);
+    }
+
+    /**
+     * Campi del modello per tipo di post, per chiave.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function fieldIndex(string $postType): array
+    {
+        $index = [];
+        foreach (FieldValues::fieldsFor(['postType' => $postType]) as $field) {
+            if (is_string($field['key'] ?? null)) {
+                $index[$field['key']] = $field;
+            }
+        }
+
+        return $index;
     }
 
     /**
@@ -307,6 +439,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     public function validateNode(array $node, string $path): array
     {
         $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
+        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
         $errors = [];
         if (count($children) > 1) {
             $errors[] = new ValidationError(
@@ -320,6 +453,46 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         }
         if (is_array($children[0] ?? null)) {
             array_push($errors, ...CardRules::errors($children[0], "$path/children/0"));
+        }
+
+        $postType = sanitize_key($this->str($settings['postType'] ?? null, 'post'));
+        if (!CollectionQuery::postTypeAllowed($postType)) {
+            $errors[] = new ValidationError(
+                "$path/settings/postType",
+                __('this post type cannot be listed by nc/query', 'nucleo'),
+                $postType,
+                [],
+                __('use a public post type or a type of the content model', 'nucleo'),
+                'unknown_post_type',
+            );
+        }
+
+        $fields = $this->fieldIndex($postType);
+        [, $whereErrors] = Where::parse($settings['where'] ?? null, $fields);
+        foreach ($whereErrors as $message) {
+            $errors[] = new ValidationError(
+                "$path/settings/where",
+                $message,
+                $settings['where'] ?? null,
+                [],
+                __('each condition is {field, op, value} on a field of the content model', 'nucleo'),
+                'invalid_where',
+            );
+        }
+
+        $relation = $this->relationOf($settings);
+        if (str_starts_with($relation, self::FIELD_PREFIX)) {
+            $key = substr($relation, strlen(self::FIELD_PREFIX));
+            if (($fields[$key]['type'] ?? null) !== 'relation') {
+                $errors[] = new ValidationError(
+                    "$path/settings/relatedTo",
+                    __('relatedTo field: must name a relation field of the content model', 'nucleo'),
+                    $settings['relatedTo'] ?? null,
+                    [],
+                    __('use the key of a relation field of this post type, or a taxonomy slug', 'nucleo'),
+                    'unknown_field',
+                );
+            }
         }
 
         return $errors;

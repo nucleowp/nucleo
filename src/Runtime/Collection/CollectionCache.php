@@ -16,13 +16,22 @@ final class CollectionCache
     /** Sorgente component senza ttl valido nello schema. */
     private const COMPONENT_TTL = 300;
 
-    /** @param array<string,mixed> $template */
-    public static function page(int $doc, CollectionConfig $config, CollectionState $state, array $template): CollectionPage
+    /**
+     * @param array<string,mixed> $template
+     * @param array{taxonomy: string, term: int}|null $context termine dell'archivio (settings.archive), null senza
+     */
+    public static function page(int $doc, CollectionConfig $config, CollectionState $state, array $template, ?array $context = null): CollectionPage
     {
         $ttl = self::ttl($config);
         // Ttl 0 o ricerca testuale attiva: nessuna lettura né scrittura della cache.
         if ($ttl === 0 || self::hasText($config, $state)) {
-            return CollectionQuery::page($config, $state, $template);
+            return CollectionQuery::page($config, $state, $template, $context);
+        }
+
+        // Clausole o preset di data: il risultato cambia con il giorno, e la voce scade a mezzanotte.
+        $today = self::dependsOnToday($config);
+        if ($today) {
+            $ttl = min($ttl, self::secondsToMidnight());
         }
 
         $key = 'nucleo_coll_' . md5((string) wp_json_encode([
@@ -30,6 +39,9 @@ final class CollectionCache
             $config->toArray(),
             md5((string) wp_json_encode($template)),
             $state->key(),
+            $context,
+            // Giorno del sito: "today" nel where e i preset di data cambiano a mezzanotte.
+            $today ? current_time('Y-m-d') : null,
             ContentVersion::get(),
             // L'HTML delle schede contiene date ed etichette nella lingua della richiesta.
             determine_locale(),
@@ -43,7 +55,7 @@ final class CollectionCache
             }
         }
 
-        $page = CollectionQuery::page($config, $state, $template);
+        $page = CollectionQuery::page($config, $state, $template, $context);
         // Solo stati con valori dichiarati: un visitatore non deve poter creare una voce per ogni valore inventato.
         if (self::isBounded($state, $page)) {
             set_transient($key, $page->toArray(), $ttl);
@@ -91,5 +103,29 @@ final class CollectionCache
         }
 
         return false;
+    }
+
+    /** Vero se il where usa "today" o se un filtro di data ha preset (upcoming, past, month, year). */
+    private static function dependsOnToday(CollectionConfig $config): bool
+    {
+        if (Where::usesToday($config->where)) {
+            return true;
+        }
+        foreach ($config->filters as $filter) {
+            if ($filter['type'] === 'date' && $filter['presets'] !== []) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Secondi tra ora e la prossima mezzanotte del fuso del sito (almeno 1). */
+    private static function secondsToMidnight(): int
+    {
+        $now = new \DateTimeImmutable('now', wp_timezone());
+        $seconds = $now->modify('tomorrow')->getTimestamp() - $now->getTimestamp();
+
+        return max(1, $seconds);
     }
 }

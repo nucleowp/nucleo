@@ -73,7 +73,12 @@
 		return 'nc-view-' + doc + '-' + node;
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey };
+	// Il target di un form esterno è il name di un input di ricerca della collezione.
+	function matchesTarget(target, names) {
+		return (names || []).includes(target);
+	}
+
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, matchesTarget };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -323,6 +328,23 @@
 			}
 			if (isDrawerOpen()) closeDrawer(true);
 		});
+
+		// Form nc/search della pagina con data-nc-target: l'invio copia il valore nel campo della collezione.
+		const searchInputs = Array.from(root.querySelectorAll('input[type="search"]'));
+		const searchNames = searchInputs.map((input) => input.name);
+		for (const targetForm of document.querySelectorAll('form[data-nc-target]')) {
+			const target = targetForm.getAttribute('data-nc-target');
+			if (!api.matchesTarget(target, searchNames)) continue;
+			targetForm.addEventListener('submit', (event) => {
+				event.preventDefault();
+				const field = Array.from(targetForm.querySelectorAll('input')).find((el) => el.name === target);
+				const input = searchInputs.find((el) => el.name === target);
+				if (!input) return;
+				input.value = field ? field.value : '';
+				clearTimeout(timer);
+				refresh();
+			});
+		}
 
 		if (openBtn) {
 			const sync = () => {
