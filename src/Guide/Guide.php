@@ -118,7 +118,7 @@ final class Guide
         };
     }
 
-    /** Ogni tipo del modello ha un layout single e almeno un elemento pubblicato. */
+    /** Ogni tipo del modello ha un layout single (se ha pagine pubbliche) e almeno un elemento pubblicato. */
     private static function typesReady(SiteState $state): bool
     {
         foreach ($state->postTypes as $type) {

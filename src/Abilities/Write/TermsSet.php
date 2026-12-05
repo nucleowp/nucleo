@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Abilities\Read\TermsGet;
 use Nucleo\Content\ContentTypes;
+use Nucleo\Content\ModelRepository;
 use Nucleo\Content\TermItems;
 use WP_Taxonomy;
 use WP_Term;
@@ -50,6 +51,7 @@ final class TermsSet implements AbilityDefinition
                         'items' => ['type' => 'string'],
                         'description' => 'Symbols the push will create, such as term:<taxonomy>/<slug> or media:<file>. Used with dryRun.',
                     ],
+                    'model' => ['type' => 'object', 'description' => 'Only with dryRun: the model/model.json the same push saves first, same format as model-set. Fields are checked against it instead of the saved model.'],
                 ],
                 'additionalProperties' => false,
             ],
@@ -137,7 +139,10 @@ final class TermsSet implements AbilityDefinition
         }
 
         // TermItems numera i termini inviati: gli indici tornano a quelli della chiamata.
-        $report = TermItems::set($taxonomy, $send, $dryRun, $media, $pending);
+        $model = $input['model'] ?? null;
+        $report = $dryRun && is_array($model)
+            ? ModelRepository::preview($model, static fn (): array => TermItems::set($taxonomy, $send, $dryRun, $media, $pending))
+            : TermItems::set($taxonomy, $send, $dryRun, $media, $pending);
         foreach ($report['errors'] as $i => $error) {
             if ($error['index'] >= 0) {
                 $report['errors'][$i]['index'] = $origin[$error['index']];

@@ -133,6 +133,17 @@ final class SectionExpander
                     if ($data === false) {
                         continue;
                     }
+                    if ($key === 'visible' && $data !== null) {
+                        // visible su un parametro collegato ai dati: il nodo si nasconde quando il dato è vuoto.
+                        if ($data !== []) {
+                            $visibility = is_array($node['visibility'] ?? null) ? $node['visibility'] : [];
+                            $when = is_array($visibility['when'] ?? null) ? $visibility['when'] : [];
+                            $when[] = $data;
+                            $visibility['when'] = $when;
+                            $node['visibility'] = $visibility;
+                        }
+                        continue;
+                    }
                     if ($data !== null) {
                         $rest[$key] = $data;
                         continue;
@@ -438,6 +449,8 @@ final class SectionExpander
     /**
      * Bind param di un nodo su un parametro collegato ai dati: il bind dinamico da tenere, null se il parametro
      * ha un valore fisso, false se l'uso non è ammesso (errore già registrato).
+     * Per visible: la condizione {is: filled, source, field} da aggiungere a visibility.when, oppure [] se il
+     * parametro ha un fallback non vuoto (il nodo mostra sempre qualcosa e resta visibile).
      *
      * @param array<string,mixed> $bind
      * @param array<string,mixed> $ctx
@@ -455,14 +468,20 @@ final class SectionExpander
         $at = $path . '/bind/' . $key;
         $plain = ($parts[1] ?? null) === null || $parts[1] === 'src';
         $transformed = array_key_exists('equals', $bind) || array_key_exists('map', $bind);
-        if ($key === 'visible' || !$plain || $transformed || preg_match('/^(content|settings)\./', $key) !== 1) {
-            $this->err($st, $ctx['override'], $at, __('a parameter bound to data fills only content and settings, without equals, map or sub-fields', 'nucleo'), $key, [], __('to hide a node when the data is empty use visibility.when with filled', 'nucleo'));
+        $allowed = $key === 'visible' || preg_match('/^(content|settings)\./', $key) === 1;
+        if (!$allowed || !$plain || $transformed) {
+            $this->err($st, $ctx['override'], $at, __('a parameter bound to data fills only content and settings, or visible, without equals, map or sub-fields', 'nucleo'), $key, [], __('visible hides the node when the data is empty', 'nucleo'));
             return false;
         }
         // Fallback: quello del nodo, poi quello del nc/section-ref, poi il valore fisso del parametro.
         $fallback = $bind['fallback'] ?? $data['fallback'] ?? $ctx['scope'][$parts[0]] ?? null;
         if (is_array($fallback)) {
             $fallback = $fallback['src'] ?? null;
+        }
+        if ($key === 'visible') {
+            return is_string($fallback) && trim($fallback) !== ''
+                ? []
+                : ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']];
         }
         $out = ['source' => $data['source'], 'field' => $data['field']];
         if (is_string($fallback) && $fallback !== '') {

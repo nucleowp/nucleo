@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Content\ContentWriter;
+use Nucleo\Content\ModelRepository;
 use Nucleo\OAuth\CurrentToken;
 use Nucleo\OAuth\Scopes;
 
@@ -66,6 +67,7 @@ final class ContentUpsert implements AbilityDefinition
                         'items' => ['type' => 'string'],
                         'description' => 'Symbolic references that the push will create. Only with dryRun.',
                     ],
+                    'model' => ['type' => 'object', 'description' => 'Only with dryRun: the model/model.json the same push saves first, same format as model-set. Fields are checked against it instead of the saved model.'],
                 ],
                 'additionalProperties' => false,
             ],
@@ -137,7 +139,10 @@ final class ContentUpsert implements AbilityDefinition
             pending: $pending,
             canPublish: static fn (): bool => self::canPublish(),
         );
-        $result = $writer->upsert($items);
+        $model = $input['model'] ?? null;
+        $result = ($input['dryRun'] ?? false) === true && is_array($model)
+            ? ModelRepository::preview($model, static fn (): array => $writer->upsert($items))
+            : $writer->upsert($items);
 
         return [
             'ok' => $result['errors'] === [],

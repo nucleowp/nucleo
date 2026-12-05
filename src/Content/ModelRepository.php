@@ -18,6 +18,9 @@ final class ModelRepository
     /** Chiavi del modello che model-set può omettere: una chiave assente resta come è salvata. */
     public const PARTS = ['postTypes', 'taxonomies', 'fieldGroups'];
 
+    /** @var array<string,mixed>|null modello in anteprima durante preview() */
+    private static ?array $preview = null;
+
     /**
      * Modello salvato. Ha sempre le chiavi schema, postTypes, taxonomies, fieldGroups.
      *
@@ -25,12 +28,40 @@ final class ModelRepository
      */
     public static function model(): array
     {
+        if (self::$preview !== null) {
+            return self::$preview;
+        }
         $stored = get_option(self::OPTION, []);
 
         return array_merge(
             ['schema' => 1, 'postTypes' => [], 'taxonomies' => [], 'fieldGroups' => []],
             is_array($stored) ? $stored : [],
         );
+    }
+
+    /**
+     * Esegue $run come se fosse salvato il modello che model-set salverebbe con $input (dry-run del push:
+     * i contenuti si controllano contro il modello in arrivo). Un modello non valido non cambia nulla:
+     * i suoi errori li riporta model-set.
+     *
+     * @template T
+     * @param array<string,mixed> $input
+     * @param callable(): T $run
+     * @return T
+     */
+    public static function preview(array $input, callable $run): mixed
+    {
+        $candidate = self::merge($input)['model'];
+        if (self::validate($candidate) !== []) {
+            return $run();
+        }
+        $previous = self::$preview;
+        self::$preview = $candidate;
+        try {
+            return $run();
+        } finally {
+            self::$preview = $previous;
+        }
     }
 
     /**

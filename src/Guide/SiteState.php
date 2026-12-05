@@ -26,7 +26,7 @@ final class SiteState
      * @param array<string, int> $documents documenti per tipo, esclusi layout e sezioni
      * @param list<array{ref:string, doc:array<string,mixed>}> $docs tutti i documenti, per DocScan
      * @param array<string, int> $published elementi pubblicati per tipo del modello
-     * @param array<string, bool> $singleLayout tipi del modello con un layout single
+     * @param array<string, bool> $singleLayout tipi del modello con un layout single, o senza pagina pubblica (public false)
      * @param array{read:int, total:int, truncated:bool} $coverage
      */
     public function __construct(
@@ -60,7 +60,8 @@ final class SiteState
         foreach ($types as $type) {
             $counts = (array) wp_count_posts($type);
             $published[$type] = (int) ($counts['publish'] ?? 0);
-            $singleLayout[$type] = !empty($single['type:' . $type]) || !empty($single['site']);
+            // Un tipo senza URL (public false) non ha pagina: il layout single non serve.
+            $singleLayout[$type] = !is_post_type_viewable($type) || !empty($single['type:' . $type]) || !empty($single['site']);
         }
 
         return new self(

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.20
+Stable tag: 0.5.21
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,13 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.21 =
+
+* New: visible on a section param bound to data hides the node when the content's data is empty. Each card of nc/query or nc/collection decides on its own.
+* Fixed: push --dry-run validates content and terms against the model sent in the same push. A new field in model/model.json no longer returns "Unknown field".
+* Fixed: An empty field no longer changes the fingerprint (hash) of a content item. Adding a field to the model no longer puts every item of the type in conflict; a base computed by earlier versions stays valid.
+* Fixed: The guide asks for a single layout only for types with public pages. A type with public false no longer needs one.
 
 = 0.5.20 =
 

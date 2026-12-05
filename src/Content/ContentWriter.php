@@ -168,7 +168,7 @@ final class ContentWriter
             return null;
         }
         // base: l'elemento è cambiato dopo la lettura. Vale anche con dryRun.
-        if ($existing !== null && isset($item['base']) && $item['base'] !== ContentReader::hash($existing)) {
+        if ($existing !== null && isset($item['base']) && !ContentReader::matchesBase($existing, $item['base'])) {
             self::fail($errors, 'conflict', '/base', sprintf(
                 /* translators: 1: content type, 2: slug. */
                 __('The item changed on the site after it was read. Via MCP: read it again with content-get or content-list full and resend it with the new hash as base, or without base to overwrite. With the CLI: nucleo pull keeps the site version, nucleo push --force content/%1$s/%2$s.json overwrites it.', 'nucleo'),

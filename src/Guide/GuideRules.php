@@ -183,7 +183,7 @@ final class GuideRules
                 ),
                 self::rule(
                     'R3.3',
-                    __('Every type has a single layout connected to the fields and a list with nc/query or nc/collection, with the card from phase 1.', 'nucleo'),
+                    __('Every public type has a single layout connected to the fields; every type has a list with nc/query or nc/collection, with the card from phase 1. A type with public false has no pages and needs no single layout.', 'nucleo'),
                 ),
                 self::rule(
                     'R3.4',
@@ -202,7 +202,7 @@ final class GuideRules
             ],
             'exit' => [
                 __('Every list in the design reads real content.', 'nucleo'),
-                __('Every item has its own page.', 'nucleo'),
+                __('Every item of a public type has its own page.', 'nucleo'),
             ],
         ];
     }

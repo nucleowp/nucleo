@@ -73,13 +73,59 @@ final class ContentReader
     }
 
     /**
+     * I campi vuoti (null, '' o []) non entrano nell'impronta: un campo aggiunto al modello
+     * non cambia la base degli elementi che non lo valorizzano.
+     *
      * @param array<string,mixed> $item
      */
     public static function digest(array $item): string
     {
         unset($item['id'], $item['hash'], $item['base']);
+        if (is_array($item['fields'] ?? null)) {
+            $item['fields'] = self::withoutEmpty($item['fields']);
+        }
 
         return sha1((string) wp_json_encode($item));
+    }
+
+    /**
+     * Vero se $base è l'impronta attuale dell'elemento. Accetta anche l'impronta letta prima
+     * della 0.5.21, che contava i campi vuoti, così le basi già salvate dalla CLI restano valide.
+     */
+    public static function matchesBase(WP_Post $post, string $base): bool
+    {
+        $item = self::item($post);
+        if (hash_equals(self::digest($item), $base)) {
+            return true;
+        }
+        unset($item['id'], $item['hash'], $item['base']);
+
+        return hash_equals(sha1((string) wp_json_encode($item)), $base);
+    }
+
+    /**
+     * Toglie le chiavi vuote dalle mappe, anche annidate. Le liste restano intere: gli indici contano.
+     *
+     * @param array<mixed> $values
+     * @return array<mixed>
+     */
+    private static function withoutEmpty(array $values): array
+    {
+        if (array_is_list($values)) {
+            return $values;
+        }
+        $out = [];
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $value = self::withoutEmpty($value);
+            }
+            if ($value === null || $value === '' || $value === []) {
+                continue;
+            }
+            $out[$key] = $value;
+        }
+
+        return $out;
     }
 
     /**
