@@ -78,7 +78,12 @@
 		return (names || []).includes(target);
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, matchesTarget };
+	// I name degli input di ricerca serviti da almeno un target di form esterno.
+	function targetedNames(targets, names) {
+		return (names || []).filter((name) => matchesTarget(name, targets));
+	}
+
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, matchesTarget, targetedNames };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -332,6 +337,13 @@
 		// Form nc/search della pagina con data-nc-target: l'invio copia il valore nel campo della collezione.
 		const searchInputs = Array.from(root.querySelectorAll('input[type="search"]'));
 		const searchNames = searchInputs.map((input) => input.name);
+		// Il campo di ricerca che il form esterno pilota non si mostra nella collezione.
+		const externalTargets = Array.from(document.querySelectorAll('form[data-nc-target]'), (el) => el.getAttribute('data-nc-target'));
+		const hiddenNames = api.targetedNames(externalTargets, searchNames);
+		for (const input of searchInputs) {
+			const filter = input.closest('.nc-collection__filter');
+			if (filter && hiddenNames.includes(input.name)) filter.hidden = true;
+		}
 		for (const targetForm of document.querySelectorAll('form[data-nc-target]')) {
 			const target = targetForm.getAttribute('data-nc-target');
 			if (!api.matchesTarget(target, searchNames)) continue;

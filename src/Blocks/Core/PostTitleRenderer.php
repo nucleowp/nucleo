@@ -34,7 +34,7 @@ final class PostTitleRenderer implements Renderer, DynamicRenderer
         }
 
         $tag = $data['tag'] ?? 'h1';
-        if (!in_array($tag, ['h1', 'h2', 'p'], true)) {
+        if (!in_array($tag, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'], true)) {
             $tag = 'h1';
         }
 

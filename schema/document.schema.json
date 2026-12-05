@@ -198,6 +198,15 @@
           "description": "Con source param: mappa il valore (true/false per un booleano, la stringa per un testo) in un altro valore. Con le altre source (nucleo, post, term, author, site, user, query, woo, acf, metabox, jetengine, item): mappa il valore del campo in un altro valore, con la stessa regola.",
           "type": "object",
           "additionalProperties": { "type": ["string", "number", "boolean"] }
+        },
+        "case": {
+          "description": "Maiuscole e minuscole del testo: lower, upper o capitalize (prima lettera maiuscola).",
+          "enum": ["lower", "upper", "capitalize"]
+        },
+        "template": {
+          "description": "Testo con {value}, sostituito dal valore letto. Un valore vuoto dà un risultato vuoto.",
+          "type": "string",
+          "maxLength": 200
         }
       }
     },

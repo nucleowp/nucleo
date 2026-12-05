@@ -367,13 +367,18 @@ final class SectionExpander
         $decls = $this->declared($found['doc']['params'] ?? [], $override, $st);
         $given = is_array($settings['params'] ?? null) ? $settings['params'] : [];
         $data = $this->dataParams($node, $decls, $path, $ctx, $st);
+        // Un parametro collegato ai dati non è mai obbligatorio qui: il valore vero arriva a runtime, anche per image.
+        $checkDecls = $decls;
         foreach (array_keys($data) as $name) {
-            // Il valore vero arriva a runtime: un parametro obbligatorio non passato non è un errore.
+            if (!isset($decls[$name])) {
+                continue;
+            }
+            $checkDecls[$name] = ['required' => false] + $decls[$name];
             if (!array_key_exists($name, $given) && !$decls[$name]['hasDefault'] && $decls[$name]['type'] !== 'image') {
                 $given[$name] = '';
             }
         }
-        $values = $this->resolveValues($decls, $given, $path . '/settings/params', $ctx['override'], true, $st);
+        $values = $this->resolveValues($checkDecls, $given, $path . '/settings/params', $ctx['override'], true, $st);
 
         $topId = $ctx['topId'] ?? $nodeId;
         $st['origins'][$nodeId] = $topId;
@@ -440,7 +445,7 @@ final class SectionExpander
                 $this->err($st, $ctx['override'], $at, __('bind field missing', 'nucleo'));
                 continue;
             }
-            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1]);
+            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1, 'format' => 1, 'equals' => 1, 'map' => 1, 'case' => 1, 'template' => 1]);
         }
 
         return $out;
@@ -489,8 +494,11 @@ final class SectionExpander
         if (is_string($fallback) && $fallback !== '') {
             $out['fallback'] = $fallback;
         }
-        foreach (['format', 'equals', 'map'] as $name) {
-            if (array_key_exists($name, $bind)) {
+        // Le chiavi di trasformazione del bind sul section-ref prima, poi quelle del parametro interno.
+        foreach (['format', 'equals', 'map', 'case', 'template'] as $name) {
+            if (array_key_exists($name, $data)) {
+                $out[$name] = $data[$name];
+            } elseif (array_key_exists($name, $bind)) {
                 $out[$name] = $bind[$name];
             }
         }

@@ -287,6 +287,10 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         if ($fixed !== null) {
             $clauses[] = $fixed;
         }
+        if (isset($args['tax_query'])) {
+            // Condizioni tax: di settings.where, in AND.
+            $clauses[] = $args['tax_query'];
+        }
         $args['tax_query'] = count($clauses) > 1 ? ['relation' => 'AND', ...$clauses] : $clauses;
         $args['post__not_in'] = [$current->ID];
 
@@ -306,7 +310,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
 
         $fixed = $this->fixedClause($settings);
         if ($fixed !== null) {
-            $args['tax_query'] = [$fixed];
+            $args['tax_query'] = ['relation' => 'AND', $fixed, ...(isset($args['tax_query']) ? [$args['tax_query']] : [])];
         }
 
         return $this->run($args);
@@ -330,40 +334,81 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         }
         $perPage = max(1, min(24, $perPage));
 
-        $byTitle = ($settings['orderby'] ?? 'date') === 'title';
+        $fields = $this->fieldIndex($postType);
+        $requested = $this->str($settings['orderby'] ?? null, 'date');
+        $orderby = $this->orderbyValid($requested, $fields) ? $requested : 'date';
+        // settings.order sceglie il verso; senza, date e field: decrescenti, title e menu_order crescenti.
+        $order = match ($settings['order'] ?? null) {
+            'asc' => 'ASC',
+            'desc' => 'DESC',
+            default => in_array($orderby, ['title', 'menu_order'], true) ? 'ASC' : 'DESC',
+        };
 
         $args = [
             'post_type' => $postType,
             'post_status' => 'publish',
             'posts_per_page' => $perPage,
-            'orderby' => $byTitle ? 'title' : 'date',
-            'order' => $byTitle ? 'ASC' : 'DESC',
+            'orderby' => 'date',
+            'order' => $order,
             'no_found_rows' => true,
             'ignore_sticky_posts' => true,
             // Un post protetto da password non entra negli elenchi: la scheda mostrerebbe estratto e campi.
             'has_password' => false,
         ];
 
-        $meta = $this->metaQuery($settings, $postType);
+        // Condizioni non valide: saltate, l'errore è in validateNode.
+        [$where] = Where::parse($settings['where'] ?? null, $fields);
+        $meta = Where::metaQuery($where, $fields);
+        if ($orderby === 'title' || $orderby === 'menu_order') {
+            $args['orderby'] = $orderby;
+        } elseif (str_starts_with($orderby, 'field:')) {
+            // Clausola nominata: i contenuti senza il campo restano nell'elenco.
+            $key = substr($orderby, 6);
+            $meta[] = CollectionQuery::orderMetaClause($key, $fields[$key]);
+            $args['orderby'] = ['nc_order' => $order, 'date' => 'DESC'];
+        }
         if ($meta !== []) {
             $args['meta_query'] = ['relation' => 'AND', ...$meta];
+        }
+        $tax = Where::taxQuery($where);
+        if ($tax !== []) {
+            $args['tax_query'] = ['relation' => 'AND', ...$tax];
         }
 
         return $args;
     }
 
     /**
-     * Clausole di settings.where (AND) sui campi del tipo indicato. Condizioni non valide: saltate, l'errore è in validateNode.
+     * Ordinamento ammesso come in nc/collection: date, title, menu_order o field:<chiave> di un campo
+     * number, date, text o select.
      *
-     * @param array<string,mixed> $settings
-     * @return list<array<int|string,mixed>>
+     * @param array<string,array<string,mixed>> $fields
      */
-    private function metaQuery(array $settings, string $postType): array
+    private function orderbyValid(mixed $orderby, array $fields): bool
     {
-        $fields = $this->fieldIndex($postType);
-        [$clauses] = Where::parse($settings['where'] ?? null, $fields);
+        if (!is_string($orderby)) {
+            return false;
+        }
+        if (in_array($orderby, ['date', 'title', 'menu_order'], true)) {
+            return true;
+        }
+        if (!str_starts_with($orderby, 'field:')) {
+            return false;
+        }
 
-        return Where::metaQuery($clauses, $fields);
+        return in_array($fields[substr($orderby, 6)]['type'] ?? null, ['number', 'date', 'text', 'select'], true);
+    }
+
+    /** Il campo relation esiste in almeno un tipo del modello: il runtime usa il tipo del post corrente. */
+    private function relationExists(string $key): bool
+    {
+        foreach (get_post_types() as $type) {
+            if (CollectionQuery::postTypeAllowed($type) && ($this->fieldIndex($type)[$key]['type'] ?? null) === 'relation') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -468,6 +513,16 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         }
 
         $fields = $this->fieldIndex($postType);
+        if (!$this->orderbyValid($settings['orderby'] ?? 'date', $fields)) {
+            $errors[] = new ValidationError(
+                "$path/settings/orderby",
+                __('orderby accepts date, title, menu_order or field:<key> of a number, date, text or select field', 'nucleo'),
+                $settings['orderby'] ?? null,
+                [],
+                __('use one of these values', 'nucleo'),
+                'invalid_orderby',
+            );
+        }
         [, $whereErrors] = Where::parse($settings['where'] ?? null, $fields);
         foreach ($whereErrors as $message) {
             $errors[] = new ValidationError(
@@ -483,7 +538,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $relation = $this->relationOf($settings);
         if (str_starts_with($relation, self::FIELD_PREFIX)) {
             $key = substr($relation, strlen(self::FIELD_PREFIX));
-            if (($fields[$key]['type'] ?? null) !== 'relation') {
+            if (!$this->relationExists($key)) {
                 $errors[] = new ValidationError(
                     "$path/settings/relatedTo",
                     __('relatedTo field: must name a relation field of the content model', 'nucleo'),

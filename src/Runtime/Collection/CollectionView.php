@@ -48,11 +48,14 @@ final class CollectionView
         $reset = is_string($data['reset'] ?? null)
             ? '<a class="' . self::e(self::className($data, 'resetClass', 'nc-collection-reset')) . '" href="?">' . self::e($data['reset'] !== '' ? $data['reset'] : __('Reset filters', 'nucleo')) . '</a>'
             : '';
-        // Senza filtri non ci sono né pannello né bottone per aprirlo.
+        // Senza filtri non ci sono né pannello né bottone per aprirlo; il bottone serve solo con il drawer mobile.
         $panel = '';
         if ($config->filters !== []) {
-            $panel = '<button type="button" class="nc-collection__open" aria-expanded="false" aria-controls="' . self::e($panelId) . '" hidden>'
-                . self::e(self::label($data, 'filters')) . '</button>'
+            $open = $config->mobileFilters === 'drawer'
+                ? '<button type="button" class="nc-collection__open" aria-expanded="false" aria-controls="' . self::e($panelId) . '" hidden>'
+                    . self::e(self::label($data, 'filters')) . '</button>'
+                : '';
+            $panel = $open
                 . '<div class="nc-collection__panel" id="' . self::e($panelId) . '">'
                 . '<button type="button" class="nc-collection__close" hidden>' . self::e(self::label($data, 'close')) . '</button>'
                 . self::filters($data, $config, $state, $page)

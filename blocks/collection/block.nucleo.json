@@ -57,7 +57,7 @@
       "type": "array",
       "maxItems": 10,
       "default": [],
-      "description": "Posts: fixed conditions applied to every result, each {field, op, value} on a field of the model; op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields.",
+      "description": "Posts: fixed conditions applied to every result, each {field, op, value} on a field of the model; op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields. Field tax:<taxonomy> (e.g. tax:category) matches the term slugs of a taxonomy with op eq, neq, in or not_in and a slug or a list of slugs as value.",
       "items": {
         "type": "object",
         "required": ["field", "op"],

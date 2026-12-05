@@ -270,6 +270,10 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                 continue;
             }
             $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '';
+            // Con format, la data del post si legge grezza (Y-m-d): quella formattata dal sito non si riformatta.
+            if ($source === 'post' && $field === 'date' && is_string($spec['format'] ?? null)) {
+                $field = 'date.raw';
+            }
 
             $static = $this->bindings?->staticValue($source, $field);
             if ($static !== null) {
@@ -286,7 +290,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                     'fallback' => $fallback,
                     'escape' => self::escapeFor($path, $m[2]),
                 ];
-                foreach (['format', 'equals', 'map'] as $key) {
+                foreach (['format', 'equals', 'map', 'case', 'template'] as $key) {
                     if (array_key_exists($key, $spec)) {
                         $entry[$key] = $spec[$key];
                     }

@@ -174,6 +174,8 @@ final class Plugin
         self::call('Nucleo\\Content\\EditorMode');
         // Controllo di qualità anche sulla pubblicazione dall'editor di WordPress.
         self::call('Nucleo\\Content\\PublishGate');
+        // Lacune degli agenti: nuovo invio di quelle che il server non ha accettato (cron).
+        self::call('Nucleo\\Site\\GapSender');
     }
 
     /** Calls Class::register() when the module exists. */

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.22
+Stable tag: 0.5.23
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,21 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.23 =
+
+* New: An image or link that takes src or href from a bind no longer needs a static value. The same applies to section params bound to data.
+* New: Binds accept case (lower, upper, capitalize) and template with {value}, for example "Register by {value}". With format and case lower, month names come out in lowercase.
+* New: nc/query also orders by menu_order and by a model field (field:<key>), with settings.order asc or desc.
+* New: settings.where of nc/query and nc/collection accepts tax:<taxonomy>, for a fixed term.
+* New: nc/post-title accepts the tags from h1 to h6.
+* New: gap-report reports not delivered because of an error or the daily limit are retried on their own. gap-list shows the delivery status, the issue and its number; a report that already arrived is not sent again.
+* Fixed: Ordering by a field no longer excludes the items that do not have it.
+* Fixed: format, equals and map on a section param bound to data are no longer lost.
+* Fixed: format on the post date is applied.
+* Fixed: relatedTo "field:<key>" of nc/query looks for the relation field in every model type, not in the listed type.
+* Fixed: On mobile the nc/collection filter panel sits above the menu button, and the "Filters" button appears only with mobileFilters drawer.
+* Fixed: An nc/search with target hides the inner search field of the nc/collection.
 
 = 0.5.22 =
 

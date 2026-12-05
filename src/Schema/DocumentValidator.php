@@ -201,6 +201,24 @@ final class DocumentValidator
                 );
             }
             $spec = $bind[$key] ?? null;
+            if (is_array($spec) && array_key_exists('case', $spec) && !in_array($spec['case'], ['lower', 'upper', 'capitalize'], true)) {
+                $errors[] = new ValidationError(
+                    "$path/bind/$key/case",
+                    __('case must be lower, upper or capitalize', 'nucleo'),
+                    is_scalar($spec['case']) ? $spec['case'] : null,
+                    ['lower', 'upper', 'capitalize'],
+                    __('use lower, upper or capitalize', 'nucleo'),
+                );
+            }
+            if (is_array($spec) && array_key_exists('template', $spec) && (!is_string($spec['template']) || !str_contains($spec['template'], '{value}'))) {
+                $errors[] = new ValidationError(
+                    "$path/bind/$key/template",
+                    __('template must be a text containing {value}', 'nucleo'),
+                    is_scalar($spec['template']) ? $spec['template'] : null,
+                    [],
+                    __('add {value} where the bound value goes', 'nucleo'),
+                );
+            }
             if (is_array($spec) && is_string($spec['source'] ?? null) && is_string($spec['field'] ?? null)) {
                 $unknown = FieldCatalog::check($spec['source'], $spec['field']);
                 if ($unknown !== null) {
@@ -325,7 +343,9 @@ final class DocumentValidator
             return; // Lo schema JSON segnala già il tipo sbagliato.
         }
 
-        $this->checkValues($values, "$path/$key", $decl, $key, $errors);
+        // Una proprietà legata da bind (content.X, settings.X) non è obbligatoria nel documento: il valore arriva dal binding.
+        $bound = is_array($node['bind'] ?? null) ? array_keys($node['bind']) : [];
+        $this->checkValues($values, "$path/$key", $decl, $key, $errors, $bound);
     }
 
     /**
@@ -333,8 +353,9 @@ final class DocumentValidator
      * @param array<mixed> $values
      * @param array<string,mixed> $decl
      * @param list<ValidationError> $errors
+     * @param list<string> $bound chiavi di bind ("content.X", "settings.X") che non richiedono un valore nel documento
      */
-    private function checkValues(array $values, string $base, array $decl, string $label, array &$errors): void
+    private function checkValues(array $values, string $base, array $decl, string $label, array &$errors, array $bound = []): void
     {
         foreach ($values as $name => $value) {
             $name = (string) $name;
@@ -367,7 +388,10 @@ final class DocumentValidator
         }
 
         foreach ($decl as $name => $prop) {
-            if (is_array($prop) && ($prop['required'] ?? false) === true && !array_key_exists((string) $name, $values)) {
+            if (
+                is_array($prop) && ($prop['required'] ?? false) === true && !array_key_exists((string) $name, $values)
+                && !in_array("$label.$name", $bound, true)
+            ) {
                 $errors[] = new ValidationError(
                     "$base/$name",
                     sprintf(/* translators: %s: property name */ __('required field missing: %s', 'nucleo'), $name),
@@ -678,6 +702,10 @@ final class DocumentValidator
     {
         $checks = [['settings', 'href'], ['content', 'src']];
         foreach ($checks as [$section, $key]) {
+            // Un valore legato da bind arriva dal binding: non è un URL scritto nel documento.
+            if (is_array($node['bind'] ?? null) && array_key_exists("$section.$key", $node['bind'])) {
+                continue;
+            }
             $bag = $node[$section] ?? null;
             $value = is_array($bag) ? ($bag[$key] ?? null) : null;
             // settings.href accetta anche un riferimento interno ("page:chi-siamo"): diventa URL al salvataggio.

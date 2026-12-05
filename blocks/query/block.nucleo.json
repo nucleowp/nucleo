@@ -16,6 +16,7 @@
       "type": "array",
       "maxItems": 10,
       "default": [],
+      "description": "Fixed conditions, each {field, op, value}, AND. field is a field of the model or tax:<taxonomy> (term slugs: op eq, neq, in or not_in, value a slug or a list of slugs); op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields.",
       "items": {
         "type": "object",
         "required": ["field", "op"],
@@ -26,7 +27,8 @@
         }
       }
     },
-    "orderby": { "type": "string", "enum": ["date", "title"], "default": "date" },
+    "orderby": { "type": "string", "default": "date", "description": "date, title, menu_order or field:<key> of a number, date, text or select field of the content model. Contents without the field stay in the list." },
+    "order": { "type": "string", "enum": ["asc", "desc"], "description": "Direction. Without it: date and field: descending, title and menu_order ascending." },
     "empty": { "type": "string", "translatable": true, "default": "No content" }
   },
   "supports": {

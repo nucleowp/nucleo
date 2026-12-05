@@ -187,8 +187,8 @@ final class CollectionQuery
             $field = self::taxonomyField($config->taxonomy, $name);
 
             return [
-                'meta_key' => $name,
-                'orderby' => ($field['type'] ?? null) === 'number' ? 'meta_value_num' : 'meta_value',
+                'meta_query' => self::orderMetaClause($name, $field),
+                'orderby' => 'nc_order',
                 'order' => $order,
             ];
         }
@@ -332,7 +332,8 @@ final class CollectionQuery
      */
     private static function args(CollectionConfig $config, CollectionState $state, int $page, ?array $context): array
     {
-        return array_merge(
+        $sort = self::sortArgs($config, $state);
+        $args = array_merge(
             [
                 'post_type' => $config->postType,
                 'post_status' => 'publish',
@@ -341,12 +342,20 @@ final class CollectionQuery
                 'ignore_sticky_posts' => true,
                 'has_password' => false,
             ],
-            self::sortArgs($config, $state),
+            $sort['args'],
             self::filterArgs($config, $state, $context),
         );
+        if ($sort['meta'] !== null) {
+            // La clausola di ordinamento entra in AND con le meta_query dei filtri e del where.
+            $args['meta_query'] = ['relation' => 'AND', ...(isset($args['meta_query']) ? [$args['meta_query']] : []), $sort['meta']];
+        }
+
+        return $args;
     }
 
-    /** @return array<string,mixed> */
+    /**
+     * @return array{args: array<string,mixed>, meta: array<int|string,mixed>|null}
+     */
     private static function sortArgs(CollectionConfig $config, CollectionState $state): array
     {
         $orderby = $config->orderby;
@@ -359,16 +368,37 @@ final class CollectionQuery
         }
 
         $args = ['order' => strtoupper($order)];
+        $meta = null;
         if (str_starts_with($orderby, 'field:')) {
             $name = substr($orderby, 6);
-            $field = self::modelField($config->postType, $name);
-            $args['meta_key'] = $name;
-            $args['orderby'] = ($field['type'] ?? null) === 'number' ? 'meta_value_num' : 'meta_value';
+            $meta = self::orderMetaClause($name, self::modelField($config->postType, $name));
+            $args['orderby'] = ['nc_order' => strtoupper($order), 'date' => 'DESC'];
         } else {
             $args['orderby'] = $orderby;
         }
 
-        return $args;
+        return ['args' => $args, 'meta' => $meta];
+    }
+
+    /**
+     * Clausola meta_query nominata "nc_order" per ordinare per un campo: i contenuti senza il campo restano
+     * nell'elenco (NOT EXISTS), in coda o in testa secondo l'ordine.
+     * @param array<string,mixed>|null $field
+     * @return array<int|string,mixed>
+     */
+    public static function orderMetaClause(string $key, ?array $field): array
+    {
+        $clause = ['key' => $key, 'compare' => 'EXISTS'];
+        $type = match ($field['type'] ?? null) {
+            'number' => 'NUMERIC',
+            'date' => 'DATE',
+            default => null,
+        };
+        if ($type !== null) {
+            $clause['type'] = $type;
+        }
+
+        return ['relation' => 'OR', 'nc_order' => $clause, ['key' => $key, 'compare' => 'NOT EXISTS']];
     }
 
     /**
@@ -433,6 +463,7 @@ final class CollectionQuery
             $tax[] = ['taxonomy' => $context['taxonomy'], 'field' => 'term_id', 'terms' => [$context['term']], 'operator' => 'IN'];
         }
         $meta = [...$meta, ...Where::metaQuery($config->where, CollectionConfig::modelFields($config->postType))];
+        $tax = [...$tax, ...Where::taxQuery($config->where)];
         if ($tax !== []) {
             $args['tax_query'] = ['relation' => 'AND', ...$tax];
         }

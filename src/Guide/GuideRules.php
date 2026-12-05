@@ -183,7 +183,7 @@ final class GuideRules
                 ),
                 self::rule(
                     'R3.3',
-                    __('Every public type has a single layout connected to the fields; every type has a list with nc/query or nc/collection, with the card from phase 1. A type with public false has no pages and needs no single layout.', 'nucleo'),
+                    __('Every public type has a single layout connected to the fields; every type has a list with nc/query or nc/collection, with the card from phase 1. A type with public false has no pages and needs no single layout. In the card: no lists, forms, search, menus, pagination or WooCommerce blocks, no user or query bind sources and no visitor conditions (logged_in, logged_out, role:); field conditions (filled, empty, equals, not_equals, in) are allowed. Otherwise card_block_not_allowed.', 'nucleo'),
                 ),
                 self::rule(
                     'R3.4',

@@ -9,8 +9,9 @@ defined('ABSPATH') || exit;
 use DateTimeImmutable;
 
 /**
- * Trasformazione del valore letto da un bind: format (data), equals (vero/falso), map (valore per chiave).
- * Ordine: format, equals, map. Senza chiavi il valore resta com'è.
+ * Trasformazione del valore letto da un bind: format (data), equals (vero/falso), map (valore per chiave),
+ * case (lower, upper, capitalize), template (testo con {value}).
+ * Ordine: format, equals, map, case, template. Senza chiavi il valore resta com'è.
  */
 final class BindTransform
 {
@@ -18,7 +19,7 @@ final class BindTransform
      * $stored: valori salvati del campo (BindSlot::stored). equals e map li provano prima del testo: un select si
      * confronta con il valore dell'opzione oppure con la sua etichetta.
      *
-     * @param array<string,mixed> $spec chiavi del bind: format, equals, map
+     * @param array<string,mixed> $spec chiavi del bind: format, equals, map, case, template
      * @param list<string> $stored
      */
     public static function apply(string $value, array $spec, array $stored = []): string|bool|null
@@ -40,7 +41,34 @@ final class BindTransform
                 }
             }
 
-            return is_bool($mapped) || is_string($mapped) ? $mapped : (is_scalar($mapped) ? (string) $mapped : null);
+            $value = is_bool($mapped) || is_string($mapped) ? $mapped : (is_scalar($mapped) ? (string) $mapped : null);
+        }
+
+        return self::caseAndTemplate($value, $spec);
+    }
+
+    /**
+     * Maiuscole e minuscole (case), poi il testo con {value} sostituito dal valore (template).
+     * Solo un testo non vuoto si trasforma: vuoto resta vuoto, così il fallback e la visibilità restano.
+     *
+     * @param array<string,mixed> $spec
+     */
+    private static function caseAndTemplate(string|bool|null $value, array $spec): string|bool|null
+    {
+        if (!is_string($value) || $value === '') {
+            return $value;
+        }
+
+        $case = $spec['case'] ?? null;
+        if ($case === 'lower') {
+            $value = mb_strtolower($value);
+        } elseif ($case === 'upper') {
+            $value = mb_strtoupper($value);
+        } elseif ($case === 'capitalize') {
+            $value = mb_strtoupper(mb_substr($value, 0, 1)) . mb_substr($value, 1);
+        }
+        if (is_string($spec['template'] ?? null)) {
+            $value = str_replace('{value}', $value, $spec['template']);
         }
 
         return $value;

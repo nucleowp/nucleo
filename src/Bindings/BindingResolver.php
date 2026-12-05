@@ -77,6 +77,8 @@ final class BindingResolver
             'title' => self::scalar(get_the_title($postId)),
             'excerpt' => self::scalar(get_the_excerpt($postId)),
             'date' => self::scalar(get_the_date('', $postId)),
+            // Data grezza Y-m-d: il bind con format la formatta (BindTransform); il bind senza format usa 'date'.
+            'date.raw' => self::scalar(get_the_date('Y-m-d', $postId)),
             'url' => self::scalar(get_permalink($postId)),
             'image' => self::scalar(get_the_post_thumbnail_url($postId, 'large')),
             'image.alt' => self::thumbnailAlt($postId),

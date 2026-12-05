@@ -16,7 +16,7 @@ final class FieldCatalog
 {
     /** Campi fissi di ogni sorgente. meta:<chiave>, tax:<taxonomy> e i campi del modello si aggiungono a parte. */
     private const FIXED = [
-        'post' => ['title', 'excerpt', 'date', 'url', 'image', 'image.alt'],
+        'post' => ['title', 'excerpt', 'date', 'date.raw', 'url', 'image', 'image.alt'],
         'site' => ['name', 'description', 'url'],
         'author' => ['name', 'bio', 'url'],
         'user' => ['name'],

@@ -21,20 +21,28 @@ final class Gaps
 
     private const MAX_PAGE = 200;
 
+    /** Tentativi di invio prima di rinunciare, e attesa del primo nuovo tentativo, poi raddoppiata fino al massimo. */
+    private const MAX_ATTEMPTS = 8;
+
+    private const RETRY_BASE = 3600;
+
+    private const RETRY_MAX = 86400;
+
     /** Nome di un blocco Nucleo: nc/ seguito da lettere minuscole, cifre e trattini. */
     private const BLOCK_PATTERN = '/^[a-z][a-z0-9-]*\/[a-z0-9-]+$/D';
 
     /**
      * Registra una lacuna. Stesso blocco e stesso bisogno (confronto senza maiuscole, spazi ai bordi tolti) aggiungono
-     * un'occorrenza e aggiornano ultima data e workaround. Le più vecchie oltre MAX_GAPS si scartano.
+     * un'occorrenza e aggiornano ultima data, workaround e tipo. Le più vecchie oltre MAX_GAPS si scartano.
      * @return array{count:int}|WP_Error il numero di occorrenze di questa lacuna
      */
-    public static function report(string $need, string $block, string $workaround, string $page): array|WP_Error
+    public static function report(string $need, string $block, string $workaround, string $page, string $kind = 'limit'): array|WP_Error
     {
         $need = trim($need);
         $block = trim($block);
         $workaround = trim($workaround);
         $page = trim($page);
+        $kind = $kind === 'bug' ? 'bug' : 'limit';
 
         $needLength = mb_strlen($need);
         if ($needLength < 1 || $needLength > self::MAX_NEED) {
@@ -70,6 +78,7 @@ final class Gaps
             $gap['count']++;
             $gap['last'] = $today;
             $gap['workaround'] = $workaround;
+            $gap['kind'] = $kind;
         } else {
             $gap = [
                 'need' => $need,
@@ -79,6 +88,11 @@ final class Gaps
                 'count' => 1,
                 'first' => $today,
                 'last' => $today,
+                'kind' => $kind,
+                'sent' => null,
+                'issue' => null,
+                'attempts' => 0,
+                'next' => 0,
             ];
         }
 
@@ -95,8 +109,64 @@ final class Gaps
     }
 
     /**
+     * Esito dell'ultimo invio di una lacuna. Su failed o rate_limited conta un tentativo e rimanda il successivo
+     * (un'ora, raddoppiando, al massimo un giorno). Su created, merged o duplicate salva l'issue e azzera i tentativi.
+     * @param array{status:string,issue:?string,message:string} $sent
+     */
+    public static function markSent(string $need, string $block, array $sent): void
+    {
+        $block = trim($block);
+        $key = mb_strtolower(trim($need));
+        $gaps = self::stored();
+
+        foreach ($gaps as $index => $gap) {
+            if ($gap['block'] !== $block || mb_strtolower($gap['need']) !== $key) {
+                continue;
+            }
+
+            $gap['sent'] = $sent['status'];
+            if ($sent['status'] === 'failed' || $sent['status'] === 'rate_limited') {
+                // L'esponente si ferma a 5: oltre, il ritardo è comunque al massimo e così non si va in overflow.
+                $gap['attempts']++;
+                $gap['next'] = time() + min(self::RETRY_BASE * 2 ** min($gap['attempts'] - 1, 5), self::RETRY_MAX);
+            } elseif (in_array($sent['status'], ['created', 'merged', 'duplicate'], true)) {
+                $gap['issue'] = $sent['issue'];
+                $gap['attempts'] = 0;
+                $gap['next'] = 0;
+            }
+
+            $gaps[$index] = $gap;
+            update_option(self::OPTION, $gaps, false);
+
+            return;
+        }
+    }
+
+    /**
+     * Lacune da inviare adesso: mai inviate o con invio fallito, senza issue, con meno di MAX_ATTEMPTS tentativi e con
+     * il prossimo tentativo passato. Le più vecchie prima.
+     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}>
+     */
+    public static function due(int $now, int $limit): array
+    {
+        $due = [];
+        foreach (self::stored() as $gap) {
+            if (
+                in_array($gap['sent'], [null, 'failed', 'rate_limited'], true)
+                && $gap['issue'] === null
+                && $gap['attempts'] < self::MAX_ATTEMPTS
+                && $gap['next'] <= $now
+            ) {
+                $due[] = $gap;
+            }
+        }
+
+        return array_slice($due, 0, $limit);
+    }
+
+    /**
      * Lacune salvate, dalla più recente.
-     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string}>
+     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}>
      */
     public static function all(): array
     {
@@ -104,8 +174,8 @@ final class Gaps
     }
 
     /**
-     * Lacune dall'opzione, scartando le voci malformate.
-     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string}>
+     * Lacune dall'opzione, scartando le voci malformate. Le voci salvate prima dei campi di invio valgono come mai inviate.
+     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}>
      */
     private static function stored(): array
     {
@@ -126,7 +196,20 @@ final class Gaps
                 && is_string($gap['first'] ?? null)
                 && is_string($gap['last'] ?? null)
             ) {
-                $gaps[] = $gap;
+                $gaps[] = [
+                    'need' => $gap['need'],
+                    'block' => $gap['block'],
+                    'workaround' => $gap['workaround'],
+                    'page' => $gap['page'],
+                    'count' => $gap['count'],
+                    'first' => $gap['first'],
+                    'last' => $gap['last'],
+                    'kind' => ($gap['kind'] ?? 'limit') === 'bug' ? 'bug' : 'limit',
+                    'sent' => is_string($gap['sent'] ?? null) ? $gap['sent'] : null,
+                    'issue' => is_string($gap['issue'] ?? null) ? $gap['issue'] : null,
+                    'attempts' => is_int($gap['attempts'] ?? null) ? $gap['attempts'] : 0,
+                    'next' => is_int($gap['next'] ?? null) ? $gap['next'] : 0,
+                ];
             }
         }
 

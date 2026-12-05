@@ -7,6 +7,7 @@ namespace Nucleo\Abilities\Write;
 defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\AbilityDefinition;
+use Nucleo\Site\GapSender;
 use Nucleo\Site\Gaps;
 
 /** nucleo/gap-report: segnala una cosa che il design chiede e Nucleo non sa fare, con il workaround usato. */
@@ -43,7 +44,7 @@ final class GapReport implements AbilityDefinition
                     'count' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Times this gap has been reported.'],
                     'sent' => [
                         'type' => 'object',
-                        'description' => 'Delivery to the Nucleo team. status: created, merged, duplicate, local (saved on this site only), off, rate_limited or failed.',
+                        'description' => 'Delivery to the Nucleo team. status: created, merged, duplicate, local (saved on this site only), off, unlicensed, rate_limited or failed. rate_limited and failed are retried later by the site.',
                         'properties' => [
                             'status' => ['type' => 'string'],
                             'issue' => ['type' => ['string', 'null']],
@@ -67,42 +68,38 @@ final class GapReport implements AbilityDefinition
 
     public function execute(array $input): array
     {
+        $kind = ($input['kind'] ?? 'limit') === 'bug' ? 'bug' : 'limit';
+        $need = trim(is_string($input['need'] ?? null) ? $input['need'] : '');
+        $block = trim(is_string($input['block'] ?? null) ? $input['block'] : '');
+        $workaround = trim(is_string($input['workaround'] ?? null) ? $input['workaround'] : '');
+
         $result = Gaps::report(
-            is_string($input['need'] ?? null) ? $input['need'] : '',
-            is_string($input['block'] ?? null) ? $input['block'] : '',
-            is_string($input['workaround'] ?? null) ? $input['workaround'] : '',
+            $need,
+            $block,
+            $workaround,
             is_string($input['page'] ?? null) ? $input['page'] : '',
+            $kind,
         );
         if (is_wp_error($result)) {
             return ['ok' => false, 'error' => ['code' => $result->get_error_code(), 'message' => $result->get_error_message()]];
         }
 
-        $kind = ($input['kind'] ?? 'limit') === 'bug' ? 'bug' : 'limit';
-
-        return ['ok' => true, 'count' => $result['count'], 'sent' => self::send($kind, $input)];
-    }
-
-    /**
-     * Invio al team Nucleo a ogni chiamata: il server scarta i doppioni della stessa licenza, così un invio fallito riparte
-     * alla chiamata successiva. Senza il filtro (pacchetti Free) la segnalazione resta sul sito.
-     * @param array<string,mixed> $input
-     * @return array{status:string, issue:?string, message:string}
-     */
-    private static function send(string $kind, array $input): array
-    {
-        $sent = apply_filters(
-            'nucleo/agent_report',
-            null,
-            $kind,
-            trim(is_string($input['need'] ?? null) ? $input['need'] : ''),
-            trim(is_string($input['block'] ?? null) ? $input['block'] : ''),
-            trim(is_string($input['workaround'] ?? null) ? $input['workaround'] : ''),
-        );
-        if (is_array($sent) && is_string($sent['status'] ?? null) && is_string($sent['message'] ?? null)) {
-            return ['status' => $sent['status'], 'issue' => is_string($sent['issue'] ?? null) ? $sent['issue'] : null, 'message' => $sent['message']];
+        // Una lacuna già segnalata come issue non si reinvia: il team la vede già.
+        $issue = null;
+        foreach (Gaps::all() as $gap) {
+            if ($gap['block'] === $block && mb_strtolower($gap['need']) === mb_strtolower($need)) {
+                $issue = $gap['issue'];
+                break;
+            }
         }
 
-        return ['status' => 'local', 'issue' => null, 'message' => 'Saved on this site only.'];
+        $sent = $issue !== null
+            ? ['status' => 'duplicate', 'issue' => $issue, 'message' => 'Already reported.']
+            : GapSender::send($kind, $need, $block, $workaround);
+
+        GapSender::ensureScheduled();
+
+        return ['ok' => true, 'count' => $result['count'], 'sent' => $sent];
     }
 
     public function permitted(array $input): bool

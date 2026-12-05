@@ -16,6 +16,9 @@ final class Where
     private const MAX = 10;
     private const ORDERED = ['number', 'date', 'datetime', 'time'];
     private const NO_VALUE = ['repeater', 'image', 'file', 'richtext'];
+    /** Campo "tax:<tassonomia>": condizione sui termini (slug) della tassonomia, non su un campo del modello. */
+    private const TAX_PREFIX = 'tax:';
+    private const TAX_OPS = ['eq', 'neq', 'in', 'not_in'];
 
     /**
      * Clausole valide ed errori leggibili. $fields: chiave → definizione del campo del modello (type, multiple).
@@ -52,6 +55,9 @@ final class Where
         if (!is_array($c) || !is_string($c['field'] ?? null) || !in_array($c['op'] ?? null, self::OPS, true)) {
             return 'needs field and op (' . implode(', ', self::OPS) . ')';
         }
+        if (str_starts_with($c['field'], self::TAX_PREFIX)) {
+            return self::checkTax($c);
+        }
         $def = $fields[$c['field']] ?? null;
         if ($def === null) {
             return sprintf('unknown field of the content model: %s (known: %s)', $c['field'], implode(', ', array_keys($fields)));
@@ -77,6 +83,53 @@ final class Where
         }
 
         return is_scalar($value) ? null : "$op needs value: text, number or boolean";
+    }
+
+    /** Condizione "tax:<tassonomia>": tassonomia registrata, op eq/neq/in/not_in, value uno slug o una lista di slug. */
+    /** @param array<string,mixed> $c */
+    private static function checkTax(array $c): ?string
+    {
+        $taxonomy = substr($c['field'], strlen(self::TAX_PREFIX));
+        if ($taxonomy === '' || !taxonomy_exists($taxonomy)) {
+            return sprintf('unknown taxonomy: %s', $taxonomy);
+        }
+        $op = $c['op'];
+        if (!in_array($op, self::TAX_OPS, true)) {
+            return 'a tax: field accepts only eq, neq, in and not_in';
+        }
+        $value = $c['value'] ?? null;
+        $slugs = static fn (mixed $v): bool => is_string($v) && $v !== '';
+        if ($op === 'in' || $op === 'not_in') {
+            return is_array($value) && $value !== [] && array_is_list($value) && array_filter($value, $slugs) === $value
+                ? null : "$op needs value: a list of slugs";
+        }
+
+        return $slugs($value) ? null : "$op needs value: a slug";
+    }
+
+    /**
+     * Clausole di tax_query (AND) per le condizioni "tax:<tassonomia>" valide. Le altre sono saltate.
+     *
+     * @param list<array{field: string, op: string, value: mixed}> $where
+     * @return list<array<string,mixed>>
+     */
+    public static function taxQuery(array $where): array
+    {
+        $out = [];
+        foreach ($where as $c) {
+            if (!str_starts_with($c['field'], self::TAX_PREFIX) || self::check($c, []) !== null) {
+                continue;
+            }
+            $in = $c['op'] === 'eq' || $c['op'] === 'in';
+            $out[] = [
+                'taxonomy' => substr($c['field'], strlen(self::TAX_PREFIX)),
+                'field' => 'slug',
+                'terms' => is_array($c['value']) ? array_values($c['value']) : [$c['value']],
+                'operator' => $in ? 'IN' : 'NOT IN',
+            ];
+        }
+
+        return $out;
     }
 
     /**
