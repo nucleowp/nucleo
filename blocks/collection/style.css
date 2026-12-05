@@ -311,3 +311,18 @@
     display: inline-flex;
   }
 }
+
+/* Nel top layer il browser imposta margin, bordo, dimensioni e overflow del popover: si riportano quelli del drawer. */
+.nc-collection__panel:popover-open {
+  margin: 0;
+  border: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  overflow: auto;
+}
+
+/* Gli elementi con hidden restano nascosti anche se una regola del blocco impone display. */
+.nc-collection [hidden] {
+  display: none !important;
+}

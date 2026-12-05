@@ -11,7 +11,7 @@ final class GapSender
 {
     public const CRON = 'nucleo_gap_retry';
 
-    /** Lacune reinviate a ogni esecuzione del cron. */
+    /** Lacune reinviate a ogni esecuzione del cron o a ogni resend. */
     private const BATCH = 5;
 
     public static function register(): void
@@ -51,12 +51,20 @@ final class GapSender
         }
     }
 
+    /**
+     * Reinvia subito fino a BATCH lacune in attesa, anche quelle con il tentativo ancora nel futuro. Chiamata da gap-report con resend.
+     * @return list<array{need:string, status:string, issue:?string}>
+     */
+    public static function resend(): array
+    {
+        return self::sendAll(Gaps::due(PHP_INT_MAX, self::BATCH));
+    }
+
     /** Cron: reinvia le lacune dovute e programma il giro successivo, se ce ne sono ancora in attesa. */
     public static function retry(): void
     {
-        foreach (Gaps::due(time(), self::BATCH) as $gap) {
-            self::send($gap['kind'], $gap['need'], $gap['block'], $gap['workaround']);
-        }
+        $results = self::sendAll(Gaps::due(time(), self::BATCH));
+        $limited = in_array('rate_limited', array_column($results, 'status'), true);
 
         // Tutte le voci in attesa, anche quelle con il tentativo ancora nel futuro.
         $waiting = Gaps::due(PHP_INT_MAX, PHP_INT_MAX);
@@ -64,8 +72,28 @@ final class GapSender
             return;
         }
 
-        $at = max(min(array_column($waiting, 'next')), time() + 15 * MINUTE_IN_SECONDS);
+        // Dopo un rate_limited il giro successivo è tra un'ora, qualunque sia il tentativo delle altre voci.
+        $at = $limited ? time() + HOUR_IN_SECONDS : max(min(array_column($waiting, 'next')), time() + 15 * MINUTE_IN_SECONDS);
         wp_clear_scheduled_hook(self::CRON);
         wp_schedule_single_event($at, self::CRON);
+    }
+
+    /**
+     * Invia le lacune in ordine e si ferma al primo rate_limited: il server non accetta altro per ora.
+     * @param list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}> $gaps
+     * @return list<array{need:string, status:string, issue:?string}>
+     */
+    private static function sendAll(array $gaps): array
+    {
+        $results = [];
+        foreach ($gaps as $gap) {
+            $sent = self::send($gap['kind'], $gap['need'], $gap['block'], $gap['workaround']);
+            $results[] = ['need' => $gap['need'], 'status' => $sent['status'], 'issue' => $sent['issue']];
+            if ($sent['status'] === 'rate_limited') {
+                break;
+            }
+        }
+
+        return $results;
     }
 }

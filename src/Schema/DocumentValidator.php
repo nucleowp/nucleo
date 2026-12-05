@@ -201,37 +201,131 @@ final class DocumentValidator
                 );
             }
             $spec = $bind[$key] ?? null;
-            if (is_array($spec) && array_key_exists('case', $spec) && !in_array($spec['case'], ['lower', 'upper', 'capitalize'], true)) {
-                $errors[] = new ValidationError(
-                    "$path/bind/$key/case",
-                    __('case must be lower, upper or capitalize', 'nucleo'),
-                    is_scalar($spec['case']) ? $spec['case'] : null,
-                    ['lower', 'upper', 'capitalize'],
-                    __('use lower, upper or capitalize', 'nucleo'),
-                );
+            if (!is_array($spec)) {
+                continue;
             }
-            if (is_array($spec) && array_key_exists('template', $spec) && (!is_string($spec['template']) || !str_contains($spec['template'], '{value}'))) {
+            $bindPath = "$path/bind/$key";
+            if (array_key_exists('separator', $spec) && (!is_string($spec['separator']) || mb_strlen($spec['separator']) > 20)) {
                 $errors[] = new ValidationError(
-                    "$path/bind/$key/template",
-                    __('template must be a text containing {value}', 'nucleo'),
-                    is_scalar($spec['template']) ? $spec['template'] : null,
+                    "$bindPath/separator",
+                    __('separator must be a text of at most 20 characters', 'nucleo'),
+                    is_scalar($spec['separator']) ? $spec['separator'] : null,
                     [],
-                    __('add {value} where the bound value goes', 'nucleo'),
+                    __('use a shorter separator', 'nucleo'),
                 );
             }
-            if (is_array($spec) && is_string($spec['source'] ?? null) && is_string($spec['field'] ?? null)) {
-                $unknown = FieldCatalog::check($spec['source'], $spec['field']);
-                if ($unknown !== null) {
-                    $errors[] = new ValidationError(
-                        "$path/bind/$key/field",
-                        $unknown,
-                        $spec['field'],
-                        [],
-                        __('use a field that exists for the source', 'nucleo'),
-                        'unknown_field',
-                    );
+            $this->checkCaseAndTemplate($spec, $bindPath, $errors);
+            if (is_string($spec['source'] ?? null) && is_string($spec['field'] ?? null)) {
+                $this->checkBindField($spec['source'], $spec['field'], "$bindPath/field", $errors);
+            }
+            if (array_key_exists('parts', $spec)) {
+                $this->checkBindParts($spec['parts'], $bindPath, $errors);
+            }
+        }
+    }
+
+    /**
+     * Parti di un bind: da 1 a 6 oggetti, ognuno con source e field validi come un bind singolo; errori a .../parts/<i>.
+     * @param list<ValidationError> $errors
+     */
+    private function checkBindParts(mixed $parts, string $bindPath, array &$errors): void
+    {
+        if (!is_array($parts) || !array_is_list($parts) || count($parts) < 1 || count($parts) > 6) {
+            $errors[] = new ValidationError(
+                "$bindPath/parts",
+                __('parts must be a list of 1 to 6 binds', 'nucleo'),
+                is_scalar($parts) ? $parts : null,
+                [],
+                __('give one to six parts, each with source and field', 'nucleo'),
+            );
+
+            return;
+        }
+        foreach ($parts as $i => $part) {
+            $partPath = "$bindPath/parts/$i";
+            if (!is_array($part) || !is_string($part['source'] ?? null) || !is_string($part['field'] ?? null)) {
+                $errors[] = new ValidationError(
+                    $partPath,
+                    __('each part needs a source and a field', 'nucleo'),
+                    null,
+                    [],
+                    __('add source and field to the part', 'nucleo'),
+                );
+                continue;
+            }
+            $this->checkCaseAndTemplate($part, $partPath, $errors);
+            $this->checkBindField($part['source'], $part['field'], $partPath, $errors);
+        }
+    }
+
+    /**
+     * Case e template di un bind o di una parte. Il template è un testo con {value} oppure un oggetto
+     * {zero?, one, other} di testi da 200 caratteri al massimo, con {value} facoltativo.
+     * @param array<mixed> $spec
+     * @param list<ValidationError> $errors
+     */
+    private function checkCaseAndTemplate(array $spec, string $at, array &$errors): void
+    {
+        if (array_key_exists('case', $spec) && !in_array($spec['case'], ['lower', 'upper', 'capitalize'], true)) {
+            $errors[] = new ValidationError(
+                "$at/case",
+                __('case must be lower, upper or capitalize', 'nucleo'),
+                is_scalar($spec['case']) ? $spec['case'] : null,
+                ['lower', 'upper', 'capitalize'],
+                __('use lower, upper or capitalize', 'nucleo'),
+            );
+        }
+        if (!array_key_exists('template', $spec)) {
+            return;
+        }
+        $template = $spec['template'];
+        if (is_array($template)) {
+            $valid = array_diff(array_keys($template), ['zero', 'one', 'other']) === []
+                && is_string($template['one'] ?? null) && is_string($template['other'] ?? null);
+            foreach ($template as $form) {
+                if (!is_string($form) || mb_strlen($form) > 200) {
+                    $valid = false;
                 }
             }
+            if (!$valid) {
+                $errors[] = new ValidationError(
+                    "$at/template",
+                    __('template object must have one and other, and at most zero, one and other, each up to 200 characters', 'nucleo'),
+                    null,
+                    ['zero', 'one', 'other'],
+                    __('write template as {"one": "...", "other": "..."}', 'nucleo'),
+                );
+            }
+
+            return;
+        }
+        if (!is_string($template) || !str_contains($template, '{value}')) {
+            $errors[] = new ValidationError(
+                "$at/template",
+                __('template must be a text containing {value}', 'nucleo'),
+                is_scalar($template) ? $template : null,
+                [],
+                __('add {value} where the bound value goes', 'nucleo'),
+            );
+        }
+    }
+
+    /**
+     * Campo di una sorgente non valido: errore con codice unknown_field al percorso indicato.
+     * @param list<ValidationError> $errors
+     */
+    private function checkBindField(string $source, string $field, string $at, array &$errors): void
+    {
+        $unknown = FieldCatalog::check($source, $field);
+        if ($unknown !== null) {
+            $errors[] = new ValidationError(
+                $at,
+                $unknown,
+                $field,
+                [],
+                __('use a field that exists for the source', 'nucleo'),
+                'unknown_field',
+            );
         }
     }
 

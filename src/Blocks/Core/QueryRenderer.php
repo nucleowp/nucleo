@@ -35,6 +35,8 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     private const DEFAULT_PER_PAGE = 6;
     /** Prefisso di relatedTo che punta al campo relation del post corrente. */
     private const FIELD_PREFIX = 'field:';
+    /** Figlio opzionale del caso vuoto, con stile proprio. */
+    private const EMPTY = 'nc/collection-empty';
 
     /**
      * Cache dell'HTML dello slot. Con un object cache persistente: wp_cache, gruppo CACHE_GROUP.
@@ -54,7 +56,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
             return $ctx->slot('nc/query', [
                 'node' => $node->id,
                 'class' => trim($ctx->classes($node)),
-                'empty' => $empty,
+                'empty' => $this->emptyHtml($node, $ctx, $empty),
                 'query' => $node->settings,
                 'template' => $this->template($node, $ctx),
             ], '');
@@ -62,7 +64,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
 
         $posts = $this->posts($node->settings);
         if ($posts === []) {
-            return '<p class="' . $class . '">' . esc_html($empty) . '</p>';
+            return $this->emptyHtml($node, $ctx, $empty);
         }
 
         $template = $this->template($node, $ctx);
@@ -150,7 +152,8 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     private function relatedHtml(array $posts, ?array $template, string $class, string $empty): string
     {
         if ($posts === []) {
-            return $empty === '' ? '' : '<p class="' . $class . '">' . esc_html($empty) . '</p>';
+            // $empty è già HTML (emptyHtml): il caso vuoto di nc/query, anche in slot.
+            return $empty;
         }
 
         $cards = '';
@@ -359,7 +362,28 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         // Condizioni non valide: saltate, l'errore è in validateNode.
         [$where] = Where::parse($settings['where'] ?? null, $fields);
         $meta = Where::metaQuery($where, $fields);
-        if ($orderby === 'title' || $orderby === 'menu_order') {
+        // then: seconda chiave, dopo orderby e prima della data. Con orderby date non ha effetto.
+        $then = $this->str($settings['then'] ?? null, '');
+        $thenValid = $orderby !== 'date' && $then !== '' && $this->orderbyValid($then, $fields);
+        $thenOrder = ($settings['thenOrder'] ?? null) === 'desc' ? 'DESC' : 'ASC';
+        if ($thenValid) {
+            $keys = [];
+            if ($orderby === 'title' || $orderby === 'menu_order') {
+                $keys[$orderby] = $order;
+            } else {
+                $key = substr($orderby, 6);
+                $meta[] = CollectionQuery::orderMetaClause($key, $fields[$key]);
+                $keys['nc_order'] = $order;
+            }
+            if (str_starts_with($then, 'field:')) {
+                $thenKey = substr($then, 6);
+                $meta[] = CollectionQuery::orderMetaClause($thenKey, $fields[$thenKey], 'nc_then');
+                $keys['nc_then'] = $thenOrder;
+            } else {
+                $keys[$then] = $thenOrder;
+            }
+            $args['orderby'] = [...$keys, 'date' => 'DESC'];
+        } elseif ($orderby === 'title' || $orderby === 'menu_order') {
             $args['orderby'] = $orderby;
         } elseif (str_starts_with($orderby, 'field:')) {
             // Clausola nominata: i contenuti senza il campo restano nell'elenco.
@@ -462,9 +486,33 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     /** @return array<string,mixed>|null */
     private function template(Node $node, RenderContext $ctx): ?array
     {
-        $card = $node->children[0] ?? null;
+        $card = $this->cardNode($node);
 
         return $card === null ? null : $ctx->template($card);
+    }
+
+    /** La scheda è il primo figlio che non sia nc/collection-empty. */
+    private function cardNode(Node $node): ?Node
+    {
+        foreach ($node->children as $child) {
+            if ($child->type !== self::EMPTY) {
+                return $child;
+            }
+        }
+
+        return null;
+    }
+
+    /** Caso vuoto: il figlio nc/collection-empty compilato in <div class="nc-query__empty">, oppure il testo di settings.empty. */
+    private function emptyHtml(Node $node, RenderContext $ctx, string $empty): string
+    {
+        foreach ($node->children as $child) {
+            if ($child->type === self::EMPTY) {
+                return '<div class="nc-query__empty">' . $ctx->renderChildren($child) . '</div>';
+            }
+        }
+
+        return $empty === '' ? '' : '<div class="nc-query__empty"><p>' . esc_html($empty) . '</p></div>';
     }
 
     private function card(WP_Post $post): string
@@ -486,18 +534,39 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $children = is_array($node['children'] ?? null) ? array_values($node['children']) : [];
         $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
         $errors = [];
-        if (count($children) > 1) {
+        // Un figlio nc/collection-empty (al massimo uno); tutti gli altri figli sono la scheda (al massimo una).
+        $cards = [];
+        $empties = [];
+        foreach ($children as $i => $child) {
+            if (is_array($child) && ($child['type'] ?? null) === self::EMPTY) {
+                $empties[] = $i;
+            } else {
+                $cards[] = $i;
+            }
+        }
+        if (count($cards) > 1) {
             $errors[] = new ValidationError(
                 "$path/children",
                 __('nc/query accepts one child: the card', 'nucleo'),
-                count($children),
+                count($cards),
                 [],
                 __('wrap the card nodes in one nc/container or use a ref to a section', 'nucleo'),
                 'card_missing',
             );
         }
-        if (is_array($children[0] ?? null)) {
-            array_push($errors, ...CardRules::errors($children[0], "$path/children/0"));
+        if (count($empties) > 1) {
+            $errors[] = new ValidationError(
+                "$path/children",
+                __('nc/query accepts one nc/collection-empty child', 'nucleo'),
+                count($empties),
+                [],
+                __('keep one nc/collection-empty child, with the content shown when there are no posts', 'nucleo'),
+                'empty_repeated',
+            );
+        }
+        $card = $children[$cards[0] ?? -1] ?? null;
+        if (is_array($card)) {
+            array_push($errors, ...CardRules::errors($card, "$path/children/{$cards[0]}"));
         }
 
         $postType = sanitize_key($this->str($settings['postType'] ?? null, 'post'));
@@ -521,6 +590,26 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
                 [],
                 __('use one of these values', 'nucleo'),
                 'invalid_orderby',
+            );
+        }
+        if (($settings['then'] ?? '') !== '' && !$this->orderbyValid($settings['then'] ?? null, $fields)) {
+            $errors[] = new ValidationError(
+                "$path/settings/then",
+                __('then accepts date, title, menu_order or field:<key> of a number, date, text or select field', 'nucleo'),
+                $settings['then'],
+                [],
+                __('use one of these values, or leave it empty', 'nucleo'),
+                'invalid_then',
+            );
+        }
+        if (isset($settings['thenOrder']) && !in_array($settings['thenOrder'], ['asc', 'desc'], true)) {
+            $errors[] = new ValidationError(
+                "$path/settings/thenOrder",
+                __('thenOrder accepts asc or desc', 'nucleo'),
+                $settings['thenOrder'],
+                [],
+                __('use asc or desc', 'nucleo'),
+                'invalid_then',
             );
         }
         [, $whereErrors] = Where::parse($settings['where'] ?? null, $fields);

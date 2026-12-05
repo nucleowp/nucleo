@@ -73,6 +73,18 @@
 		return 'nc-view-' + doc + '-' + node;
 	}
 
+	// Pannello nel top layer del browser: sta sopra qualunque z-index. Senza showPopover non fa nulla.
+	function topLayer(panel, open) {
+		if (!panel || typeof panel.showPopover !== 'function') return;
+		if (open) {
+			panel.setAttribute('popover', 'manual');
+			panel.showPopover();
+		} else {
+			panel.hidePopover();
+			panel.removeAttribute('popover');
+		}
+	}
+
 	// Il target di un form esterno è il name di un input di ricerca della collezione.
 	function matchesTarget(target, names) {
 		return (names || []).includes(target);
@@ -83,7 +95,7 @@
 		return (names || []).filter((name) => matchesTarget(name, targets));
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, matchesTarget, targetedNames };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, topLayer, matchesTarget, targetedNames };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -239,6 +251,7 @@
 		function openDrawer() {
 			if (!panel) return;
 			panel.classList.add('is-open');
+			topLayer(panel, true);
 			panel.setAttribute('role', 'dialog');
 			panel.setAttribute('aria-modal', 'true');
 			if (openBtn) openBtn.setAttribute('aria-expanded', 'true');
@@ -249,6 +262,7 @@
 		function closeDrawer(restoreFocus) {
 			if (!panel || !isDrawerOpen()) return;
 			panel.classList.remove('is-open');
+			topLayer(panel, false);
 			panel.removeAttribute('role');
 			panel.removeAttribute('aria-modal');
 			if (openBtn) {

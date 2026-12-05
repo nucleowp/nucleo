@@ -346,32 +346,59 @@ final class CollectionQuery
             self::filterArgs($config, $state, $context),
         );
         if ($sort['meta'] !== null) {
-            // La clausola di ordinamento entra in AND con le meta_query dei filtri e del where.
-            $args['meta_query'] = ['relation' => 'AND', ...(isset($args['meta_query']) ? [$args['meta_query']] : []), $sort['meta']];
+            // Le clausole di ordinamento entrano in AND con le meta_query dei filtri e del where.
+            $args['meta_query'] = ['relation' => 'AND', ...(isset($args['meta_query']) ? [$args['meta_query']] : []), ...$sort['meta']];
         }
 
         return $args;
     }
 
     /**
-     * @return array{args: array<string,mixed>, meta: array<int|string,mixed>|null}
+     * Then (seconda chiave) vale solo per l'ordine di base: un'opzione d'ordine scelta dal visitatore lo sostituisce.
+     * @return array{args: array<string,mixed>, meta: list<array<int|string,mixed>>|null}
      */
     private static function sortArgs(CollectionConfig $config, CollectionState $state): array
     {
         $orderby = $config->orderby;
         $order = $config->order;
+        $then = $config->then;
+        $thenOrder = $config->thenOrder;
         foreach ($config->sorts as $sort) {
             if ($state->sort !== null && $sort['key'] === $state->sort) {
                 $orderby = $sort['orderby'];
                 $order = $sort['order'];
+                $then = '';
             }
         }
 
         $args = ['order' => strtoupper($order)];
+        if ($then !== '' && $orderby !== 'date') {
+            // Due chiavi: orderby, poi then, poi la data come ultima riserva.
+            $keys = [];
+            $meta = [];
+            if (str_starts_with($orderby, 'field:')) {
+                $name = substr($orderby, 6);
+                $meta[] = self::orderMetaClause($name, self::modelField($config->postType, $name));
+                $keys['nc_order'] = strtoupper($order);
+            } else {
+                $keys[$orderby] = strtoupper($order);
+            }
+            if (str_starts_with($then, 'field:')) {
+                $name = substr($then, 6);
+                $meta[] = self::orderMetaClause($name, self::modelField($config->postType, $name), 'nc_then');
+                $keys['nc_then'] = strtoupper($thenOrder);
+            } else {
+                $keys[$then] = strtoupper($thenOrder);
+            }
+            $args['orderby'] = [...$keys, 'date' => 'DESC'];
+
+            return ['args' => $args, 'meta' => $meta];
+        }
+
         $meta = null;
         if (str_starts_with($orderby, 'field:')) {
             $name = substr($orderby, 6);
-            $meta = self::orderMetaClause($name, self::modelField($config->postType, $name));
+            $meta = [self::orderMetaClause($name, self::modelField($config->postType, $name))];
             $args['orderby'] = ['nc_order' => strtoupper($order), 'date' => 'DESC'];
         } else {
             $args['orderby'] = $orderby;
@@ -381,12 +408,12 @@ final class CollectionQuery
     }
 
     /**
-     * Clausola meta_query nominata "nc_order" per ordinare per un campo: i contenuti senza il campo restano
-     * nell'elenco (NOT EXISTS), in coda o in testa secondo l'ordine.
+     * Clausola meta_query nominata "nc_order" (o "nc_then") per ordinare per un campo: i contenuti senza il campo
+     * restano nell'elenco (NOT EXISTS), in coda o in testa secondo l'ordine.
      * @param array<string,mixed>|null $field
      * @return array<int|string,mixed>
      */
-    public static function orderMetaClause(string $key, ?array $field): array
+    public static function orderMetaClause(string $key, ?array $field, string $name = 'nc_order'): array
     {
         $clause = ['key' => $key, 'compare' => 'EXISTS'];
         $type = match ($field['type'] ?? null) {
@@ -398,7 +425,7 @@ final class CollectionQuery
             $clause['type'] = $type;
         }
 
-        return ['relation' => 'OR', 'nc_order' => $clause, ['key' => $key, 'compare' => 'NOT EXISTS']];
+        return ['relation' => 'OR', $name => $clause, ['key' => $key, 'compare' => 'NOT EXISTS']];
     }
 
     /**

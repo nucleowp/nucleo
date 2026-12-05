@@ -441,11 +441,12 @@ final class SectionExpander
                 $this->err($st, $ctx['override'], $at, __('only text, html, link and image parameters can be bound to data', 'nucleo'), $decls[$name]['type'], self::DATA_TYPES);
                 continue;
             }
-            if (!is_string($bind['source'] ?? null) || !is_string($bind['field'] ?? null) || $bind['field'] === '') {
+            $hasParts = is_array($bind['parts'] ?? null);
+            if (!$hasParts && (!is_string($bind['source'] ?? null) || !is_string($bind['field'] ?? null) || $bind['field'] === '')) {
                 $this->err($st, $ctx['override'], $at, __('bind field missing', 'nucleo'));
                 continue;
             }
-            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1, 'format' => 1, 'equals' => 1, 'map' => 1, 'case' => 1, 'template' => 1]);
+            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1, 'format' => 1, 'equals' => 1, 'map' => 1, 'case' => 1, 'template' => 1, 'parts' => 1, 'separator' => 1]);
         }
 
         return $out;
@@ -472,9 +473,10 @@ final class SectionExpander
         }
         $at = $path . '/bind/' . $key;
         $sub = $parts[1] ?? null;
-        $transformed = array_key_exists('format', $bind) || array_key_exists('equals', $bind) || array_key_exists('map', $bind);
+        // Un parametro con parts non ha una sola sorgente: non si usa per visible.
+        $transformed = array_key_exists('format', $bind) || array_key_exists('equals', $bind) || array_key_exists('map', $bind) || is_array($data['parts'] ?? null);
         // Sotto-campo alt: testo alternativo di un'immagine (post con campo image, o campo nucleo).
-        $alt = $key !== 'visible' && $sub === 'alt' && ($data['source'] === 'nucleo' || ($data['source'] === 'post' && $data['field'] === 'image'));
+        $alt = $key !== 'visible' && $sub === 'alt' && (($data['source'] ?? null) === 'nucleo' || (($data['source'] ?? null) === 'post' && ($data['field'] ?? null) === 'image'));
         $allowed = $key === 'visible' || preg_match('/^(content|settings)\./', $key) === 1;
         if (!$allowed || ($sub !== null && $sub !== 'src' && !$alt) || ($key === 'visible' && $transformed)) {
             $this->err($st, $ctx['override'], $at, __('a parameter bound to data fills only content and settings, or visible, without sub-fields other than src and alt; format, equals and map do not apply to visible', 'nucleo'), $key, [], __('visible hides the node when the data is empty', 'nucleo'));
@@ -490,17 +492,25 @@ final class SectionExpander
                 ? []
                 : ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']];
         }
-        $out = ['source' => $data['source'], 'field' => $alt ? ((string) $data['field']) . '.alt' : $data['field']];
+        if (is_array($data['parts'] ?? null)) {
+            // Il parametro del section-ref ha parts: passano le sue parti e il suo separator.
+            $out = ['parts' => $data['parts']];
+            if (is_string($data['separator'] ?? null)) {
+                $out['separator'] = $data['separator'];
+            }
+        } else {
+            $out = ['source' => $data['source'], 'field' => $alt ? ((string) $data['field']) . '.alt' : $data['field']];
+            // Le chiavi di trasformazione del bind sul section-ref prima, poi quelle del parametro interno.
+            foreach (['format', 'equals', 'map', 'case', 'template'] as $name) {
+                if (array_key_exists($name, $data)) {
+                    $out[$name] = $data[$name];
+                } elseif (array_key_exists($name, $bind)) {
+                    $out[$name] = $bind[$name];
+                }
+            }
+        }
         if (is_string($fallback) && $fallback !== '') {
             $out['fallback'] = $fallback;
-        }
-        // Le chiavi di trasformazione del bind sul section-ref prima, poi quelle del parametro interno.
-        foreach (['format', 'equals', 'map', 'case', 'template'] as $name) {
-            if (array_key_exists($name, $data)) {
-                $out[$name] = $data[$name];
-            } elseif (array_key_exists($name, $bind)) {
-                $out[$name] = $bind[$name];
-            }
         }
 
         return $out;

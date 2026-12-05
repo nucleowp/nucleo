@@ -22,6 +22,16 @@
   box-shadow: 0 0 1rem rgba(0, 0, 0, 0.2);
 }
 
+/* Nel top layer il browser imposta margin, bordo, inset, dimensioni e overflow del popover: si riportano quelli del pannello. Il lato lo dà la variante. */
+.nc-offcanvas__panel:popover-open {
+  margin: 0;
+  border: 0;
+  inset: 0;
+  width: var(--nc-offcanvas-width, 20rem);
+  height: auto;
+  overflow: auto;
+}
+
 .nc-offcanvas--right .nc-offcanvas__panel {
   left: auto;
   right: 0;
@@ -35,6 +45,15 @@
   left: 0;
   z-index: 999;
   background: rgba(0, 0, 0, 0.4);
+}
+
+/* Fondo nel top layer: si tolgono dimensioni, margine, bordo e padding del popover. */
+.nc-offcanvas__backdrop:popover-open {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 /* Con il pannello aperto la pagina sotto non scorre. */

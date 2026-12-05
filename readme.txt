@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.23
+Stable tag: 0.5.24
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,18 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.24 =
+
+* New: A bind can join several fields with parts and a separator (for example "GMP · SGS Italia"). Empty parts are skipped.
+* New: template accepts the forms zero, one and other, for singular and plural ("1 product", "17 products").
+* New: The <key>.count field counts the rows of a repeater or the published items of a relation.
+* New: nc/query and nc/collection have a second sort key, settings.then with thenOrder.
+* New: nc/query accepts an nc/collection-empty child for a styled empty state. The settings.empty text now sits in a container with the nc-query__empty class.
+* New: gap-list shows the report queue and whether WP-Cron is stalled; gap-report with resend: true sends the waiting reports right away.
+* Fixed: A refusal for the daily limit no longer uses up the attempts of a report, and the retry stops at the first refusal.
+* Fixed: The nc/collection filter panel and the nc/offcanvas panel open above every other element of the page, including the mobile menu button.
+* Fixed: The inner search field of nc/collection stays hidden when an external nc/search drives it, even if the site CSS gives it a display.
 
 = 0.5.23 =
 

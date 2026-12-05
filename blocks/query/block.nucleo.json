@@ -28,8 +28,10 @@
       }
     },
     "orderby": { "type": "string", "default": "date", "description": "date, title, menu_order or field:<key> of a number, date, text or select field of the content model. Contents without the field stay in the list." },
-    "order": { "type": "string", "enum": ["asc", "desc"], "description": "Direction. Without it: date and field: descending, title and menu_order ascending." },
-    "empty": { "type": "string", "translatable": true, "default": "No content" }
+    "order": { "type": "string", "enum": ["asc", "desc"], "description": "Direction of orderby. Without it: date and field: descending, title and menu_order ascending." },
+    "then": { "type": "string", "default": "", "description": "Second sort key, applied after orderby and before date: date, title, menu_order or field:<key> of a number, date, text or select field. Empty: none. Without effect with orderby date. With field: contents without the field stay in the list." },
+    "thenOrder": { "type": "string", "enum": ["asc", "desc"], "default": "asc", "description": "Direction of then." },
+    "empty": { "type": "string", "translatable": true, "default": "No content", "description": "Text shown when there are no posts. Ignored when the node has a nc/collection-empty child." }
   },
   "supports": {
     "style": ["spacing", "layout", "typography", "color", "position", "motion"],

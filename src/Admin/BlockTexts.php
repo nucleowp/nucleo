@@ -50,7 +50,7 @@ final class BlockTexts
             ],
             'nc/collection-empty' => [
                 'title' => __('Collection empty state', 'nucleo'),
-                'description' => __('Content shown by a nc/collection when no post matches. Only inside nc/collection.', 'nucleo'),
+                'description' => __('Content shown when no post matches: child of nc/collection (shows nothing without it) or of nc/query (rendered as <div class="nc-query__empty">, the node style applies to it). Only inside nc/collection or nc/query.', 'nucleo'),
             ],
             'nc/collection-reset' => [
                 'title' => __('Collection reset', 'nucleo'),

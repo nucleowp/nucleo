@@ -32,6 +32,8 @@
     "perPage": { "type": "integer", "minimum": 1, "maximum": 48, "default": 12 },
     "orderby": { "type": "string", "description": "Default posts: date. Default terms: name. Terms accept name, slug, count or field:<key>; posts accept date, title, menu_order or field:<key>." },
     "order": { "type": "string", "enum": ["asc", "desc"], "description": "Default posts: desc. Default terms: asc." },
+    "then": { "type": "string", "default": "", "description": "Posts only. Second key of the base order, after orderby: date, title, menu_order or field:<key>. Empty: none. Not applied when the visitor picks a sort option." },
+    "thenOrder": { "type": "string", "enum": ["asc", "desc"], "default": "asc", "description": "Direction of then." },
     "prefix": { "type": "string", "default": "f" },
     "filters": {
       "type": "array",

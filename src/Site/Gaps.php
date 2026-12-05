@@ -109,8 +109,9 @@ final class Gaps
     }
 
     /**
-     * Esito dell'ultimo invio di una lacuna. Su failed o rate_limited conta un tentativo e rimanda il successivo
-     * (un'ora, raddoppiando, al massimo un giorno). Su created, merged o duplicate salva l'issue e azzera i tentativi.
+     * Esito dell'ultimo invio di una lacuna. Su failed conta un tentativo e rimanda il successivo (un'ora, raddoppiando,
+     * al massimo un giorno). Su rate_limited rimanda di un'ora senza contare un tentativo: è il limite del server, non un
+     * guasto. Su created, merged o duplicate salva l'issue e azzera i tentativi.
      * @param array{status:string,issue:?string,message:string} $sent
      */
     public static function markSent(string $need, string $block, array $sent): void
@@ -125,10 +126,12 @@ final class Gaps
             }
 
             $gap['sent'] = $sent['status'];
-            if ($sent['status'] === 'failed' || $sent['status'] === 'rate_limited') {
+            if ($sent['status'] === 'failed') {
                 // L'esponente si ferma a 5: oltre, il ritardo è comunque al massimo e così non si va in overflow.
                 $gap['attempts']++;
                 $gap['next'] = time() + min(self::RETRY_BASE * 2 ** min($gap['attempts'] - 1, 5), self::RETRY_MAX);
+            } elseif ($sent['status'] === 'rate_limited') {
+                $gap['next'] = time() + self::RETRY_BASE;
             } elseif (in_array($sent['status'], ['created', 'merged', 'duplicate'], true)) {
                 $gap['issue'] = $sent['issue'];
                 $gap['attempts'] = 0;

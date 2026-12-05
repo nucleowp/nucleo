@@ -65,6 +65,9 @@ final class CollectionConfig
         /** @var list<array{field: string, op: string, value: mixed}> */
         public readonly array $where = [],
         public readonly bool $archive = false,
+        /** Seconda chiave dell'ordine di base, come orderby; "" nessuna. */
+        public readonly string $then = '',
+        public readonly string $thenOrder = 'asc',
     ) {
     }
 
@@ -115,6 +118,8 @@ final class CollectionConfig
             cardSize: self::enum($settings['cardSize'] ?? null, ['auto', 'small'], 'auto'),
             where: $source === 'posts' ? Where::parse($settings['where'] ?? null, self::modelFields($postType))[0] : [],
             archive: $source === 'posts' && ($settings['archive'] ?? false) === true,
+            then: !$terms && self::validOrderby($settings['then'] ?? null, $fieldTypes) ? (string) $settings['then'] : '',
+            thenOrder: self::enum($settings['thenOrder'] ?? null, ['asc', 'desc'], 'asc'),
         );
     }
 
@@ -124,7 +129,7 @@ final class CollectionConfig
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc'];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -132,7 +137,7 @@ final class CollectionConfig
             'filters' => 'list', 'sorts' => 'list', 'views' => 'list', 'paging' => 'string',
             'counts' => 'bool', 'mobileFilters' => 'string',
             'taxonomy' => 'string', 'parent' => 'string', 'hideEmpty' => 'bool', 'cardSize' => 'string',
-            'where' => 'list', 'archive' => 'bool',
+            'where' => 'list', 'archive' => 'bool', 'then' => 'string', 'thenOrder' => 'string',
             ])
         ) {
             return null;
@@ -206,6 +211,8 @@ final class CollectionConfig
             cardSize: $data['cardSize'],
             where: $data['where'],
             archive: $data['archive'],
+            then: $data['then'],
+            thenOrder: $data['thenOrder'],
         );
     }
 
@@ -233,6 +240,8 @@ final class CollectionConfig
             'cardSize' => $this->cardSize,
             'where' => $this->where,
             'archive' => $this->archive,
+            'then' => $this->then,
+            'thenOrder' => $this->thenOrder,
         ];
     }
 

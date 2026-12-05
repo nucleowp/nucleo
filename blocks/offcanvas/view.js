@@ -10,6 +10,18 @@
     return (index + 1) % count;
   }
 
+  // Pannello nel top layer del browser: sta sopra qualunque z-index. Senza showPopover non fa nulla.
+  function topLayer(panel, open) {
+    if (!panel || typeof panel.showPopover !== 'function') return;
+    if (open) {
+      panel.setAttribute('popover', 'manual');
+      panel.showPopover();
+    } else {
+      panel.hidePopover();
+      panel.removeAttribute('popover');
+    }
+  }
+
   function setup(root, doc) {
     const trigger = root.querySelector('.nc-offcanvas__trigger');
     const panel = root.querySelector('.nc-offcanvas__panel');
@@ -27,6 +39,9 @@
       trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
       panel.hidden = !open;
       if (backdrop) backdrop.hidden = !open;
+      // Fondo prima del pannello: nel top layer vale l'ordine di apertura, il pannello resta sopra.
+      if (backdrop) topLayer(backdrop, open);
+      topLayer(panel, open);
       const locked = doc.querySelector('.nc-offcanvas.is-open') !== null;
       doc.documentElement.classList.toggle('nc-offcanvas-locked', locked);
     };
@@ -64,7 +79,7 @@
     });
   }
 
-  const api = { nextFocus, setup };
+  const api = { nextFocus, setup, topLayer };
 
   function init() {
     for (const root of document.querySelectorAll('.nc-offcanvas')) setup(root, document);

@@ -67,11 +67,35 @@ final class BindTransform
         } elseif ($case === 'capitalize') {
             $value = mb_strtoupper(mb_substr($value, 0, 1)) . mb_substr($value, 1);
         }
-        if (is_string($spec['template'] ?? null)) {
-            $value = str_replace('{value}', $value, $spec['template']);
+        $template = $spec['template'] ?? null;
+        if (is_array($template)) {
+            $template = self::pluralForm($template, $value);
+        }
+        if (is_string($template)) {
+            $value = str_replace('{value}', $value, $template);
         }
 
         return $value;
+    }
+
+    /**
+     * Forma del template per un numero: 1 → one; 0 → zero se c'è, altrimenti other; ogni altro valore → other.
+     *
+     * @param array<string,mixed> $forms
+     */
+    private static function pluralForm(array $forms, string $value): ?string
+    {
+        if (is_numeric($value)) {
+            $number = (float) $value;
+            if ($number === 1.0 && is_string($forms['one'] ?? null)) {
+                return $forms['one'];
+            }
+            if ($number === 0.0 && is_string($forms['zero'] ?? null)) {
+                return $forms['zero'];
+            }
+        }
+
+        return is_string($forms['other'] ?? null) ? $forms['other'] : null;
     }
 
     /** Testo di un valore trasformato: true è '1', false e null sono vuoti. */

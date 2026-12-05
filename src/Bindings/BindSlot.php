@@ -30,20 +30,24 @@ final class BindSlot implements DynamicRenderer
                 continue;
             }
             $token = $bind['token'] ?? null;
-            $source = $bind['source'] ?? null;
-            $field = $bind['field'] ?? null;
             $fallback = $bind['fallback'] ?? null;
             $escape = $bind['escape'] ?? null;
-            if (
-                !is_string($token) || !is_string($source) || !is_string($field)
-                || !is_string($fallback) || !is_string($escape)
-            ) {
+            if (!is_string($token) || !is_string($fallback) || !is_string($escape)) {
                 continue;
             }
 
-            // Trasformazione prima del fallback: un valore vuoto dopo la trasformazione usa il fallback.
-            $stored = isset($bind['equals']) || isset($bind['map']) ? self::stored($source, $field) : [];
-            $value = BindTransform::text(BindTransform::apply(self::read($source, $field), $bind, $stored));
+            if (is_array($bind['parts'] ?? null)) {
+                $value = self::joinParts($bind);
+            } else {
+                $source = $bind['source'] ?? null;
+                $field = $bind['field'] ?? null;
+                if (!is_string($source) || !is_string($field)) {
+                    continue;
+                }
+                // Trasformazione prima del fallback: un valore vuoto dopo la trasformazione usa il fallback.
+                $stored = isset($bind['equals']) || isset($bind['map']) ? self::stored($source, $field) : [];
+                $value = BindTransform::text(BindTransform::apply(self::read($source, $field), $bind, $stored));
+            }
             if ($value === '') {
                 $value = $fallback;
             }
@@ -57,6 +61,32 @@ final class BindSlot implements DynamicRenderer
         }
 
         return str_replace($tokens, $values, $html);
+    }
+
+    /**
+     * Parti di un bind: ognuna si legge e si trasforma come un bind singolo; le vuote si saltano, le altre si uniscono
+     * con separator (default " · ").
+     *
+     * @param array<string,mixed> $bind
+     */
+    private static function joinParts(array $bind): string
+    {
+        $texts = [];
+        foreach ($bind['parts'] as $part) {
+            if (!is_array($part) || !is_string($part['source'] ?? null) || !is_string($part['field'] ?? null)) {
+                continue;
+            }
+            $source = $part['source'];
+            $field = $part['field'];
+            $stored = isset($part['equals']) || isset($part['map']) ? self::stored($source, $field) : [];
+            $text = BindTransform::text(BindTransform::apply(self::read($source, $field), $part, $stored));
+            if ($text !== '') {
+                $texts[] = $text;
+            }
+        }
+        $separator = is_string($bind['separator'] ?? null) ? $bind['separator'] : ' · ';
+
+        return implode($separator, $texts);
     }
 
     /**

@@ -22,14 +22,14 @@ final class GapList implements AbilityDefinition
     {
         return [
             'label' => __('Nucleo gaps', 'nucleo'),
-            'description' => 'Things the design needed that Nucleo could not do, reported with gap-report: need, block, workaround, page, count (times reported), first and last date (Y-m-d), kind (limit or bug), sent (status of the last delivery to the Nucleo team, null if never sent), issue (URL of the issue or null) and issueNumber. Newest first.',
+            'description' => 'Things the design needed that Nucleo could not do, reported with gap-report: need, block, workaround, page, count (times reported), first and last date (Y-m-d), kind (limit or bug), sent (status of the last delivery to the Nucleo team, null if never sent), issue (URL of the issue or null) and issueNumber. Newest first. queue: waiting (gaps waiting to be sent again), nextRun (UTC time of the next retry, or null) and overdue (true if the retry is more than 15 minutes late, because WP-Cron did not run).',
             'input_schema' => [
                 'type' => 'object',
                 'additionalProperties' => false,
             ],
             'output_schema' => [
                 'type' => 'object',
-                'required' => ['ok', 'gaps'],
+                'required' => ['ok', 'gaps', 'queue'],
                 'properties' => [
                     'ok' => ['type' => 'boolean'],
                     'gaps' => [
@@ -52,6 +52,15 @@ final class GapList implements AbilityDefinition
                             ],
                         ],
                     ],
+                    'queue' => [
+                        'type' => 'object',
+                        'required' => ['waiting', 'nextRun', 'overdue'],
+                        'properties' => [
+                            'waiting' => ['type' => 'integer', 'minimum' => 0],
+                            'nextRun' => ['type' => ['string', 'null'], 'description' => 'ISO 8601 UTC, or null when no retry is scheduled.'],
+                            'overdue' => ['type' => 'boolean'],
+                        ],
+                    ],
                 ],
             ],
             'meta' => [
@@ -63,6 +72,8 @@ final class GapList implements AbilityDefinition
     /** @return array<string,mixed> */
     public function execute(array $input): array
     {
+        GapSender::ensureScheduled();
+
         $gaps = array_map(static function (array $gap): array {
             $gap['issueNumber'] = $gap['issue'] !== null && preg_match('~/issues/(\d+)$~', $gap['issue'], $match) === 1
                 ? (int) $match[1]
@@ -71,9 +82,18 @@ final class GapList implements AbilityDefinition
             return $gap;
         }, Gaps::all());
 
-        GapSender::ensureScheduled();
+        $next = wp_next_scheduled(GapSender::CRON);
 
-        return ['ok' => true, 'gaps' => $gaps];
+        return [
+            'ok' => true,
+            'gaps' => $gaps,
+            'queue' => [
+                'waiting' => count(Gaps::due(PHP_INT_MAX, PHP_INT_MAX)),
+                'nextRun' => $next === false ? null : gmdate('Y-m-d\TH:i:s\Z', $next),
+                // WP-Cron gira alle visite del sito: un giro passato da oltre un quarto d'ora non è ancora partito.
+                'overdue' => $next !== false && $next < time() - 15 * MINUTE_IN_SECONDS,
+            ],
+        ];
     }
 
     public function permitted(array $input): bool

@@ -84,7 +84,7 @@ final class FieldCatalog
 
     /**
      * Campo del modello: la prima parte è la chiave di un campo; "rip.0.sotto" entra nei fields del ripetitore.
-     * Dopo un campo file o immagine è ammessa la parte finale (url, name, size, ext; alt).
+     * Dopo un campo file o immagine è ammessa la parte finale (url, name, size, ext; alt); dopo un ripetitore o una relation, count.
      *
      * @param list<array<string,mixed>> $fields
      * @param list<string> $allowed
@@ -107,6 +107,10 @@ final class FieldCatalog
         for ($i = 1; $i < $n; $i++) {
             $part = $parts[$i];
             $type = $current['type'] ?? null;
+            // <chiave>.count: righe di un ripetitore o elementi pubblicati di una relation.
+            if ($i === $n - 1 && $part === 'count' && in_array($type, ['repeater', 'relation'], true)) {
+                return null;
+            }
             if ($type === 'repeater') {
                 if (ctype_digit($part)) {
                     continue; // indice della voce

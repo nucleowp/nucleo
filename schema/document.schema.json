@@ -178,9 +178,22 @@
     },
     "bindValue": {
       "type": "object",
-      "required": ["source", "field"],
+      "if": { "required": ["parts"] },
+      "else": { "required": ["source", "field"] },
       "additionalProperties": false,
       "properties": {
+        "parts": {
+          "description": "Da 1 a 6 parti, ciascuna con source e field come un bind singolo; le parti non vuote si uniscono con separator. Al posto di source e field.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/bindPart" }
+        },
+        "separator": {
+          "description": "Testo tra le parti non vuote. Default \" · \".",
+          "type": "string",
+          "maxLength": 20
+        },
         "source": {
           "enum": ["post", "term", "author", "site", "nucleo", "acf", "metabox", "jetengine", "woo", "user", "query", "param", "item"]
         },
@@ -204,11 +217,29 @@
           "enum": ["lower", "upper", "capitalize"]
         },
         "template": {
-          "description": "Testo con {value}, sostituito dal valore letto. Un valore vuoto dà un risultato vuoto.",
-          "type": "string",
-          "maxLength": 200
+          "description": "Testo con {value}, sostituito dal valore letto. Un valore vuoto dà un risultato vuoto. Oppure un oggetto {zero?, one, other} con la forma per il numero letto: 1 usa one, 0 usa zero (se c'è, altrimenti other), gli altri valori usano other.",
+          "oneOf": [
+            { "type": "string", "maxLength": 200 },
+            {
+              "type": "object",
+              "required": ["one", "other"],
+              "additionalProperties": false,
+              "properties": {
+                "zero": { "type": "string", "maxLength": 200 },
+                "one": { "type": "string", "maxLength": 200 },
+                "other": { "type": "string", "maxLength": 200 }
+              }
+            }
+          ]
         }
       }
+    },
+    "bindPart": {
+      "description": "Parte di un bind con parts: un bind singolo con source e field, senza parts né separator.",
+      "allOf": [
+        { "$ref": "#/$defs/bindValue" },
+        { "not": { "anyOf": [{ "required": ["parts"] }, { "required": ["separator"] }] } }
+      ]
     },
     "bind": {
       "type": "object",

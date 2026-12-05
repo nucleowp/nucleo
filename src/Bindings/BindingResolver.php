@@ -283,6 +283,20 @@ final class BindingResolver
      */
     private static function nucleo(string $field, int $postId): ?string
     {
+        // <chiave>.count: righe del ripetitore o elementi pubblicati della relation.
+        if (str_ends_with($field, '.count')) {
+            $base = substr($field, 0, -6);
+            $count = self::rowCount($postId, $base) ?? self::relationCount($postId, $base);
+            if ($count === null) {
+                // Ripetitore o relation del modello mai salvati: zero elementi, così il plurale usa la forma zero.
+                $postType = get_post_type($postId);
+                $def = $postType === false ? null : self::modelField($postType, $base);
+                $count = $def !== null && in_array($def['type'], ['repeater', 'relation'], true) ? 0 : null;
+            }
+
+            return $count === null ? null : (string) $count;
+        }
+
         $found = self::locate($postId, $field);
         if ($found === null) {
             return null;
@@ -494,6 +508,27 @@ final class BindingResolver
         }
 
         return is_array($found[1]) ? count(array_filter($found[1], 'is_array')) : 0;
+    }
+
+    /**
+     * Numero di elementi pubblicati di una relation; null se il campo non è una relation o non esiste.
+     * Come relationTitle, le bozze e i post privati non si contano.
+     */
+    private static function relationCount(int $postId, string $field): ?int
+    {
+        $found = self::locate($postId, $field);
+        if ($found === null || $found[0]['type'] !== 'relation' || $found[2] !== []) {
+            return null;
+        }
+
+        $count = 0;
+        foreach (is_array($found[1]) ? $found[1] : [$found[1]] as $id) {
+            if (is_numeric($id) && (int) $id > 0 && get_post_status((int) $id) === 'publish') {
+                $count++;
+            }
+        }
+
+        return $count;
     }
 
     /**
