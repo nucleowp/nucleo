@@ -23,6 +23,9 @@ final class SectionExpander
     /** Riferimento a un parametro dentro un valore di stile: "$param.colore" anche in "1px solid $param.colore". */
     private const PARAM_REF = '/\$param\.([A-Za-z0-9_]+)/';
 
+    /** Tipi di parametro che il nc/section-ref può collegare ai dati del contenuto con bind "settings.params.<nome>". */
+    private const DATA_TYPES = ['text', 'html', 'link', 'image'];
+
     /** Tipi il cui valore vuoto toglie il nodo con visible. */
     private const EMPTY_HIDES = ['text', 'html', 'link', 'image'];
 
@@ -123,6 +126,15 @@ final class SectionExpander
                     if ($isRoot && $key === 'visible') {
                         // Il root di una sezione non si nasconde: errore e bind tolto.
                         $this->err($st, $ctx['override'], $path . '/bind/' . $key, __('visible bind not allowed on the root of a section', 'nucleo'));
+                        continue;
+                    }
+                    // Parametro collegato ai dati dal nc/section-ref: il bind del nodo diventa quello dinamico.
+                    $data = $this->dataBind($key, $bind, $path, $ctx, $st);
+                    if ($data === false) {
+                        continue;
+                    }
+                    if ($data !== null) {
+                        $rest[$key] = $data;
                         continue;
                     }
                     $hidden = $this->applyParamBind($node, $key, $bind, $path, $ctx, $st, $id) || $hidden;
@@ -343,12 +355,20 @@ final class SectionExpander
         $override = $ctx['override'] ?? $at;
         $decls = $this->declared($found['doc']['params'] ?? [], $override, $st);
         $given = is_array($settings['params'] ?? null) ? $settings['params'] : [];
+        $data = $this->dataParams($node, $decls, $path, $ctx, $st);
+        foreach (array_keys($data) as $name) {
+            // Il valore vero arriva a runtime: un parametro obbligatorio non passato non è un errore.
+            if (!array_key_exists($name, $given) && !$decls[$name]['hasDefault'] && $decls[$name]['type'] !== 'image') {
+                $given[$name] = '';
+            }
+        }
         $values = $this->resolveValues($decls, $given, $path . '/settings/params', $ctx['override'], true, $st);
 
         $topId = $ctx['topId'] ?? $nodeId;
         $st['origins'][$nodeId] = $topId;
         $inner = [
             'scope' => $values,
+            'data' => $data,
             'types' => array_map(static fn (array $d): string => $d['type'], $decls),
             'refId' => $nodeId,
             'topId' => $topId,
@@ -376,6 +396,80 @@ final class SectionExpander
         }
 
         return $expanded;
+    }
+
+    /**
+     * Bind "settings.params.<nome>" del nc/section-ref con una sorgente dati (post, item, acf...): nome → bind.
+     * Vale per i parametri text, html, link e image; gli altri casi sono errori, non bind ignorati.
+     *
+     * @param array<string,mixed> $node
+     * @param array<string,array{type:string,required:bool,hasDefault:bool,default:mixed,fields:?array<string,string>}> $decls
+     * @param array<string,mixed> $ctx
+     * @param array<string,mixed> $st
+     * @return array<string,array<string,mixed>>
+     */
+    private function dataParams(array $node, array $decls, string $path, array $ctx, array &$st): array
+    {
+        $out = [];
+        foreach (is_array($node['bind'] ?? null) ? $node['bind'] : [] as $key => $bind) {
+            if (preg_match('/^settings\.params\.(.+)$/D', (string) $key, $m) !== 1 || !is_array($bind)) {
+                continue;
+            }
+            $at = $path . '/bind/' . $key;
+            $name = $m[1];
+            if (!array_key_exists($name, $decls)) {
+                $this->err($st, $ctx['override'], $at, sprintf(/* translators: %s: parameter name. */ __('undeclared parameter: %s', 'nucleo'), $name), $name, array_keys($decls));
+                continue;
+            }
+            if (!in_array($decls[$name]['type'], self::DATA_TYPES, true)) {
+                $this->err($st, $ctx['override'], $at, __('only text, html, link and image parameters can be bound to data', 'nucleo'), $decls[$name]['type'], self::DATA_TYPES);
+                continue;
+            }
+            if (!is_string($bind['source'] ?? null) || !is_string($bind['field'] ?? null) || $bind['field'] === '') {
+                $this->err($st, $ctx['override'], $at, __('bind field missing', 'nucleo'));
+                continue;
+            }
+            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * Bind param di un nodo su un parametro collegato ai dati: il bind dinamico da tenere, null se il parametro
+     * ha un valore fisso, false se l'uso non è ammesso (errore già registrato).
+     *
+     * @param array<string,mixed> $bind
+     * @param array<string,mixed> $ctx
+     * @param array<string,mixed> $st
+     * @return array<string,mixed>|false|null
+     */
+    private function dataBind(string $key, array $bind, string $path, array $ctx, array &$st): array|false|null
+    {
+        $field = is_string($bind['field'] ?? null) ? $bind['field'] : '';
+        $parts = explode('.', $field, 2);
+        $data = $ctx['data'][$parts[0]] ?? null;
+        if (!is_array($data)) {
+            return null;
+        }
+        $at = $path . '/bind/' . $key;
+        $plain = ($parts[1] ?? null) === null || $parts[1] === 'src';
+        $transformed = array_key_exists('equals', $bind) || array_key_exists('map', $bind);
+        if ($key === 'visible' || !$plain || $transformed || preg_match('/^(content|settings)\./', $key) !== 1) {
+            $this->err($st, $ctx['override'], $at, __('a parameter bound to data fills only content and settings, without equals, map or sub-fields', 'nucleo'), $key, [], __('to hide a node when the data is empty use visibility.when with filled', 'nucleo'));
+            return false;
+        }
+        // Fallback: quello del nodo, poi quello del nc/section-ref, poi il valore fisso del parametro.
+        $fallback = $bind['fallback'] ?? $data['fallback'] ?? $ctx['scope'][$parts[0]] ?? null;
+        if (is_array($fallback)) {
+            $fallback = $fallback['src'] ?? null;
+        }
+        $out = ['source' => $data['source'], 'field' => $data['field']];
+        if (is_string($fallback) && $fallback !== '') {
+            $out['fallback'] = $fallback;
+        }
+
+        return $out;
     }
 
     /**

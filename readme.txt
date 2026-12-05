@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.19
+Stable tag: 0.5.20
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,11 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.20 =
+
+* New: An nc/section-ref binds its text, html, link and image params to content data with bind settings.params.<name>. In a card of nc/collection or nc/query each card shows the value of its own content; the fixed value stays as fallback.
+* Fixed: A bind on a section param is no longer dropped silently. An undeclared param, a different type, visible, equals, map and sub-fields return an error.
 
 = 0.5.19 =
 
