@@ -14,12 +14,12 @@ use Nucleo\Compiler\Translated;
 /**
  * Markup (contratto tra renderer, style.css e view.js):
  *
- * <nav class="nc-menu … nc-menu--{horizontal|vertical} [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-{lg|xl}] [nc-menu--panel-right] | nc-menu--offcanvas [nc-menu--bp-{lg|xl}] nc-menu--mobile-dropdown] [nc-menu--mobile-arrows [nc-menu--arrow-symbol]]" aria-label="{nome menu}">
+ * <nav class="nc-menu … nc-menu--{horizontal|vertical} [nc-menu--dropdown] [nc-menu--offcanvas [nc-menu--bp-{lg|xl}] [nc-menu--panel-right] | nc-menu--offcanvas [nc-menu--bp-{lg|xl}] nc-menu--mobile-dropdown] [nc-menu--mobile-arrows [nc-menu--arrow-symbol | nc-menu--arrow-icon]]" aria-label="{nome menu}">
  *   [mobile offcanvas o dropdown] <button type="button" class="nc-menu__toggle[ nc-menu__toggle--icon]" aria-expanded="false" aria-controls="{listId}"[ aria-label="{etichetta}"]>
  *       testo: {etichetta} | icona: <span class="nc-menu__icon nc-menu__icon--menu">svg "menu"</span><span class="nc-menu__icon nc-menu__icon--close">svg "close"</span></button>
  *   <ul class="nc-menu__list"[ id="{listId}"]>
  *     <li class="nc-menu__item[ nc-menu__item--has-children]">
- *       <a class="nc-menu__link" href="…" data-nc-mi="{id voce}"[ data-nc-mt="post:{id}|term:{id}"][ data-nc-ma="{id antenati}"]>{titolo}</a>
+ *       <a class="nc-menu__link" href="…" data-nc-mi="{id voce}"[ data-nc-mt="post:{id}|term:{id}"][ data-nc-ma="{id antenati}"]>{titolo}[<span class="nc-menu__arrow" aria-hidden="true"><svg…></span>]</a>
  *       [dropdown e figli] <button type="button" class="nc-menu__sub-toggle" aria-expanded="false" aria-controls="{listId}-sub-{id voce}">
  *           <span class="nc-menu__sr">{Submenu: titolo}</span> svg chevron (aria-hidden)</button>
  *       [mega panel]
@@ -86,6 +86,7 @@ final class MenuRenderer implements Renderer
         $listId = 'nc-menu-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $node->id);
 
         $modifiers = ['nc-menu--' . $orientation];
+        $arrow = '';
         if ($dropdown) {
             $modifiers[] = 'nc-menu--dropdown';
         }
@@ -103,8 +104,15 @@ final class MenuRenderer implements Renderer
             // Freccia a destra sulle voci di primo livello nel pannello mobile (non ha effetto con mobile none).
             if (($node->settings['mobileArrows'] ?? false) === true) {
                 $modifiers[] = 'nc-menu--mobile-arrows';
-                if (($node->settings['mobileArrowIcon'] ?? 'chevron') === 'arrow') {
+                $arrowIcon = $node->settings['mobileArrowIcon'] ?? 'chevron';
+                if ($arrowIcon === 'arrow') {
                     $modifiers[] = 'nc-menu--arrow-symbol';
+                } elseif (is_string($arrowIcon) && $arrowIcon !== 'chevron') {
+                    $arrowSvg = IconRenderer::svg($arrowIcon);
+                    if ($arrowSvg !== '') {
+                        $modifiers[] = 'nc-menu--arrow-icon';
+                        $arrow = '<span class="nc-menu__arrow" aria-hidden="true">' . $arrowSvg . '</span>';
+                    }
                 }
             }
         }
@@ -113,7 +121,7 @@ final class MenuRenderer implements Renderer
         $toggle = $offcanvas ? $this->toggle($node, $listId) : '';
 
         return '<nav class="' . esc_attr($class) . '" aria-label="' . esc_attr($menu->name) . '">'
-            . $toggle . $this->list($children, 0, $panels, $ctx, $listId, $dropdown, $offcanvas, [], $extras) . '</nav>';
+            . $toggle . $this->list($children, 0, $panels, $ctx, $listId, $dropdown, $offcanvas, [], $extras, $arrow) . '</nav>';
     }
 
     /** @param array<string,mixed> $row */
@@ -150,6 +158,7 @@ final class MenuRenderer implements Renderer
      * @param array<int,Node> $panels
      * @param list<int> $ancestors id delle voci antenate, dalla più vicina alla radice
      * @param string $extras li di nc/menu-extra, accodati alla lista radice
+     * @param string $arrow span .nc-menu__arrow con lo svg di mobileArrowIcon, dentro i link di primo livello
      */
     private function list(
         array $children,
@@ -161,6 +170,7 @@ final class MenuRenderer implements Renderer
         bool $offcanvas,
         array $ancestors,
         string $extras = '',
+        string $arrow = '',
     ): string {
         if (!isset($children[$parent]) && ($parent !== 0 || $extras === '')) {
             return '';
@@ -175,7 +185,7 @@ final class MenuRenderer implements Renderer
                 . '<a class="nc-menu__link" href="' . esc_url($item['url']) . '" data-nc-mi="' . $item['id'] . '"'
                 . ($item['mt'] === null ? '' : ' data-nc-mt="' . esc_attr($item['mt']) . '"')
                 . ($ancestors === [] ? '' : ' data-nc-ma="' . esc_attr(implode(' ', $ancestors)) . '"')
-                . '>' . esc_html($item['title']) . '</a>'
+                . '>' . esc_html($item['title']) . ($parent === 0 ? $arrow : '') . '</a>'
                 . ($dropdown && $hasChildren ? $this->subToggle($listId, $item) : '')
                 . $this->panel($panels, $item['id'], $ctx)
                 . $sub . '</li>';

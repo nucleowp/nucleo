@@ -150,6 +150,8 @@ final class DocumentValidator
             $this->checkNode($node, $manifest, $path, $errors);
             if ($manifest->name === 'nc/icon') {
                 $this->checkIcon($node, $path, $errors);
+            } elseif ($manifest->name === 'nc/menu') {
+                $this->checkIcon($node, $path, $errors, 'mobileArrowIcon', ['chevron', 'arrow']);
             }
         }
 
@@ -213,25 +215,26 @@ final class DocumentValidator
     }
 
     /**
-     * Nome di nc/icon: un'icona del set interno oppure un'icona del sito (opzione nucleo_icons).
+     * Nome di un'icona (nc/icon name, nc/menu mobileArrowIcon): del set interno oppure del sito (opzione nucleo_icons).
      * @param array<string,mixed> $node
      * @param list<ValidationError> $errors
+     * @param list<string> $extra valori propri del blocco ammessi oltre ai nomi di icona
      */
-    private function checkIcon(array $node, string $path, array &$errors): void
+    private function checkIcon(array $node, string $path, array &$errors, string $key = 'name', array $extra = []): void
     {
         $settings = $node['settings'] ?? null;
-        $name = is_array($settings) ? ($settings['name'] ?? null) : null;
+        $name = is_array($settings) ? ($settings[$key] ?? null) : null;
         if (!is_string($name)) {
             return; // Il nome mancante o di tipo sbagliato lo segnala lo schema.
         }
 
-        $allowed = [...IconRenderer::names(), ...array_map('strval', array_keys(SiteIcons::all()))];
+        $allowed = [...$extra, ...IconRenderer::names(), ...array_map('strval', array_keys(SiteIcons::all()))];
         if (in_array($name, $allowed, true)) {
             return;
         }
 
         $errors[] = new ValidationError(
-            "$path/settings/name",
+            "$path/settings/$key",
             sprintf(/* translators: %s: icon name */ __('unknown icon: %s', 'nucleo'), $name),
             $name,
             $allowed,
