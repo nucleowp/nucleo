@@ -257,6 +257,9 @@ final class ContentWriter
                 if ($attachment !== null) {
                     $thumbnail = $attachment;
                 }
+            } elseif (($attachment = $this->refs->existingAttachment($ref)) !== null) {
+                // Dry-run: un'immagine di media/ già in libreria vale come nel push vero.
+                $thumbnail = $attachment;
             }
         }
 

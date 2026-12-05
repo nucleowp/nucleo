@@ -64,6 +64,8 @@ final class SiteImporter
     private int $updated = 0;
     /** Documenti uguali a quelli del sito: non si salvano di nuovo. */
     private int $unchanged = 0;
+    /** @var list<array{file:string,action:string}> file creati o aggiornati (nel dry-run: che lo sarebbero) */
+    private array $changes = [];
     /** @var list<array{file:string,message:string,code:string,guide?:string}> */
     private array $errors = [];
     /** @var array<string,int> simbolo → ID dei post salvati in questo import */
@@ -141,7 +143,7 @@ final class SiteImporter
      * @param array<string,list<array{rule:string,node:string,reason:string}>> $acknowledge percorso → consensi dati da un umano
      * @param list<string> $pending solo dry-run: simboli dei contenuti pubblicati e dei termini che lo stesso push crea prima
      *                              (content/ e terms/), per esempio "evento:congresso", "page:servizi/consulenza", "term:area/nutrizione"
-     * @return array{created:int,updated:int,unchanged:int,errors:list<array{file:string,message:string,code:string,guide?:string}>,warnings:list<array{file:string,message:string}>,ids:array<string,int>,base:array<string,string>,tokensBase?:string,siteBase?:array<string,string>}
+     * @return array{created:int,updated:int,unchanged:int,changes:list<array{file:string,action:string}>,errors:list<array{file:string,message:string,code:string,guide?:string}>,warnings:list<array{file:string,message:string}>,ids:array<string,int>,base:array<string,string>,tokensBase?:string,siteBase?:array<string,string>}
      */
     public static function import(array $files, bool $dryRun = false, bool|array $force = false, array $acknowledge = [], array $pending = []): array
     {
@@ -169,6 +171,7 @@ final class SiteImporter
             'created' => $importer->created,
             'updated' => $importer->updated,
             'unchanged' => $importer->unchanged,
+            'changes' => $importer->changes,
             'errors' => $importer->errors,
             'warnings' => $importer->warnings,
             'ids' => $importer->ids,
@@ -886,6 +889,12 @@ final class SiteImporter
     {
         $this->created += (int) ($report['created'] ?? 0);
         $this->updated += (int) ($report['updated'] ?? 0);
+        foreach (is_array($report['results'] ?? null) ? $report['results'] : [] as $result) {
+            $entry = $batch[(int) ($result['index'] ?? -1)] ?? null;
+            if ($entry !== null && in_array($result['action'] ?? null, ['created', 'updated'], true)) {
+                $this->changes[] = ['file' => $entry['file'], 'action' => (string) $result['action']];
+            }
+        }
         foreach (is_array($report['errors'] ?? null) ? $report['errors'] : [] as $error) {
             $entry = $batch[(int) ($error['index'] ?? 0)] ?? $batch[0];
             $path = is_string($error['path'] ?? null) && $error['path'] !== '' ? $error['path'] . ': ' : '';
@@ -1167,6 +1176,7 @@ final class SiteImporter
             /* translators: %s: path of the site file, e.g. pages/home.json. */
             $this->warn($file, sprintf(__('Not validated in the dry-run: %s links to content that this same push creates. The real push validates it.', 'nucleo'), $file));
             $this->countPlanned($existing, $postType, $slug, $status === 'publish', $parentPath, $lang);
+            $this->changes[] = ['file' => $file, 'action' => $existing === null ? 'created' : 'updated'];
             if ($postType === 'nucleo_section') {
                 Services::documents()->plan($slug, $doc, $existing ?? 0);
             }
@@ -1183,6 +1193,7 @@ final class SiteImporter
             return;
         }
 
+        $this->changes[] = ['file' => $file, 'action' => $existing === null ? 'created' : 'updated'];
         if ($this->dryRun) {
             $this->countPlanned($existing, $postType, $slug, $status === 'publish', $parentPath, $lang);
 
@@ -1448,8 +1459,14 @@ final class SiteImporter
     /** URL del manifest per il dry-run; un file assente dal manifest dà lo stesso errore del push vero. */
     private function plannedMediaUrl(string $file): string
     {
-        if (isset($this->manifest[$file])) {
-            return $this->manifest[$file]['url'];
+        $entry = $this->manifest[$file] ?? null;
+        if ($entry !== null) {
+            // Come mediaUrl(): un allegato già presente dà il suo URL attuale, che può differire da quello del manifest
+            // (http o https, dominio di un altro ambiente). Così il confronto col sito è lo stesso del push vero.
+            $id = self::findAttachment($file, $entry['sha1']) ?? self::localAttachment($entry);
+            $url = $id === null ? false : wp_get_attachment_url($id);
+
+            return $url !== false ? $url : $entry['url'];
         }
         // Come nel push: l'allegato in libreria con lo stesso nome file, senza scaricare nulla.
         $id = self::libraryAttachment($file);

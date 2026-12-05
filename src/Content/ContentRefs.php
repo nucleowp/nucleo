@@ -231,6 +231,8 @@ final class ContentRefs
             foreach ($value as $i => $item) {
                 if (!$this->isPending($item)) {
                     $items[] = $this->importRef($field, $item, $path . '/' . $i, $errors);
+                } elseif (($id = $this->existingRef($field, $item, $path . '/' . $i)) !== null) {
+                    $items[] = $id;
                 }
             }
 
@@ -238,7 +240,9 @@ final class ContentRefs
         }
 
         if ($this->isPending($value)) {
-            return [false, null];
+            $id = $this->existingRef($field, $value, $path);
+
+            return $id === null ? [false, null] : [true, $id];
         }
 
         return [true, $this->importRef($field, $value, $path, $errors)];
@@ -336,6 +340,30 @@ final class ContentRefs
         }
 
         return null;
+    }
+
+    /**
+     * Dry-run: un simbolo che il push creerà o aggiornerà può esistere già sul sito. Se esiste vale il suo ID,
+     * come nel push vero: altrimenti il valore cambierebbe e il dry-run conterebbe come aggiornato un elemento identico.
+     * @param array<string,mixed> $field
+     */
+    private function existingRef(array $field, mixed $value, string $path): ?int
+    {
+        $probe = [];
+        $id = $this->importRef($field, $value, $path, $probe);
+
+        return $probe === [] && is_int($id) ? $id : null;
+    }
+
+    /**
+     * Dry-run: allegato di un riferimento in pending che esiste già sul sito, null se manca.
+     */
+    public function existingAttachment(string $ref): ?int
+    {
+        $probe = [];
+        $id = $this->attachment($ref, '', $probe);
+
+        return $probe === [] ? $id : null;
     }
 
     private function isPending(mixed $value): bool

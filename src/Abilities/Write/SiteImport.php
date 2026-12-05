@@ -70,6 +70,17 @@ final class SiteImport implements AbilityDefinition
                     'created' => ['type' => 'integer', 'minimum' => 0],
                     'updated' => ['type' => 'integer', 'minimum' => 0],
                     'unchanged' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Documents equal to the site (document, title, status): not saved again.'],
+                    'changes' => [
+                        'type' => 'array',
+                        'description' => 'Files created or updated, in the dry-run the ones that would be.',
+                        'items' => [
+                            'type' => 'object',
+                            'properties' => [
+                                'file' => ['type' => 'string'],
+                                'action' => ['type' => 'string', 'enum' => ['created', 'updated']],
+                            ],
+                        ],
+                    ],
                     'errors' => [
                         'type' => 'array',
                         'items' => [

@@ -28,12 +28,12 @@ final class MediaImport implements AbilityDefinition
     {
         return [
             'label' => __('Import image', 'nucleo'),
-            'description' => 'Downloads a public image from an https URL and adds it to the media library, with alt text. Accepts only jpeg, png, webp, gif and avif, up to 10 MB.',
+            'description' => 'Downloads a public image or document from an https URL and adds it to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the extension in the URL path, checked against the content), up to 10 MB.',
             'input_schema' => [
                 'type' => 'object',
                 'required' => ['url', 'alt'],
                 'properties' => [
-                    'url' => ['type' => 'string', 'minLength' => 1, 'description' => 'Public https URL of the image.'],
+                    'url' => ['type' => 'string', 'minLength' => 1, 'description' => 'Public https URL of the image or document.'],
                     'alt' => ['type' => 'string', 'description' => 'Alternative text. Empty string for decorative images.'],
                     'title' => ['type' => 'string', 'description' => 'Media title.'],
                 ],
@@ -83,12 +83,14 @@ final class MediaImport implements AbilityDefinition
             'limit_response_size' => self::MAX_BYTES,
         ], $guard, self::MAX_REDIRECTS);
         if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
-            return self::failure('download_failed', __('Image download failed.', 'nucleo'));
+            return self::failure('download_failed', __('Download failed.', 'nucleo'));
         }
 
         $body = wp_remote_retrieve_body($response);
 
-        return ImageSaver::save($body, pathinfo((string) wp_parse_url($url, PHP_URL_PATH), PATHINFO_FILENAME), $alt, $title);
+        $path = (string) wp_parse_url($url, PHP_URL_PATH);
+
+        return ImageSaver::save($body, pathinfo($path, PATHINFO_FILENAME), $alt, $title, ImageSaver::documentExt(basename($path)));
     }
 
     public function permitted(array $input): bool

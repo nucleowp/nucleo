@@ -24,13 +24,13 @@ final class MediaUpload implements AbilityDefinition
     {
         return [
             'label' => __('Upload image', 'nucleo'),
-            'description' => 'Uploads an image sent as base64 to the media library, with alt text. Accepts only jpeg, png, webp, gif and avif, up to 10 MB. An identical file already in the library is returned without uploading it again.',
+            'description' => 'Uploads an image or a document sent as base64 to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the file extension, checked against the content), up to 10 MB. An identical file already in the library is returned without uploading it again.',
             'input_schema' => [
                 'type' => 'object',
                 'required' => ['file', 'data'],
                 'properties' => [
                     'file' => ['type' => 'string', 'minLength' => 1, 'description' => 'File name with extension, for example photo.png.'],
-                    'data' => ['type' => 'string', 'minLength' => 1, 'description' => 'Image content encoded in base64.'],
+                    'data' => ['type' => 'string', 'minLength' => 1, 'description' => 'File content encoded in base64.'],
                     'alt' => ['type' => 'string', 'description' => 'Alternative text. Empty string for decorative images.'],
                     'title' => ['type' => 'string', 'description' => 'Media title.'],
                 ],
@@ -75,20 +75,23 @@ final class MediaUpload implements AbilityDefinition
 
         $bytes = base64_decode($data, true);
         if ($bytes === false || $bytes === '') {
-            return self::failure('invalid_data', __('The image data is not valid base64.', 'nucleo'));
+            return self::failure('invalid_data', __('The file data is not valid base64.', 'nucleo'));
         }
 
-        // Si controlla il contenuto reale: il tipo dà l'estensione e il nome previsto per il file salvato.
+        // Immagine: il tipo reale dà l'estensione. Documento: l'estensione del nome, verificata sul contenuto al salvataggio.
         $info = getimagesizefromstring($bytes);
         $mime = is_array($info) ? $info['mime'] : '';
-        if (!is_array($info) || !isset(ImageSaver::TYPES[$mime])) {
-            return self::failure('unsupported_type', __('The content is not a jpeg, png, webp, gif or avif image.', 'nucleo'));
+        $image = is_array($info) && isset(ImageSaver::TYPES[$mime]);
+        $documentExt = $image ? null : ImageSaver::documentExt(basename($file));
+        $ext = $image ? ImageSaver::TYPES[$mime] : $documentExt;
+        if ($ext === null) {
+            return self::failure('unsupported_type', ImageSaver::unsupportedMessage());
         }
 
         $stem = sanitize_file_name(pathinfo(basename($file), PATHINFO_FILENAME));
-        $stem = $stem !== '' ? $stem : 'image';
-        $ext = ImageSaver::TYPES[$mime];
+        $stem = $stem !== '' ? $stem : ($image ? 'image' : 'file');
         $sha1 = sha1($bytes);
+        $size = $image ? ['width' => (int) $info[0], 'height' => (int) $info[1]] : [];
 
         $existing = self::findExisting($stem, $ext, $sha1);
         if ($existing !== null) {
@@ -96,15 +99,14 @@ final class MediaUpload implements AbilityDefinition
                 'ok' => true,
                 'id' => $existing,
                 'url' => (string) wp_get_attachment_url($existing),
-                'width' => (int) $info[0],
-                'height' => (int) $info[1],
+                ...$size,
                 'file' => wp_basename((string) (wp_get_original_image_path($existing) ?: get_attached_file($existing))),
                 'sha1' => $sha1,
                 'existing' => true,
             ];
         }
 
-        $saved = ImageSaver::save($bytes, $stem, $alt, $title);
+        $saved = ImageSaver::save($bytes, $stem, $alt, $title, $documentExt);
         if ($saved['ok'] !== true) {
             return $saved;
         }
@@ -116,8 +118,7 @@ final class MediaUpload implements AbilityDefinition
             'ok' => true,
             'id' => $id,
             'url' => $saved['url'],
-            'width' => $saved['width'],
-            'height' => $saved['height'],
+            ...$size,
             'file' => wp_basename((string) (wp_get_original_image_path($id) ?: get_attached_file($id))),
             'sha1' => $sha1,
             'existing' => false,
