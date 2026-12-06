@@ -71,6 +71,8 @@ final class PartMap
         'checkSize' => ['fields', '--nc-form-check-size'],
         'checkAccent' => ['fields', '--nc-form-check-accent'],
         'navJustify' => ['fields', '--nc-form-nav-justify'],
+        'errorColor' => ['fields', '--nc-form-error-color'],
+        'textareaMinHeight' => ['fields', '--nc-form-textarea-min-height'],
     ];
 
     /** Chiavi con un elenco chiuso di valori. */
@@ -86,7 +88,7 @@ final class PartMap
             'controlBackground', 'controlColor', 'controlFocus', 'buttonBackground', 'buttonColor',
             'controlBackgroundActive', 'controlColorActive', 'popoverBackground', 'dotColor', 'dotColorActive',
             'linkColor', 'linkColorHover', 'labelColor', 'helpColor', 'legendColor', 'legendLine', 'markColor', 'optionalColor',
-            'numberColor', 'placeholderColor', 'checkAccent',
+            'numberColor', 'placeholderColor', 'checkAccent', 'errorColor',
         ],
         'space' => ['controlPadding', 'buttonPadding', 'controlsInset', 'resultsGap', 'fieldGap'],
         'radius' => ['controlRadius', 'buttonRadius'],

@@ -25,6 +25,8 @@ final class FormActions
     public const META_FORM = '_nucleo_form';
     public const META_DATA = '_nucleo_data';
     public const META_CONTEXT = '_nucleo_context';
+    /** Prove di consenso (JSON): per campo consent accettato, testo dell'etichetta e data. */
+    public const META_CONSENTS = '_nc_consents';
 
     /** Azioni gestite altrove: otp nel flusso del codice. */
     private const SKIPPED = ['otp'];
@@ -162,15 +164,19 @@ final class FormActions
 
     private static function save(FormSubmission $submission): ?string
     {
+        $meta = [
+            self::META_FORM => self::formKey($submission),
+            self::META_DATA => $submission->values,
+            self::META_CONTEXT => $submission->context === null ? 0 : $submission->context->ID,
+        ];
+        if ($submission->consents !== []) {
+            $meta[self::META_CONSENTS] = (string) wp_json_encode($submission->consents);
+        }
         $id = wp_insert_post([
             'post_type' => self::SUBMISSION_TYPE,
             'post_status' => 'private',
             'post_title' => $submission->config->node . ' – ' . current_time('Y-m-d H:i:s'),
-            'meta_input' => [
-                self::META_FORM => self::formKey($submission),
-                self::META_DATA => $submission->values,
-                self::META_CONTEXT => $submission->context === null ? 0 : $submission->context->ID,
-            ],
+            'meta_input' => $meta,
         ], true);
 
         return is_wp_error($id) ? $id->get_error_message() : null;

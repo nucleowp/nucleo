@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.25
+Stable tag: 0.5.26
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,17 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.26 =
+
+* New: An nc/native-form field can have a when condition. The condition reads a page value through a bind source (for example post:meta:ecm or user:role) or the value of another field. A field whose condition is false is not shown, not required and not sent, also on the server.
+* New: The consent field label accepts links, bold and italic. The save action records the text and date of each consent with the submission.
+* New: Form steps have an optional text (description) and a progress bar (settings.progress).
+* New: The errorColor and textareaMinHeight form style keys; the stepLegend, groupLegend, choiceLegend, error, stepText, textarea, progress and progressItem parts.
+* New: The overflowWrap and wordBreak style keys for all blocks.
+* Fixed: The form always shows Nucleo's error messages under the fields instead of the browser bubble, and with a 422 response it also shows the general message.
+* Fixed: The placeholder of a select becomes the text of the empty option.
+* Fixed: requiredMark also appears on required checkbox and consent fields.
 
 = 0.5.25 =
 

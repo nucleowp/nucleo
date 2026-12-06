@@ -4,6 +4,7 @@
 	'use strict';
 
 	const FALLBACK_ERROR = 'Sending failed. Try again.';
+	const FALLBACK_INVALID = 'Check this field.';
 	const CONTROL = 'input:not([type="hidden"]), select, textarea';
 	const CAPTCHA_ACTION = 'nucleo_form';
 
@@ -11,6 +12,35 @@
 	function visibleSteps(count, current) {
 		const last = count - 1;
 		return { back: current > 0, next: current < last, submit: current >= last };
+	}
+
+	// Stato della barra dei passaggi: done per i precedenti, current per quello attuale.
+	function progressStates(count, index) {
+		return Array.from({ length: count }, (_, i) => ({ done: i < index, current: i === index }));
+	}
+
+	// Condizione when di un campo rispetto ai valori dei campi: come FieldCondition::holds. values è {campo: [valori]}.
+	function conditionHolds(when, values) {
+		const map = values || {};
+		const list = (Array.isArray(map[when.field]) ? map[when.field] : [])
+			.map(String)
+			.filter((v) => v.trim() !== '');
+		const expected = Array.isArray(when.value) ? when.value : [when.value];
+		const hit = list.some((v) => expected.includes(v));
+		switch (when.is) {
+			case 'filled': return list.length > 0;
+			case 'empty': return list.length === 0;
+			case 'equals':
+			case 'in': return hit;
+			case 'not_equals': return !hit;
+			default: return false;
+		}
+	}
+
+	// Messaggio di un controllo non valido, '' se è valido. Non usa reportValidity: il messaggio va nel modulo.
+	function validationMessage(control) {
+		if (!control || control.checkValidity()) return '';
+		return control.validationMessage || FALLBACK_INVALID;
 	}
 
 	// Errori {campo: messaggio} del server in lista {name, message}, nell'ordine ricevuto.
@@ -96,7 +126,21 @@
 		}
 	}
 
-	const api = { visibleSteps, shouldNovalidate, errorEntries, mergeNonce, messageFor, otpPhase, nextLabel, restartsOtp, captchaReset, captchaToken };
+	const api = {
+		visibleSteps,
+		progressStates,
+		conditionHolds,
+		validationMessage,
+		shouldNovalidate,
+		errorEntries,
+		mergeNonce,
+		messageFor,
+		otpPhase,
+		nextLabel,
+		restartsOtp,
+		captchaReset,
+		captchaToken,
+	};
 
 	function setup(form) {
 		const nonceUrl = form.getAttribute('data-nonce-url');
@@ -108,6 +152,8 @@
 		const otpStep = otpAttr !== null && /^\d+$/.test(otpAttr) && Number(otpAttr) < count - 1 ? Number(otpAttr) : null;
 		const otpField = form.getAttribute('data-otp-field') || '';
 		const steps = Array.from(form.querySelectorAll('.nc-native-form__step'));
+		const progress = Array.from(form.querySelectorAll('.nc-native-form__progress-item'));
+		const conditional = Array.from(form.querySelectorAll('[data-nc-when]'));
 		const nav = form.querySelector('.nc-native-form__nav');
 		const back = form.querySelector('[data-action="back"]');
 		const next = form.querySelector('[data-action="next"]');
@@ -146,6 +192,27 @@
 		};
 		const phaseNow = () => api.otpPhase(otpStep, current, codeShown, verified);
 
+		// Valori inviati di un campo: testo e select, e i controlli spuntati di checkbox e radio. Non contano quelli disabilitati.
+		const valuesOf = (name) => Array.from(form.elements)
+			.filter((el) => (el.name === name || el.name === name + '[]') && !el.disabled)
+			.filter((el) => !((el.type === 'checkbox' || el.type === 'radio') && !el.checked))
+			.map((el) => el.value);
+
+		// Campi con condizione su un altro campo: mostra o nasconde il campo e ne disabilita i controlli quando la condizione è falsa.
+		function applyConditions() {
+			for (const wrap of conditional) {
+				let when = null;
+				try {
+					when = JSON.parse(wrap.getAttribute('data-nc-when') || 'null');
+				} catch (err) {
+					when = null;
+				}
+				const holds = when ? api.conditionHolds(when, { [when.field]: valuesOf(when.field) }) : true;
+				wrap.hidden = !holds;
+				for (const c of wrap.querySelectorAll('input, select, textarea')) c.disabled = !holds;
+			}
+		}
+
 		// Etichetta di Avanti secondo l'azione del passo corrente.
 		function syncNext() {
 			if (next) next.textContent = api.nextLabel(phaseNow(), labels);
@@ -158,18 +225,40 @@
 			if (back) back.hidden = !state.back;
 			if (next) next.hidden = !state.next;
 			if (submit) submit.hidden = !state.submit;
+			const states = api.progressStates(count, index);
+			progress.forEach((item, i) => {
+				const s = states[i] || { done: false, current: false };
+				item.classList.toggle('is-done', s.done);
+				if (s.current) item.setAttribute('aria-current', 'step');
+				else item.removeAttribute('aria-current');
+			});
 			syncNext();
 		}
 
-		// Valida i campi del passaggio corrente e mette a fuoco il primo errore.
-		function stepValid() {
-			const scope = stepEl(current);
+		// Valida i controlli di un ambito: il messaggio va nel campo con aria-invalid, il primo prende il fuoco.
+		function checkScope(scope) {
+			clearErrors();
 			const controls = scope ? Array.from(scope.querySelectorAll(CONTROL)) : [];
-			const bad = controls.find((c) => !c.checkValidity());
-			if (!bad) return true;
-			bad.reportValidity();
-			bad.focus();
-			return false;
+			let first = null;
+			for (const c of controls) {
+				const text = api.validationMessage(c);
+				if (!text) continue;
+				first = first || c;
+				const field = c.closest('.nc-native-form__field');
+				const p = field ? field.querySelector('.nc-native-form__error') : null;
+				if (p) {
+					p.textContent = text;
+					p.hidden = false;
+				}
+				c.setAttribute('aria-invalid', 'true');
+			}
+			if (first) first.focus();
+			return !first;
+		}
+
+		// Valida i campi del passaggio corrente.
+		function stepValid() {
+			return checkScope(stepEl(current));
 		}
 
 		// Avanti: valida solo i campi del passaggio corrente.
@@ -354,13 +443,15 @@
 			return data.nonce;
 		}
 
+		// Risposta del server con il suo stato HTTP: un 422 mostra il messaggio nel modulo.
 		async function postForm(data) {
 			const res = await fetch(action, {
 				method: 'POST',
 				body: data,
 				headers: { Accept: 'application/json', 'X-Nucleo-Form': '1' },
 			});
-			return res.json();
+			const body = await res.json();
+			return body && typeof body === 'object' ? Object.assign({}, body, { httpStatus: res.status }) : body;
 		}
 
 		// Token reCAPTCHA v3 nel FormData prima dell'invio; gli altri provider mettono il proprio campo da soli.
@@ -397,19 +488,15 @@
 				return;
 			}
 			const shown = showErrors(api.errorEntries(response && response.ok === false ? response.errors : null));
-			if (shown.orphans.length) say(shown.orphans.join(' '));
+			// Con 422 il messaggio generale è sempre quello del server, anche se gli errori stanno sui campi.
+			if (response && response.httpStatus === 422) say(api.messageFor(response, labels));
+			else if (shown.orphans.length) say(shown.orphans.join(' '));
 			else if (!shown.first) say(api.messageFor(response, labels));
 		}
 
-		// Invio: valida il passaggio corrente (o il codice OTP) con reportValidity, poi nonce fresco e POST.
+		// Invio: valida il passaggio corrente (o il codice OTP) con i messaggi nel modulo, poi nonce fresco e POST.
 		function validateCurrent() {
-			const scope = otpMode ? otp : stepEl(current);
-			const controls = scope ? Array.from(scope.querySelectorAll(CONTROL)) : [];
-			const bad = controls.find((c) => !c.checkValidity());
-			if (!bad) return true;
-			bad.reportValidity();
-			bad.focus();
-			return false;
+			return checkScope(otpMode ? otp : stepEl(current));
 		}
 
 		// Nonce fresco e POST: ritorna la risposta, null per errore di rete.
@@ -457,6 +544,9 @@
 		if (next) next.type = 'button';
 		if (multi) showStep(0);
 		if (api.shouldNovalidate(count)) form.setAttribute('novalidate', '');
+		applyConditions();
+		form.addEventListener('input', applyConditions);
+		form.addEventListener('change', applyConditions);
 		if (otp && !otp.hidden) enterOtp(ticketInput ? ticketInput.value : '', '');
 		else if (otpInput) otpInput.disabled = true;
 

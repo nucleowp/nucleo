@@ -179,7 +179,7 @@ final class FormRest
             return self::fromTicket($request, $params, $config, $doc, $node, $ticket, $ip);
         }
 
-        $checked = FormValidator::validate($config, $params);
+        $checked = FormValidator::validate($config, $params, $context === null ? 0 : $context->ID);
         if ($checked['errors'] !== []) {
             return self::answer($request, $params, $node, 422, [
                 'ok' => false,
@@ -195,7 +195,7 @@ final class FormRest
                 $values[$field['name']] = self::contextValue($context, (string) $field['from']);
             }
         }
-        $submission = new FormSubmission($doc, $config, $values, $context, $ip);
+        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values));
 
         if ($otp !== null) {
             $field = is_string($otp['field'] ?? null) ? $otp['field'] : '';
@@ -263,7 +263,11 @@ final class FormRest
             $config->fields,
             static fn (array $f): bool => $f['type'] !== 'context' && min((int) $f['step'], $last) <= $upTo,
         ));
-        $checked = FormValidator::validate(new FormConfig($node, $before, [], [], $config->labels), $params);
+        $checked = FormValidator::validate(
+            new FormConfig($node, $before, [], [], $config->labels),
+            $params,
+            $context === null ? 0 : $context->ID,
+        );
         if ($checked['errors'] !== []) {
             return self::answer($request, $params, $node, 422, [
                 'ok' => false,
@@ -389,9 +393,26 @@ final class FormRest
         }
 
         $context = self::publicPost($result['context']);
-        $submission = new FormSubmission($doc, $config, $result['values'], $context, $ip);
+        $submission = new FormSubmission($doc, $config, $result['values'], $context, $ip, self::consents($config, $result['values']));
 
         return self::finish($request, $params, $submission);
+    }
+
+    /**
+     * Prova del consenso per ogni campo consent accettato: testo dell'etichetta e momento dell'accettazione.
+     * @param array<string,string|list<string>> $values
+     * @return array<string,array{text:string,at:string}>
+     */
+    private static function consents(FormConfig $config, array $values): array
+    {
+        $consents = [];
+        foreach ($config->fields as $field) {
+            if ($field['type'] === 'consent' && ($values[$field['name']] ?? '') === '1') {
+                $consents[$field['name']] = ['text' => wp_strip_all_tags($field['label']), 'at' => current_time('c')];
+            }
+        }
+
+        return $consents;
     }
 
     /** @param array<string,mixed> $params */

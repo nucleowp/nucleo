@@ -39,6 +39,8 @@
 	--nc-form-check-size: initial;
 	--nc-form-check-accent: initial;
 	--nc-form-nav-justify: initial;
+	--nc-form-error-color: initial;
+	--nc-form-textarea-min-height: initial;
 }
 
 .nc-native-form {
@@ -230,7 +232,7 @@
 }
 
 .nc-native-form textarea {
-	min-height: 6rem;
+	min-height: var(--nc-form-textarea-min-height, 6rem);
 	resize: vertical;
 }
 
@@ -246,7 +248,7 @@
 .nc-native-form input[aria-invalid="true"]:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
 .nc-native-form select[aria-invalid="true"],
 .nc-native-form textarea[aria-invalid="true"] {
-	border-color: #b00020;
+	border-color: var(--nc-form-error-color, #b00020);
 }
 
 /* Campo email bloccato dopo la verifica del codice. Più specifico della regola dei controlli, che fissa lo sfondo. */
@@ -263,7 +265,7 @@
 .nc-native-form__error:not([hidden]) {
 	margin: 0;
 	font-size: 0.875rem;
-	color: #b00020;
+	color: var(--nc-form-error-color, #b00020);
 }
 
 .nc-native-form__message:empty {
@@ -273,6 +275,32 @@
 .nc-native-form__message {
 	margin: 0;
 	font-weight: 600;
+}
+
+/* Indicatore dei passi: elenco orizzontale senza marcatori; il passo corrente in grassetto, i completati attenuati. */
+.nc-native-form__progress {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.nc-native-form__progress-item[aria-current="step"] {
+	font-weight: 600;
+}
+
+.nc-native-form__progress-item.is-done {
+	opacity: 0.6;
+}
+
+.nc-native-form__step-text {
+	margin: 0 0 0.5rem;
+}
+
+[data-nc-when][hidden] {
+	display: none;
 }
 
 /* Trappola per i bot: fuori schermo, ancora nel documento per chi usa un lettore. */

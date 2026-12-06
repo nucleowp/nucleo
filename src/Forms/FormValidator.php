@@ -15,9 +15,10 @@ final class FormValidator
 
     /**
      * @param array<string,mixed> $input valori grezzi (wp_unslash già applicato)
+     * @param int $contextId post della pagina, per le condizioni `post:` (0 se assente)
      * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
      */
-    public static function validate(FormConfig $config, array $input): array
+    public static function validate(FormConfig $config, array $input, int $contextId = 0): array
     {
         /** @var array<string,string|list<string>> $values */
         $values = [];
@@ -27,6 +28,10 @@ final class FormValidator
             $name = (string) $field['name'];
             $type = (string) $field['type'];
             if ($type === 'context') {
+                continue;
+            }
+            // Campo con condizione falsa: nascosto, non obbligatorio, non validato e non salvato.
+            if (isset($field['when']) && !FieldCondition::holds($field['when'], $input, $contextId)) {
                 continue;
             }
             $raw = $input[$name] ?? null;

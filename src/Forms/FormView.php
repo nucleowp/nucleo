@@ -11,6 +11,12 @@ final class FormView
 {
     /** Lunghezza massima della parte decimale per il passo dei campi number. */
     private const MAX_DECIMALS = 15;
+    /** Tag ammessi nell'etichetta del consenso: un link alla privacy, grassetto e corsivo. */
+    private const CONSENT_TAGS = [
+        'a' => ['href' => true, 'target' => true, 'rel' => true],
+        'strong' => [],
+        'em' => [],
+    ];
 
     /**
      * @param array<string,mixed> $data
@@ -49,7 +55,8 @@ final class FormView
             ? ' data-numbering="' . esc_attr($config->groupNumbering) . '"'
             : '';
 
-        $html = '<form class="' . esc_attr(trim('nc-native-form ' . $class)) . '" method="post"'
+        // Il controllo del browser non sostituisce quello dello script: i messaggi sono nel modulo.
+        $html = '<form class="' . esc_attr(trim('nc-native-form ' . $class)) . '" method="post" novalidate'
             . ' action="' . esc_url($action) . '"'
             . ' data-nonce-url="' . esc_url($action . '/nonce') . '"'
             . ' data-steps="' . $count . '"'
@@ -72,7 +79,8 @@ final class FormView
 
         // Nello stato otp né campi né passaggi: solo il blocco del codice, il messaggio e l'invio.
         if (!$otpState) {
-            $html .= self::steps($config, $count, false);
+            $html .= self::progress($config, $count);
+            $html .= self::steps($config, $count, false, $contextId);
             if ($config->captcha) {
                 $html .= Captcha::widget($node);
             }
@@ -105,13 +113,14 @@ final class FormView
 
     /**
      * Passaggi: un fieldset per passo. Senza passaggi, un solo fieldset senza legend.
-     * Un campo con passo oltre il numero dei passaggi va all'ultimo.
+     * Un campo con passo oltre il numero dei passaggi va all'ultimo. Un campo con condizione sul contenuto
+     * della pagina falsa non si stampa.
      */
-    private static function steps(FormConfig $config, int $count, bool $hidden): string
+    private static function steps(FormConfig $config, int $count, bool $hidden, int $contextId = 0): string
     {
         $groups = array_fill(0, $count, []);
         foreach ($config->fields as $field) {
-            if ($field['type'] === 'context') {
+            if ($field['type'] === 'context' || self::omitted($field, $contextId)) {
                 continue;
             }
             $index = min($field['step'], $count - 1);
@@ -119,23 +128,52 @@ final class FormView
         }
 
         if ($config->steps === []) {
-            return self::step(0, null, $hidden, self::fields($groups[0], $config->node, $config->labels));
+            return self::step(0, null, '', $hidden, self::fields($groups[0], $config->node, $config->labels));
         }
 
         $html = '';
         foreach ($config->steps as $index => $step) {
-            $html .= self::step($index, $step['title'], $hidden, self::fields($groups[$index], $config->node, $config->labels));
+            $text = is_string($step['description'] ?? null) ? $step['description'] : '';
+            $html .= self::step($index, $step['title'], $text, $hidden, self::fields($groups[$index], $config->node, $config->labels));
         }
 
         return $html;
     }
 
-    private static function step(int $index, ?string $title, bool $hidden, string $fields): string
+    /**
+     * Condizione sul contenuto della pagina (post:) con esito falso: il campo non si stampa.
+     * @param array<string,mixed> $field
+     */
+    private static function omitted(array $field, int $contextId): bool
+    {
+        $when = FieldCondition::normalize($field['when'] ?? null);
+
+        return $when !== null && FieldCondition::onPost($when) && !FieldCondition::holds($when, [], $contextId);
+    }
+
+    /** Testo del passaggio dopo la legend; vuoto se non c'è. */
+    /** Lista dei passaggi sopra il modulo (settings.progress): lo script segna il corrente e i completati. */
+    private static function progress(FormConfig $config, int $count): string
+    {
+        if (!$config->progress || $count < 2) {
+            return '';
+        }
+        $items = '';
+        foreach (array_slice($config->steps, 0, $count) as $i => $step) {
+            $current = $i === 0 ? ' aria-current="step"' : '';
+            $items .= '<li class="nc-native-form__progress-item"' . $current . '>' . esc_html((string) ($step['title'] ?? '')) . '</li>';
+        }
+
+        return '<ol class="nc-native-form__progress">' . $items . '</ol>';
+    }
+
+    private static function step(int $index, ?string $title, string $text, bool $hidden, string $fields): string
     {
         $legend = $title === null ? '' : '<legend>' . esc_html($title) . '</legend>';
+        $description = $text === '' ? '' : '<p class="nc-native-form__step-text">' . esc_html($text) . '</p>';
 
         return '<fieldset class="nc-native-form__step" data-step="' . $index . '"' . ($hidden ? ' hidden' : '') . '>'
-            . $legend . $fields . '</fieldset>';
+            . $legend . $description . $fields . '</fieldset>';
     }
 
     /**
@@ -178,7 +216,7 @@ final class FormView
             return '';
         }
         if ($type === 'hidden') {
-            return '<div class="nc-native-form__field" data-field="' . esc_attr($name) . '">'
+            return '<div class="nc-native-form__field" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
                 . '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr($field['value']) . '">'
                 . '</div>';
         }
@@ -196,7 +234,9 @@ final class FormView
         $attrs = ' id="' . esc_attr($id) . '" name="' . esc_attr($name) . '"'
             . ' aria-describedby="' . esc_attr($describedBy) . '"'
             . ($field['required'] ? ' required' : '');
-        $label = '<label for="' . esc_attr($id) . '">' . esc_html($field['label']) . self::mark($field, $labels) . '</label>';
+        // Il consenso può contenere un link alla privacy: il resto dell'etichetta è testo.
+        $text = $type === 'consent' ? wp_kses($field['label'], self::CONSENT_TAGS) : esc_html($field['label']);
+        $label = '<label for="' . esc_attr($id) . '">' . $text . self::mark($field, $labels) . '</label>';
         $placeholder = $field['placeholder'] !== '' ? ' placeholder="' . esc_attr($field['placeholder']) . '"' : '';
 
         $control = match ($type) {
@@ -207,7 +247,7 @@ final class FormView
             'number' => $label . '<input type="number"' . $attrs . self::range($field)
                 . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '">',
             'date' => $label . '<input type="date"' . $attrs . self::range($field) . '>',
-            'select' => $label . '<select' . $attrs . '><option value=""></option>'
+            'select' => $label . '<select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
                 . self::options($field['options']) . '</select>',
             'radio', 'checkboxes' => self::group($field, $node, $describedBy, $labels),
             'checkbox', 'consent' => '<div class="nc-native-form__check"><input type="checkbox"' . $attrs
@@ -217,25 +257,43 @@ final class FormView
 
         $width = $field['width'] === 'half' ? ' nc-native-form__field--half' : '';
 
-        return '<div class="nc-native-form__field' . $width . '" data-field="' . esc_attr($name) . '">'
+        return '<div class="nc-native-form__field' . $width . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
             . $control . $help . $error . '</div>';
     }
 
     /**
-     * Marchio dopo l'etichetta: obbligatorio o facoltativo, dalle etichette. Vuoto se la marca non è impostata
-     * e per i tipi checkbox, consent, hidden e context.
+     * Condizione su un altro campo: il JSON va in data-nc-when e view.js mostra o nasconde il campo.
+     * Le condizioni sul contenuto (post:) le valuta il server e non si stampano.
+     * @param array<string,mixed> $field
+     */
+    private static function whenAttr(array $field): string
+    {
+        $when = FieldCondition::normalize($field['when'] ?? null);
+        if ($when === null || FieldCondition::onPost($when)) {
+            return '';
+        }
+
+        return ' data-nc-when="' . esc_attr((string) wp_json_encode($when)) . '"';
+    }
+
+    /**
+     * Marchio dopo l'etichetta: obbligatorio o facoltativo, dalle etichette. Vuoto se la marca non è impostata,
+     * per i tipi hidden e context, e per checkbox e consent che non sono obbligatori.
      * @param array<string,mixed> $field
      * @param array<string,string> $labels
      */
     private static function mark(array $field, array $labels): string
     {
-        if (in_array($field['type'], ['checkbox', 'consent', 'hidden', 'context'], true)) {
+        if (in_array($field['type'], ['hidden', 'context'], true)) {
             return '';
         }
         if ($field['required']) {
             $mark = $labels['requiredMark'] ?? '';
 
             return $mark === '' ? '' : '<span class="nc-native-form__mark" aria-hidden="true">' . esc_html($mark) . '</span>';
+        }
+        if (in_array($field['type'], ['checkbox', 'consent'], true)) {
+            return '';
         }
         $mark = $labels['optionalMark'] ?? '';
 

@@ -12,6 +12,7 @@ use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\Components;
+use Nucleo\Forms\FieldCondition;
 use Nucleo\Forms\FormConfig;
 use Nucleo\Schema\ValidationError;
 
@@ -56,6 +57,8 @@ final class NativeFormRenderer implements Renderer, NodeValidator
         $types = [];
         /** nome campo => passo, dei campi già letti */
         $fieldSteps = [];
+        /** condizioni `when` valide da verificare dopo aver letto tutti i campi: [percorso, nome campo, condizione] */
+        $conditions = [];
         foreach (self::items($settings['fields'] ?? null) as $i => $field) {
             if (!is_array($field)) {
                 continue;
@@ -93,6 +96,21 @@ final class NativeFormRenderer implements Renderer, NodeValidator
                     __('use a step index below the number of steps, or 0 without steps', 'nucleo'),
                     'bad_step',
                 );
+            }
+            if (($field['when'] ?? null) !== null) {
+                $when = FieldCondition::normalize($field['when']);
+                if ($when === null) {
+                    $errors[] = $this->invalidWhen("$base/when", $name);
+                } elseif (is_string($name)) {
+                    $conditions[] = ["$base/when", $name, $when];
+                }
+            }
+        }
+
+        // Il campo citato deve esistere nel modulo (o essere post:) e non può essere il campo stesso.
+        foreach ($conditions as [$at, $name, $when]) {
+            if (!FieldCondition::onPost($when) && ($when['field'] === $name || !isset($types[$when['field']]))) {
+                $errors[] = $this->invalidWhen($at, $name);
             }
         }
 
@@ -231,6 +249,17 @@ final class NativeFormRenderer implements Renderer, NodeValidator
         }
 
         return $errors;
+    }
+
+    private function invalidWhen(string $path, mixed $name): ValidationError
+    {
+        return $this->error(
+            $path,
+            __('invalid condition on the field', 'nucleo'),
+            $name,
+            __('use a field of the form or post: for the page content, with a known operator', 'nucleo'),
+            'invalid_when',
+        );
     }
 
     private function unknownField(string $path, mixed $value): ValidationError

@@ -42,7 +42,7 @@ final class FormConfig
 
     /**
      * @param list<array<string,mixed>> $fields
-     * @param list<array{title:string}> $steps
+     * @param list<array{title:string,description?:string}> $steps
      * @param list<array<string,mixed>> $actions
      * @param array<string,string> $labels submit, success, error, code, next, back, sent, sendCode, verify, otpFailed, expired (risolte, con default), requiredMark e optionalMark se impostate
      * @param string $redirect settings.redirect: home, page:<slug>, URL; '' se assente
@@ -58,6 +58,7 @@ final class FormConfig
         public readonly string $redirect = '',
         public readonly string $groupNumbering = 'none',
         public readonly bool $captcha = true,
+        public readonly bool $progress = false,
     ) {
     }
 
@@ -76,6 +77,7 @@ final class FormConfig
             self::str($settings['redirect'] ?? null),
             self::numbering($settings['groupNumbering'] ?? null),
             ($settings['captcha'] ?? true) !== false,
+            ($settings['progress'] ?? false) === true,
         );
     }
 
@@ -98,6 +100,7 @@ final class FormConfig
             self::str($data['redirect'] ?? null),
             self::numbering($data['groupNumbering'] ?? null),
             ($data['captcha'] ?? true) !== false,
+            ($data['progress'] ?? false) === true,
         );
     }
 
@@ -119,6 +122,9 @@ final class FormConfig
         }
         if (!$this->captcha) {
             $data['captcha'] = false;
+        }
+        if ($this->progress) {
+            $data['progress'] = true;
         }
 
         return $data;
@@ -190,7 +196,7 @@ final class FormConfig
                 continue;
             }
             $names[$name] = true;
-            $fields[] = [
+            $field = [
                 'name' => $name,
                 'type' => $type,
                 'label' => self::str($item['label'] ?? null),
@@ -208,6 +214,11 @@ final class FormConfig
                 'width' => ($item['width'] ?? null) === 'half' ? 'half' : 'full',
                 'group' => trim(self::str($item['group'] ?? null)),
             ];
+            $when = FieldCondition::normalize($item['when'] ?? null);
+            if ($when !== null) {
+                $field['when'] = $when;
+            }
+            $fields[] = $field;
         }
 
         return $fields;
@@ -237,7 +248,7 @@ final class FormConfig
         return $options;
     }
 
-    /** @return list<array{title:string}> */
+    /** @return list<array{title:string,description?:string}> */
     private static function normalizeSteps(mixed $raw): array
     {
         if (!is_array($raw)) {
@@ -246,7 +257,8 @@ final class FormConfig
         $steps = [];
         foreach ($raw as $step) {
             if (is_array($step) && is_string($step['title'] ?? null)) {
-                $steps[] = ['title' => $step['title']];
+                $description = self::str($step['description'] ?? null);
+                $steps[] = $description === '' ? ['title' => $step['title']] : ['title' => $step['title'], 'description' => $description];
             }
         }
 

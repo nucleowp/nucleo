@@ -8,16 +8,20 @@ defined('ABSPATH') || exit;
 
 use WP_Post;
 
-/** Un invio validato: valori dei campi (context compresi), post di contesto, documento e nodo. */
+/** Un invio validato: valori dei campi (context compresi), post di contesto, documento, nodo e prove di consenso. */
 final class FormSubmission
 {
-    /** @param array<string,string|list<string>> $values */
+    /**
+     * @param array<string,string|list<string>> $values
+     * @param array<string,array{text:string,at:string}> $consents prova per campo consent accettato: testo e data
+     */
     public function __construct(
         public readonly int $doc,
         public readonly FormConfig $config,
         public readonly array $values,
         public readonly ?WP_Post $context,
         public readonly string $ip,
+        public readonly array $consents = [],
     ) {
     }
 

@@ -23,9 +23,9 @@ final class CatalogGet implements AbilityDefinition
 
     /**
      * Caratteri JSON massimi di una risposta con names. Un client MCP rifiuta i risultati oltre circa 25.000 token,
-     * e alcuni inviano il risultato due volte (testo e structuredContent): 26.000 caratteri restano lontani dal limite.
+     * e alcuni inviano il risultato due volte (testo e structuredContent): 27.000 caratteri restano lontani dal limite.
      */
-    public const NAMES_BUDGET = 26000;
+    public const NAMES_BUDGET = 27000;
 
     /** Valore di "number" più frequente nelle chiavi di stile: con names si omette. */
     private const NUMBER_PX = 'a number gets px';
@@ -39,7 +39,7 @@ final class CatalogGet implements AbilityDefinition
     {
         return [
             'label' => __('Block manifest', 'nucleo'),
-            'description' => 'With name: full manifest of a Nucleo block (content, settings, supports, allowed children, hints for the AI), the style keys of its groups with CSS property and allowed values, its HTML markup, its base CSS and an example node built from its required content and settings. With names (up to 20): a compact entry per block, without base CSS; the style keys of all their groups appear once in styleKeys. The response stays under 26,000 characters: names that do not fit are listed in remaining, to request in a second call. With topic: reference rules that are not in any manifest: ' . implode(', ', Reference::TOPICS) . '. When the block or topic name is unknown use nucleo/docs-search; the index of blocks is nucleo/catalog-list.',
+            'description' => 'With name: full manifest of a Nucleo block (content, settings, supports, allowed children, hints for the AI), the style keys of its groups with CSS property and allowed values, its HTML markup, its base CSS and an example node built from its required content and settings. With names (up to 20): a compact entry per block, without base CSS; the style keys of all their groups appear once in styleKeys. The response stays under 27,000 characters: names that do not fit are listed in remaining, to request in a second call. With topic: reference rules that are not in any manifest: ' . implode(', ', Reference::TOPICS) . '. When the block or topic name is unknown use nucleo/docs-search; the index of blocks is nucleo/catalog-list.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
