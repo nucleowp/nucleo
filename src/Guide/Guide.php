@@ -6,6 +6,8 @@ namespace Nucleo\Guide;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Forms\FormActions;
+use Nucleo\Layout\PostTypes;
 use Nucleo\Services;
 use Nucleo\Tokens\TokenMatcher;
 
@@ -291,12 +293,67 @@ final class Guide
                 $scan->samples['inertButtons'] ?? [],
             );
         }
-        if ($scan->forms > 0) {
-            /* translators: %d: number of forms. */
-            $todo[] = sprintf(__('Send a test submission to each form (%d).', 'nucleo'), $scan->forms);
+        $untested = self::untestedForms($scan->formNodes);
+        if ($untested !== []) {
+            $todo[] = self::withSamples(
+                __('Send a test submission to each form that has none yet', 'nucleo'),
+                count($untested),
+                array_slice($untested, 0, 3),
+            );
         }
 
         return $todo;
+    }
+
+    /**
+     * Moduli senza invio di prova, come "ref#id". Un invio salva in _nucleo_form "<post>:<nodo>", il post che
+     * contiene lo slot: per un modulo di una pagina vale l'invio da quella pagina, per un modulo di una sezione
+     * o di un layout vale un invio da qualsiasi documento che lo mostra.
+     *
+     * @param list<string> $nodes
+     * @return list<string>
+     */
+    private static function untestedForms(array $nodes): array
+    {
+        if ($nodes === []) {
+            return [];
+        }
+        global $wpdb;
+        $keys = $wpdb->get_col($wpdb->prepare(
+            "SELECT DISTINCT pm.meta_value FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id"
+            . ' WHERE pm.meta_key = %s AND p.post_type = %s',
+            FormActions::META_FORM,
+            FormActions::SUBMISSION_TYPE,
+        ));
+        $tested = [];
+        foreach (is_array($keys) ? $keys : [] as $key) {
+            [$doc, $node] = array_pad(explode(':', (string) $key, 2), 2, '');
+            $post = get_post((int) $doc);
+            if ($node === '' || !$post instanceof \WP_Post) {
+                continue;
+            }
+            $tested[$node . '@any'] = true;
+            $tested[$node . '@' . self::docRef($post)] = true;
+        }
+
+        return array_values(array_filter($nodes, static function (string $at) use ($tested): bool {
+            [$ref, $node] = array_pad(explode('#', $at, 2), 2, '');
+            $shared = str_starts_with($ref, 'section:') || str_starts_with($ref, 'layout:');
+
+            return !isset($tested[$node . '@' . ($shared ? 'any' : $ref)]);
+        }));
+    }
+
+    /** Riferimento del documento come in SiteState: layout:<slug>, section:<slug>, <tipo>:<slug>, o l'ID senza slug. */
+    private static function docRef(\WP_Post $post): string
+    {
+        $slug = $post->post_name !== '' ? $post->post_name : (string) $post->ID;
+
+        return match ($post->post_type) {
+            PostTypes::LAYOUT => 'layout:' . $slug,
+            PostTypes::SECTION => 'section:' . $slug,
+            default => $post->post_type . ':' . $slug,
+        };
     }
 
     /** @return array<string, int> */

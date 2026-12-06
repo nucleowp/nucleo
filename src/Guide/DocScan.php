@@ -33,6 +33,8 @@ final class DocScan
     private array $counts = [];
     /** @var array<string, list<string>> */
     private array $samples = [];
+    /** @var list<string> posizioni "ref#id" di ogni nc/native-form, senza limite */
+    private array $formNodes = [];
     /** @var list<array{hash:string, size:int, parent:?int, ref:string, id:string, excluded:bool, distinct:bool, outline:array<string,int>}> */
     private array $occurrences = [];
     /** @var list<array{nodes:list<string>, size:int, outline:string}> */
@@ -57,6 +59,7 @@ final class DocScan
     {
         $this->counts = array_fill_keys(self::COUNTERS, 0);
         $this->samples = [];
+        $this->formNodes = [];
         $this->occurrences = [];
         $this->groups = [];
         $this->sectionRoots = [];
@@ -85,6 +88,7 @@ final class DocScan
             groups: $this->groups,
             mixedSections: $this->counts['mixedSections'],
             distinct: $this->counts['distinct'],
+            formNodes: $this->formNodes,
         );
     }
 
@@ -297,6 +301,7 @@ final class DocScan
 
         if ($type === 'nc/native-form') {
             $this->hit('forms', $at);
+            $this->formNodes[] = $at;
         }
         if (in_array($type, ['nc/query', 'nc/collection'], true)) {
             $this->hit('lists', $at);

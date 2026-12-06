@@ -6,8 +6,11 @@ namespace Nucleo\Compiler;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Content\ContentRefs;
+
 /**
- * Lookup su WordPress dei riferimenti di LinkRefs: solo contenuti pubblicati di tipi visibili e termini di tassonomie visibili.
+ * Lookup su WordPress dei riferimenti di LinkRefs: solo contenuti pubblicati di tipi visibili, termini di tassonomie visibili
+ * e file della Libreria media.
  * Un riferimento già risolto tiene il suo bersaglio per id: il link segue il contenuto anche dopo un cambio di slug.
  */
 final class LinkTargets
@@ -21,6 +24,12 @@ final class LinkTargets
     {
         if ($ref['kind'] === 'home') {
             return ['url' => home_url('/'), 'dep' => null];
+        }
+        if ($ref['kind'] === 'media') {
+            $id = ContentRefs::attachmentByFile($ref['slug']);
+            $url = $id === null ? false : wp_get_attachment_url($id);
+
+            return is_string($url) ? ['url' => $url, 'dep' => 'link:post:' . $id] : null;
         }
         if ($ref['kind'] === 'term') {
             if (!taxonomy_exists($ref['type']) || !is_taxonomy_viewable($ref['type'])) {

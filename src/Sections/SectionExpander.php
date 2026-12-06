@@ -571,6 +571,12 @@ final class SectionExpander
                 $value = is_array($value) ? ($value[$segment] ?? null) : null;
             }
         }
+        // Lista: visible toglie il nodo se la lista è vuota o assente (un elenco di fatti senza voci, un repeat a vuoto).
+        $plainList = $sub === null && ($ctx['types'][$name] ?? null) === 'list'
+            && !array_key_exists('equals', $bind) && !is_array($bind['map'] ?? null);
+        if ($key === 'visible' && $plainList) {
+            return $value === null || $value === [];
+        }
         // Immagine: il bind prende la src ("photo" o un parametro immagine senza sotto-campo).
         if (is_array($value)) {
             $value = $value['src'] ?? null;

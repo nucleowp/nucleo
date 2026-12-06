@@ -42,6 +42,45 @@ final class PostContentRenderer implements Renderer, DynamicRenderer
 
         $class = is_string($data['class'] ?? null) ? $data['class'] : '';
 
-        return '<div class="' . esc_attr($class) . '">' . $html . '</div>';
+        return '<div class="' . esc_attr($class) . '">' . self::headingIds($html) . '</div>';
+    }
+
+    /**
+     * Dà un id ai titoli h2-h4 che non ne hanno: i link "#id" di nc/toc e delle ancore trovano il bersaglio.
+     * L'id viene dal testo del titolo (sanitize_title), con -2, -3 se si ripete. Un id già presente non cambia.
+     */
+    public static function headingIds(string $html): string
+    {
+        if (stripos($html, '<h') === false) {
+            return $html;
+        }
+        $used = [];
+        if (preg_match_all('/\sid\s*=\s*["\']([^"\']+)["\']/i', $html, $m) > 0) {
+            $used = array_fill_keys($m[1], true);
+        }
+
+        $out = preg_replace_callback(
+            '/<h([2-4])(\s[^>]*)?>(.*?)<\/h\1>/is',
+            static function (array $m) use (&$used): string {
+                $attrs = $m[2];
+                if (preg_match('/\sid\s*=/i', $attrs) === 1) {
+                    return $m[0];
+                }
+                $base = sanitize_title(wp_strip_all_tags($m[3]));
+                if ($base === '') {
+                    return $m[0];
+                }
+                $id = $base;
+                for ($n = 2; isset($used[$id]); $n++) {
+                    $id = $base . '-' . $n;
+                }
+                $used[$id] = true;
+
+                return '<h' . $m[1] . ' id="' . esc_attr($id) . '"' . $attrs . '>' . $m[3] . '</h' . $m[1] . '>';
+            },
+            $html,
+        );
+
+        return is_string($out) ? $out : $html;
     }
 }

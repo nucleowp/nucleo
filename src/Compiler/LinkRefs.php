@@ -8,7 +8,7 @@ defined('ABSPATH') || exit;
 
 /**
  * Riferimenti interni nei campi link: "home", "page:<slug>", "post:<slug>", "<post-type>:<slug>",
- * "term:<tassonomia>/<slug>", con "#ancora" facoltativa. Il documento salvato conserva il simbolo;
+ * "term:<tassonomia>/<slug>", con "#ancora" facoltativa, e "media:<file>" per un file della Libreria media. Il documento salvato conserva il simbolo;
  * resolve() lo sostituisce con l'URL prima della validazione e della compilazione.
  * Funzioni pure: il lookup su WordPress arriva come callable.
  */
@@ -58,6 +58,20 @@ final class LinkRefs
         return ['kind' => 'post', 'type' => $m[1], 'slug' => $m[2], 'fragment' => $fragment];
     }
 
+    /**
+     * "media:<file>": nome del file originale nella Libreria media (brochure.pdf). Un tipo a sé, fuori da parse():
+     * menu e redirect dei moduli conoscono solo pagine, articoli e termini.
+     * @return array{kind:'media',type:string,slug:string,fragment:string}|null
+     */
+    public static function parseMedia(string $value): ?array
+    {
+        if (preg_match('/^media:([A-Za-z0-9][A-Za-z0-9._ -]{0,200})$/D', $value, $m) !== 1) {
+            return null;
+        }
+
+        return ['kind' => 'media', 'type' => 'attachment', 'slug' => $m[1], 'fragment' => ''];
+    }
+
     public static function isRef(string $value): bool
     {
         return self::parse($value) !== null;
@@ -79,7 +93,8 @@ final class LinkRefs
     }
 
     /**
-     * Sostituisce i riferimenti nei campi KEYS dei nodi e negli href dei tag <a> di content.html.
+     * Sostituisce i riferimenti nei campi KEYS dei nodi e negli href dei tag <a> di ogni testo HTML di content e settings
+     * (content.html, etichette dei moduli, ...).
      *
      * @param array<string,mixed> $doc
      * @param callable(array{kind:string,type:string,slug:string,fragment:string}):?array{url:string,dep:?string} $lookup
@@ -116,9 +131,6 @@ final class LinkRefs
 
         if (isset($node['content']) && is_array($node['content'])) {
             $node['content'] = self::resolveTree($node['content'], $id, $lookup, $deps, $missing, $paths);
-            if (isset($node['content']['html']) && is_string($node['content']['html'])) {
-                $node['content']['html'] = self::resolveHtml($node['content']['html'], $id, $lookup, $deps, $missing, $paths);
-            }
         }
 
         if (isset($node['settings']) && is_array($node['settings'])) {
@@ -150,6 +162,8 @@ final class LinkRefs
                 $tree[$key] = self::resolveTree($value, $id, $lookup, $deps, $missing, $paths);
             } elseif (is_string($value) && in_array($key, self::KEYS, true)) {
                 $tree[$key] = self::resolveValue($value, $id, $lookup, $deps, $missing, $paths);
+            } elseif (is_string($value) && stripos($value, '<a') !== false) {
+                $tree[$key] = self::resolveHtml($value, $id, $lookup, $deps, $missing, $paths);
             }
         }
 
@@ -164,7 +178,7 @@ final class LinkRefs
      */
     private static function resolveValue(string $value, string $id, callable $lookup, array &$deps, array &$missing, array &$paths): string
     {
-        $ref = self::parse($value);
+        $ref = self::parse($value) ?? self::parseMedia($value);
         if ($ref !== null) {
             $hit = $lookup($ref);
             if ($hit !== null) {

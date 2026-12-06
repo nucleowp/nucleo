@@ -279,7 +279,7 @@ final class FormView
             'textarea' => $label . '<textarea' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
                 . $placeholder . '>' . esc_textarea($value) . '</textarea>',
             'number' => $label . '<input type="number"' . $attrs . self::range($field)
-                . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '"' . $valueAttr . '>',
+                . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '"' . $placeholder . $valueAttr . '>',
             'date' => $label . '<input type="date"' . $attrs . self::range($field) . $valueAttr . '>',
             'select' => $label . '<select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
                 . self::options($field['options'], $chosen) . '</select>',

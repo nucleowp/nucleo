@@ -148,7 +148,7 @@ final class ContentRefs
             }
         }
 
-        $id = $this->attachmentByFile($file);
+        $id = self::attachmentByFile($file);
         if ($id === null) {
             return $this->notFound($path, $errors);
         }
@@ -311,7 +311,8 @@ final class ContentRefs
      * WordPress salva le immagini grandi come "<stem>-scaled.<ext>", quindi si cerca anche quel nome. Confronto esatto
      * oppure suffisso "/nome". Si esaminano al massimo 20 candidati, dal più recente.
      */
-    private function attachmentByFile(string $file): ?int
+    /** Allegato dal nome del file originale (anche la variante -scaled), o null. Usato anche dai link "media:<file>". */
+    public static function attachmentByFile(string $file): ?int
     {
         global $wpdb;
 

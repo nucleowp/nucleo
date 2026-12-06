@@ -53,6 +53,10 @@ final class PropertyMap
         'flexBasis' => ['layout', 'flex-basis'],
         'alignSelf' => ['layout', 'align-self'],
         'justifySelf' => ['layout', 'justify-self'],
+        // Posizione nella griglia del genitore: linea (2), span (span 2), da / a (1 / -1, 1 / span 2), auto.
+        // Gruppo spacing, non layout: la chiave serve al figlio della griglia, e quasi ogni blocco ha spacing.
+        'gridColumn' => ['spacing', 'grid-column'],
+        'gridRow' => ['spacing', 'grid-row'],
         'border' => ['border', 'border'],
         'borderTop' => ['border', 'border-top'],
         'borderRight' => ['border', 'border-right'],
@@ -128,7 +132,9 @@ final class PropertyMap
     ];
 
     /** Proprietà CSS che prendono un numero senza unità; vale anche per ogni variabile che finisce in -weight. */
-    private const UNITLESS = ['font-weight', 'line-height', 'opacity', 'order', 'flex-grow', 'flex-shrink', 'z-index', 'column-count'];
+    private const UNITLESS = ['font-weight', 'line-height', 'opacity', 'order', 'flex-grow', 'flex-shrink', 'z-index', 'column-count', 'grid-column', 'grid-row'];
+    /** Valore di gridColumn e gridRow: auto, una linea, span N, oppure inizio / fine (linee da -24 a 24, span da 1 a 24). */
+    private const GRID_PLACE = '/^(?:auto|span (?:[1-9]|1\d|2[0-4])|-?(?:[1-9]|1\d|2[0-4])(?: \/ (?:-?(?:[1-9]|1\d|2[0-4])|span (?:[1-9]|1\d|2[0-4])))?)$/D';
 
     /** Valori di align-self e justify-self. */
     private const SELF_ALIGN = ['auto', 'normal', 'stretch', 'center', 'start', 'end', 'flex-start', 'flex-end', 'self-start', 'self-end', 'baseline'];
@@ -252,6 +258,9 @@ final class PropertyMap
         if ($key === 'filter') {
             return ['grayscale(N), N 0..1 or N%'];
         }
+        if ($key === 'gridColumn' || $key === 'gridRow') {
+            return ['auto', 'N', 'span N', 'N / M', 'N / span M', 'N and M: line -24..24, span 1..24'];
+        }
         if (isset(self::NUMBERS[$key])) {
             return [self::NUMBERS[$key] === 'ratio' ? 'number >= 0' : 'integer -9999..9999'];
         }
@@ -276,6 +285,9 @@ final class PropertyMap
         }
         if ($key === 'filter') {
             return self::filter($value);
+        }
+        if ($key === 'gridColumn' || $key === 'gridRow') {
+            return preg_match(self::GRID_PLACE, is_int($value) ? (string) $value : (is_string($value) ? $value : '')) === 1;
         }
         if (isset(self::ENUMS[$key])) {
             return is_string($value) && in_array($value, self::ENUMS[$key], true);

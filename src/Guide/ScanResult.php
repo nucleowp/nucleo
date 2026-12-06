@@ -41,6 +41,8 @@ final class ScanResult
         public readonly int $mixedSections = 0,
         /** nodi con "guide": {"distinct": ...}; i campioni sono "page:a#id: motivo" */
         public readonly int $distinct = 0,
+        /** @var list<string> posizioni "ref#id" di ogni nc/native-form */
+        public readonly array $formNodes = [],
     ) {
     }
 }

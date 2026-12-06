@@ -128,6 +128,38 @@ final class StyleCompiler
     }
 
     /**
+     * nc/container flex ha flex-wrap:wrap di base. In colonna il wrap non serve, e un contenitore a più righe
+     * misura l'altezza dei figli a una larghezza ridotta: un figlio con aspectRatio risulta più basso e il nodo
+     * successivo gli si sovrappone. Senza "wrap" esplicito, direction column dà nowrap e row riporta wrap,
+     * anche per breakpoint.
+     *
+     * @param array<string,mixed> $style
+     * @return array<string,mixed>
+     */
+    private static function columnNoWrap(array $style): array
+    {
+        if (!isset($style['direction']) || array_key_exists('wrap', $style)) {
+            return $style;
+        }
+        $wrap = static fn (mixed $direction): ?string => is_string($direction)
+            ? (str_starts_with($direction, 'column') ? 'nowrap' : 'wrap')
+            : null;
+        if (!is_array($style['direction'])) {
+            if ($wrap($style['direction']) === 'nowrap') {
+                $style['wrap'] = 'nowrap';
+            }
+
+            return $style;
+        }
+        $byBreakpoint = array_filter(array_map($wrap, $style['direction']), static fn (?string $v): bool => $v !== null);
+        if (in_array('nowrap', $byBreakpoint, true)) {
+            $style['wrap'] = $byBreakpoint;
+        }
+
+        return $style;
+    }
+
+    /**
      * Depth-first, document order. Appends an entry for each node that has declarations.
      *
      * @param list<array{id:string,sig:string,container:bool,decls:array<string,list<string>>,hide:list<array{0:string,1:?string}>,custom:array<string,list<string>>}> $entries
@@ -137,6 +169,9 @@ final class StyleCompiler
         $decls = array_fill_keys(Breakpoints::KEYS, []);
         $style = $node->style;
         unset($style['parts'], $style['custom']);
+        if ($node->type === 'nc/container') {
+            $style = self::columnNoWrap($style);
+        }
         $this->addDeclarations($style, null, $decls);
 
         // Le parti: solo quelle dichiarate per il tipo di blocco; il selettore della parte entra nelle dichiarazioni.

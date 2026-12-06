@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.28
+Stable tag: 0.5.29
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,19 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.29 =
+
+* New: The gridColumn and gridRow style keys place a block in a cell of the parent grid: auto, a line, span N, or start and end, also per breakpoint.
+* New: The h2, h3 and h4 headings of nc/post-content without an id get one from their text, so the #anchor links of nc/toc reach them.
+* New: A media:<file> link in an HTML text becomes the URL of the file in the Media Library.
+* Fixed: Internal references such as page:<slug> are resolved in every HTML text, including the consent field label, which used to become a relative link.
+* Fixed: A node with visible bound to a list parameter disappears when the list is empty.
+* Fixed: A column nc/container flex no longer wraps unless the style asks for wrap. The aspectRatio cards of a collection in a column container no longer overlap the next block.
+* Fixed: The number field of nc/native-form shows its placeholder.
+* Fixed: The phase 4 guide asks for a test submission only for forms that have none yet.
+* Fixed: With Nucleo Pro, the limit of 20 gap-report submissions a day applies to each activated site, not to each license.
+* Other: Automatic check of the Italian translations.
 
 = 0.5.28 =
 
