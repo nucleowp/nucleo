@@ -49,6 +49,11 @@
         "css": "",
         "dynamic": false
     },
+    "nc/collection-header": {
+        "html": "<div class=\"nc-collection__header …\">children</div>, printed between the filter form and .nc-collection__results; not refreshed when filters change",
+        "css": "block element, no margin of its own",
+        "dynamic": false
+    },
     "nc/collection-reset": {
         "html": "",
         "css": "",
@@ -190,8 +195,13 @@
         "dynamic": false
     },
     "nc/tabs": {
-        "html": "<div class=\"nc-tabs …\"><div class=\"nc-tabs__list\" role=\"tablist\"><button type=\"button\" class=\"nc-tabs__tab\" role=\"tab\" id=\"…\" aria-controls=\"…\" aria-selected=\"true|false\" tabindex=\"0|-1\">title</button>…</div><div class=\"nc-tabs__panel\" role=\"tabpanel\" id=\"…\" aria-labelledby=\"…\">inline rich text</div>…</div>; empty when there are no items",
+        "html": "<div class=\"nc-tabs …\"><div class=\"nc-tabs__list\" role=\"tablist\"><button type=\"button\" class=\"nc-tabs__tab\" role=\"tab\" id=\"…\" aria-controls=\"…\" aria-selected=\"true|false\" tabindex=\"0|-1\">title</button>…</div><div class=\"nc-tabs__panel\" role=\"tabpanel\" id=\"…\" aria-labelledby=\"…\">inline rich text</div>…</div>; empty when there are no items; with nc/tab-item children, one tab and one panel per child",
         "css": "list is a wrapped flex row with gap var(--nc-space-2) and 1px currentColor bottom border; tabs have padding var(--nc-space-3) var(--nc-space-4), transparent 3px bottom border, no background, inherited font and colour; selected tab gets a currentColor bottom border and bold text; panels have padding-top var(--nc-space-4); inactive panels are hidden only when is-ready is set by JS, so without JS all panels stay visible",
+        "dynamic": false
+    },
+    "nc/tab-item": {
+        "html": "as a child of nc/tabs: a button <button class=\"nc-tabs__tab\" role=\"tab\">title</button> in the tab list and a panel <div class=\"nc-tabs__panel …\" role=\"tabpanel\">children</div>; outside nc/tabs: <div class=\"…\">children</div>",
+        "css": "the styles of nc/tabs",
         "dynamic": false
     },
     "nc/text": {

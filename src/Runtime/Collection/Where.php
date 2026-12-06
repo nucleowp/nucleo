@@ -227,8 +227,18 @@ final class Where
             'relation' => 'OR',
             ['key' => $key, 'value' => $id, 'compare' => '='],
             ['key' => $key, 'value' => '"' . $id . '"', 'compare' => 'LIKE'],
-            ['key' => $key, 'value' => ':' . $id . ';', 'compare' => 'LIKE'],
+            self::serializedListClause($key, $id),
         ];
+    }
+
+    /**
+     * Valore intero dentro una lista PHP serializzata (a:N:{i:0;i:5;i:1;i:7;}). Un LIKE su "i:<id>;" troverebbe anche
+     * le chiavi della lista: l'espressione avanza a coppie chiave;valore e confronta solo i valori.
+     * @return array{key:string,value:string,compare:string}
+     */
+    public static function serializedListClause(string $key, string $id): array
+    {
+        return ['key' => $key, 'value' => '^a:[0-9]+:[{](i:[0-9]+;[^;]*;)*i:[0-9]+;i:' . $id . ';', 'compare' => 'REGEXP'];
     }
 
     /**

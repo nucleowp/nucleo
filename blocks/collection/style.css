@@ -45,6 +45,14 @@
   font-weight: 600;
 }
 
+.nc-collection__search {
+  width: 100%;
+}
+
+.nc-collection__header {
+  margin-bottom: 1rem;
+}
+
 /* Controlli: pillole, riepilogo delle tendine, pulsanti vista. */
 .nc-collection__pill,
 .nc-collection__views [data-view],
@@ -282,6 +290,10 @@
     flex-wrap: wrap;
     align-items: flex-end;
     gap: 1rem;
+  }
+
+  .nc-collection__filter--search {
+    flex: 1 1 16rem;
   }
 }
 

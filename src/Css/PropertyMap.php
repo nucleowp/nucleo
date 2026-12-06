@@ -37,6 +37,7 @@ final class PropertyMap
         'textDecoration' => ['typography', 'text-decoration'],
         'textTransform' => ['typography', 'text-transform'],
         'whiteSpace' => ['typography', 'white-space'],
+        'textOverflow' => ['typography', 'text-overflow'],
         'overflowWrap' => ['typography', 'overflow-wrap'],
         'wordBreak' => ['typography', 'word-break'],
         'listStyle' => ['typography', 'list-style-type'],
@@ -158,6 +159,7 @@ final class PropertyMap
         'textDecoration' => self::DECORATION,
         'textTransform' => self::TRANSFORM,
         'whiteSpace' => self::WHITE_SPACE,
+        'textOverflow' => ['clip', 'ellipsis'],
         'overflowWrap' => ['normal', 'break-word', 'anywhere'],
         'wordBreak' => ['normal', 'break-all', 'keep-all'],
         'listStyle' => self::LIST_STYLE,
@@ -354,6 +356,11 @@ final class PropertyMap
         $text = self::valueText($key, $value);
         if ($text === null || $text === '' || preg_match(self::UNSAFE, $text) === 1) {
             return [];
+        }
+
+        // I puntini compaiono solo su una riga che non va a capo e non sborda: ellipsis porta con sé le due dichiarazioni.
+        if ($key === 'textOverflow' && $text === 'ellipsis') {
+            return ['overflow:hidden', 'white-space:nowrap', 'text-overflow:ellipsis'];
         }
 
         return [self::MAP[$key][1] . ':' . $text];

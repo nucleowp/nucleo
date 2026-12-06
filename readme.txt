@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.30
+Stable tag: 0.5.31
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,20 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.31 =
+
+* New: ActionResult::fail accepts field errors. The message and the errors of a component action reach the visitor, also without JavaScript; internal errors stay generic.
+* New: nc/tabs accepts nc/tab-item panels, which hold any block, like nc/accordion with nc/accordion-item.
+* New: settings.params of nc/collection sets fixed parameters for a component source, validated against its schema; an active filter replaces them.
+* New: nc/collection filters on a relation field of the model, with the linked content as options.
+* New: The nc/collection-header block shows between the filters and the results of nc/collection.
+* New: The textOverflow style key; with ellipsis it truncates the text on one line with an ellipsis.
+* New: The push report counts the menus created, updated and unchanged, and an unchanged menu is not rewritten.
+* Improved: seo.h1.multiple does not count together h1 headings that never show together, such as those for anonymous and for logged-in visitors.
+* Improved: The search field of nc/collection takes the free space of the filter row, with the search and filter parts.
+* Improved: A menu item pointing to an unpublished page states the page status.
+* Fixed: The filter on a multiple relation and the current user condition no longer find content that does not reference the id.
 
 = 0.5.30 =
 

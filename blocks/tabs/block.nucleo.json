@@ -4,12 +4,11 @@
   "title": "Tabs",
   "category": "interactive",
   "description": "Tabs with a title and content. Without JavaScript all contents stay visible; with JavaScript only one is shown at a time.",
-  "aiHints": "Each item has a short title and a text content. Use distinct titles and few items. Its parts for style.parts are tab and panel, for example style.parts.tab.fontWeight 600.",
+  "aiHints": "Each tab has a short title and its content, either in content.items (text) or as nc/tab-item children, never both. Use children when a panel holds blocks, for example nc/collection. Use distinct titles and few tabs. Its parts for style.parts are tab and panel, for example style.parts.tab.fontWeight 600.",
   "content": {
     "items": {
       "type": "array",
       "translatable": true,
-      "required": true,
       "item": {
         "title": { "type": "string", "required": true },
         "html": { "type": "rich-text", "required": true }
@@ -26,7 +25,7 @@
     "tab": " .nc-tabs__tab",
     "panel": " .nc-tabs__panel"
   },
-  "children": false,
+  "children": ["nc/tab-item"],
   "parents": null,
   "assets": {
     "style": "style.css",

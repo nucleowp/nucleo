@@ -9,11 +9,15 @@ defined('ABSPATH') || exit;
 /** Esito di un'azione. message è per il visitatore; data resta sul server. */
 final class ActionResult
 {
-    /** @param array<string,mixed> $data */
+    /**
+     * @param array<string,mixed> $data
+     * @param array<string,string> $fieldErrors messaggi per campo del modulo, per il visitatore
+     */
     public function __construct(
         public readonly bool $ok,
         public readonly string $message = '',
         public readonly array $data = [],
+        public readonly array $fieldErrors = [],
     ) {
     }
 
@@ -22,8 +26,9 @@ final class ActionResult
         return new self(true, $message);
     }
 
-    public static function fail(string $message): self
+    /** @param array<string,string> $fieldErrors */
+    public static function fail(string $message, array $fieldErrors = []): self
     {
-        return new self(false, $message);
+        return new self(false, $message, [], $fieldErrors);
     }
 }

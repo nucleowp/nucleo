@@ -1,0 +1,26 @@
+{
+  "name": "nc/tab-item",
+  "version": 1,
+  "title": "Tab item",
+  "category": "interactive",
+  "description": "Panel of nc/tabs: the title is the tab button, the children are the panel.",
+  "aiHints": "Panel of nc/tabs, only as its child. content.title is the tab button, the children are the panel content, for example nc/menu or text blocks. Its parts for style.parts are tab and panel, for example style.parts.tab.fontWeight 600.",
+  "content": {
+    "title": { "type": "string", "translatable": true, "required": true }
+  },
+  "settings": {},
+  "supports": {
+    "style": ["spacing", "color", "typography", "border", "motion"],
+    "responsive": true,
+    "visibility": true
+  },
+  "children": true,
+  "parents": ["nc/tabs"],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "renderer": "Nucleo\\Blocks\\Core\\TabItemRenderer",
+  "migrations": {}
+}

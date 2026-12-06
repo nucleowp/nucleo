@@ -42,6 +42,7 @@ final class CollectionConfig
      * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>}> $filters
      * @param list<array{key:string,label:string,orderby:string,order:string}> $sorts
      * @param list<string> $views
+     * @param array<string,scalar|list<scalar>> $params
      */
     public function __construct(
         public readonly string $node,
@@ -68,6 +69,8 @@ final class CollectionConfig
         /** Seconda chiave dell'ordine di base, come orderby; "" nessuna. */
         public readonly string $then = '',
         public readonly string $thenOrder = 'asc',
+        /** Valori fissi dei parametri della sorgente component: nome → scalare o lista di scalari. */
+        public readonly array $params = [],
     ) {
     }
 
@@ -120,6 +123,7 @@ final class CollectionConfig
             archive: $source === 'posts' && ($settings['archive'] ?? false) === true,
             then: !$terms && self::validOrderby($settings['then'] ?? null, $fieldTypes) ? (string) $settings['then'] : '',
             thenOrder: self::enum($settings['thenOrder'] ?? null, ['asc', 'desc'], 'asc'),
+            params: $source === 'component' ? self::fixedParams($settings['params'] ?? null) : [],
         );
     }
 
@@ -129,7 +133,7 @@ final class CollectionConfig
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc'];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => []];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -189,6 +193,14 @@ final class CollectionConfig
                 return null;
             }
         }
+        if (!is_array($data['params'])) {
+            return null;
+        }
+        foreach ($data['params'] as $name => $value) {
+            if (!is_string($name) || preg_match(self::NAME_RE, $name) !== 1 || !self::paramValue($value)) {
+                return null;
+            }
+        }
 
         return new self(
             node: $data['node'],
@@ -213,6 +225,7 @@ final class CollectionConfig
             archive: $data['archive'],
             then: $data['then'],
             thenOrder: $data['thenOrder'],
+            params: $data['params'],
         );
     }
 
@@ -242,6 +255,7 @@ final class CollectionConfig
             'archive' => $this->archive,
             'then' => $this->then,
             'thenOrder' => $this->thenOrder,
+            'params' => $this->params,
         ];
     }
 
@@ -327,7 +341,7 @@ final class CollectionConfig
         } elseif ($type === 'field') {
             $field = self::matching($raw['field'] ?? null, self::NAME_RE);
             $fieldType = $field === '' ? '' : (string) ($fieldTypes[$field] ?? '');
-            $isOptions = in_array($fieldType, ['select', 'boolean'], true) && in_array($ui, self::PICK_UI, true);
+            $isOptions = in_array($fieldType, ['select', 'boolean', 'relation'], true) && in_array($ui, self::PICK_UI, true);
             $isRange = in_array($fieldType, ['number', 'date'], true) && $ui === 'range';
             if (!$isOptions && !$isRange) {
                 return null;
@@ -435,6 +449,32 @@ final class CollectionConfig
         }
 
         return $presets;
+    }
+
+    /**
+     * Valori fissi validi: nome con NAME_RE → scalare o lista di scalari; il resto si scarta.
+     * @return array<string,mixed>
+     */
+    private static function fixedParams(mixed $raw): array
+    {
+        $params = [];
+        foreach (is_array($raw) ? $raw : [] as $name => $value) {
+            if (is_string($name) && preg_match(self::NAME_RE, $name) === 1 && self::paramValue($value)) {
+                $params[$name] = $value;
+            }
+        }
+
+        return $params;
+    }
+
+    /** Scalare (testo, numero, booleano) o lista di scalari. */
+    private static function paramValue(mixed $value): bool
+    {
+        if (is_array($value)) {
+            return array_is_list($value) && array_filter($value, 'is_scalar') === $value;
+        }
+
+        return is_scalar($value);
     }
 
     private static function validKey(mixed $value): bool

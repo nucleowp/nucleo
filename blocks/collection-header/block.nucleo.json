@@ -1,0 +1,20 @@
+{
+  "name": "nc/collection-header",
+  "version": 1,
+  "title": "Collection header",
+  "category": "dynamic",
+  "description": "Header of the collection, shown between the filters and the results: child of nc/collection, at most one. Rendered once, not refreshed when the visitor filters. Only inside nc/collection.",
+  "aiHints": "Optional. Put a short text or a heading inside it, for example a nc/text child. It is printed between the filters form and the results, and it does not change with the filters.",
+  "content": {},
+  "settings": {},
+  "supports": {},
+  "children": true,
+  "parents": ["nc/collection"],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer"
+}

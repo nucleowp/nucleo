@@ -77,6 +77,7 @@ final class CollectionView
             . self::viewControl($data, $config)
             . '</div>'
             . '</form>'
+            . (is_string($data['header'] ?? null) && $data['header'] !== '' ? '<div class="nc-collection__header">' . $data['header'] . '</div>' : '')
             . '<div class="nc-collection__results" tabindex="-1">'
             . self::results($data, $config, $state, $page)
             . '</div>'
@@ -275,8 +276,8 @@ final class CollectionView
             $type = $filter['type'] === 'search' ? 'search' : 'text';
             $maxlength = $type === 'search' ? ' maxlength="100"' : '';
 
-            return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"><legend>' . $label . '</legend>'
-                . '<input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . '>'
+            return '<fieldset class="nc-collection__filter nc-collection__filter--search" data-filter="' . self::e($key) . '"><legend>' . $label . '</legend>'
+                . '<input class="nc-collection__search" type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . '>'
                 . '</fieldset>';
         }
 

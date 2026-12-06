@@ -39,7 +39,8 @@ final class FormView
         $count = max(1, count($config->steps));
         $class = is_string($data['class'] ?? null) ? $data['class'] : '';
         // Ritorno senza JS con errori: valori inviati ed errori per campo, letti una volta sola.
-        $fill = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => []];
+        $back = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => [], 'message' => ''];
+        $fill = ['values' => $back['values'], 'errors' => $back['errors']];
         if ($loggedIn) {
             // Dati dell'utente e nonce nella pagina: niente cache.
             $fill = self::prefilled($config, $fill);
@@ -48,7 +49,8 @@ final class FormView
 
         $message = match (true) {
             $status === 'done' => $labels['success'],
-            $status === 'error' => $labels['error'],
+            // Il messaggio dell'azione (se c'è) sostituisce l'etichetta generica di errore.
+            $status === 'error' => $back['message'] !== '' ? $back['message'] : $labels['error'],
             $otpState => $labels['sent'],
             default => '',
         };
@@ -149,7 +151,7 @@ final class FormView
     /**
      * Valori e errori del ritorno senza JS: nc_back in query, letto e cancellato da FormRest. Vuoti se il token
      * manca, non è valido, è scaduto o è di un altro modulo. Con dati letti il documento non va in cache.
-     * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
+     * @return array{values: array<string,string|list<string>>, errors: array<string,string>, message: string}
      */
     private static function fallback(int $doc, string $node): array
     {
@@ -159,7 +161,7 @@ final class FormView
 
         $data = FormRest::takeFallback($doc, $node, $token);
         if ($data === null) {
-            return ['values' => [], 'errors' => []];
+            return ['values' => [], 'errors' => [], 'message' => ''];
         }
         if (!defined('DONOTCACHEPAGE')) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.

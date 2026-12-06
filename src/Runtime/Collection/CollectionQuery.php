@@ -254,7 +254,24 @@ final class CollectionQuery
      */
     private static function params(CollectionConfig $config, CollectionState $state, array $paramSchemas): array
     {
+        // Valori fissi di settings.params: un filtro attivo li sovrascrive.
         $params = [];
+        foreach ($config->params as $name => $value) {
+            $def = $paramSchemas[$name] ?? null;
+            if ($def === null) {
+                continue;
+            }
+            $values = [];
+            foreach (is_array($value) ? $value : [$value] as $raw) {
+                $converted = self::scalar(is_bool($raw) ? ($raw ? '1' : '0') : (string) $raw, $def);
+                if ($converted !== null && (!isset($def['enum']) || in_array($converted, $def['enum'], true))) {
+                    $values[] = $converted;
+                }
+            }
+            if ($values !== []) {
+                $params[$name] = is_array($value) ? $values : $values[0];
+            }
+        }
         foreach ($config->filters as $filter) {
             if ($filter['type'] !== 'param' || !isset($state->values[$filter['key']])) {
                 continue;
@@ -482,6 +499,12 @@ final class CollectionQuery
             }
             if ($filter['type'] === 'taxonomy') {
                 $tax[] = ['taxonomy' => $filter['taxonomy'], 'field' => 'slug', 'terms' => $value, 'operator' => 'IN'];
+            } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'relation') {
+                // Solo id interi positivi.
+                $ids = array_values(array_filter($value, static fn (string $id): bool => preg_match('/\A[1-9]\d{0,18}\z/', $id) === 1));
+                if ($ids !== []) {
+                    $meta[] = self::relationClause($config->postType, $filter, $ids);
+                }
             } elseif ($filter['type'] === 'field') {
                 $meta[] = self::optionClause($config->postType, $filter, $value);
             } elseif ($filter['type'] === 'date') {
@@ -563,6 +586,32 @@ final class CollectionQuery
         }
 
         return ['key' => $key, 'value' => $values, 'compare' => 'IN'];
+    }
+
+    /**
+     * Relazione a un contenuto: campo singolo con '=' o IN sull'id; campo multiplo (array salvato) con OR di '=',
+     * LIKE su "id" e LIKE su i:id; come Where::currentUserClause.
+     * @param array<string,mixed> $filter
+     * @param list<string> $ids
+     * @return array<int|string,mixed>
+     */
+    private static function relationClause(string $postType, array $filter, array $ids): array
+    {
+        $key = $filter['field'];
+        $field = self::modelField($postType, $key);
+        if (($field['multiple'] ?? false) !== true) {
+            return count($ids) === 1
+                ? ['key' => $key, 'value' => $ids[0], 'compare' => '=']
+                : ['key' => $key, 'value' => $ids, 'compare' => 'IN'];
+        }
+        $clauses = [];
+        foreach ($ids as $id) {
+            $clauses[] = ['key' => $key, 'value' => $id, 'compare' => '='];
+            $clauses[] = ['key' => $key, 'value' => '"' . $id . '"', 'compare' => 'LIKE'];
+            $clauses[] = Where::serializedListClause($key, (string) $id);
+        }
+
+        return self::group($clauses);
     }
 
     /**
@@ -655,7 +704,7 @@ final class CollectionQuery
             if ($filter['type'] === 'taxonomy') {
                 $ids = self::matchingIds($config, $state->without($key), $context);
                 $counts[$key] = self::termCounts($ids, $filter['taxonomy']);
-            } elseif ($filter['type'] === 'field' && in_array($filter['fieldType'], ['select', 'boolean'], true)) {
+            } elseif ($filter['type'] === 'field' && in_array($filter['fieldType'], ['select', 'boolean', 'relation'], true)) {
                 $ids = self::matchingIds($config, $state->without($key), $context);
                 $counts[$key] = self::metaCounts($ids, $filter['field']);
             } else {
@@ -752,6 +801,69 @@ final class CollectionQuery
         return $counts;
     }
 
+    /**
+     * Post referenziati dal campo relazione nei contenuti del tipo: value id, label titolo, ordinati per titolo.
+     * @return list<array{value:string,label:string}>
+     */
+    /**
+     * Tipi di contenuto a cui punta un campo relation del modello; tutti i tipi registrati se il modello non li indica.
+     * @return list<string>
+     */
+    private static function relationTargets(string $postType, string $field): array
+    {
+        $types = self::modelField($postType, $field)['postTypes'] ?? null;
+        $types = is_array($types) ? array_values(array_filter($types, 'is_string')) : [];
+
+        return $types !== [] ? $types : array_values(get_post_types());
+    }
+
+    /** @return list<array{value:string,label:string}> */
+    private static function relationOptions(string $postType, string $field): array
+    {
+        $query = new WP_Query([
+            'post_type' => $postType,
+            'post_status' => 'publish',
+            'posts_per_page' => self::COUNT_LIMIT,
+            'fields' => 'ids',
+            'orderby' => 'none',
+            'no_found_rows' => true,
+            'ignore_sticky_posts' => true,
+            'has_password' => false,
+        ]);
+        $ids = [];
+        foreach (is_array($query->posts) ? $query->posts : [] as $id) {
+            if (is_int($id)) {
+                $ids[] = $id;
+            }
+        }
+        // Le chiavi numeriche diventano int: il controllo legge il testo.
+        $referenced = array_filter(
+            array_keys(self::metaCounts($ids, $field)),
+            static fn (int|string $value): bool => preg_match('/\A[1-9]\d{0,18}\z/', (string) $value) === 1,
+        );
+        if ($referenced === []) {
+            return [];
+        }
+        $posts = get_posts([
+            'post__in' => array_map('intval', $referenced),
+            // I tipi di destinazione del campo: 'any' escluderebbe i tipi fuori dalla ricerca, come quelli non pubblici.
+            'post_type' => self::relationTargets($postType, $field),
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => -1,
+            'orderby' => 'title',
+            'order' => 'ASC',
+        ]);
+        $options = [];
+        foreach ($posts as $post) {
+            if ($post instanceof \WP_Post) {
+                $options[] = ['value' => (string) $post->ID, 'label' => $post->post_title];
+            }
+        }
+
+        return $options;
+    }
+
     /** @return array<string,list<array{value:string,label:string}>> */
     private static function options(CollectionConfig $config): array
     {
@@ -762,6 +874,8 @@ final class CollectionQuery
                 $options[$key] = self::termOptions($filter['taxonomy']);
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'select') {
                 $options[$key] = self::fieldOptions(self::modelField($config->postType, $filter['field']));
+            } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'relation') {
+                $options[$key] = self::relationOptions($config->postType, $filter['field']);
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'boolean') {
                 $options[$key] = [['value' => '1', 'label' => $filter['label']]];
             } elseif ($filter['type'] === 'date' && $filter['ui'] !== 'range') {

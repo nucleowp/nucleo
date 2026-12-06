@@ -13,7 +13,7 @@ defined('ABSPATH') || exit;
 final class ComposedPage
 {
     /**
-     * @param list<array{doc:string,id:string,level:int,text:string,visible:array<string,bool>}> $headings document order
+     * @param list<array{doc:string,id:string,level:int,text:string,visible:array<string,bool>,when:list<string>}> $headings document order; when: visibility.when di nodo e antenati
      * @param list<array{doc:string,id:string,src:string,alt:string|null,decorative:bool,lazy:bool,lcp:bool}> $images
      * @param list<array{doc:string,id:string,href:string,text:string,ariaLabel:string|null}> $links
      * @param list<array{doc:string,id:string,breakpoint:string,fg:string,bg:string,large:bool,graphic:bool}> $colorPairs resolved hex colors, uno per breakpoint; graphic: icona con etichetta (WCAG 1.4.11)

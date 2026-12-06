@@ -443,17 +443,34 @@ final class FormRest
     {
         $result = FormActions::run($submission);
         if (!$result['ok']) {
+            $config = $submission->config;
+            $errors = $result['errors'] ?? [];
             $body = [
                 'ok' => false,
                 'code' => 'action_failed',
                 'message' => $result['message'],
             ];
+            if ($errors !== []) {
+                $body['errors'] = $errors;
+            }
             $detail = $result['detail'] ?? '';
             if ($detail !== '' && self::canSeeDetail()) {
                 $body['detail'] = $detail;
             }
+            // Messaggio dell'azione o errori per campo: 422 con il testo per il visitatore. Altrimenti guasto interno, 500 generico.
+            $public = (bool) ($result['public'] ?? false);
+            if (!$public) {
+                return self::answer($request, $params, $config->node, 500, $body);
+            }
 
-            return self::answer($request, $params, $submission->config->node, 500, $body);
+            return self::answer(
+                $request,
+                $params,
+                $config->node,
+                422,
+                $body,
+                self::stashFallback($request, (int) $submission->doc, $config, $params, $errors, $result['message']),
+            );
         }
 
         return self::answer($request, $params, $submission->config->node, 200, self::done($submission->config));
@@ -545,8 +562,9 @@ final class FormRest
      * token per nc_back, o '' se la risposta è JSON. I valori di hidden, context, consent e password non tornano nel modulo.
      * @param array<string,mixed> $params
      * @param array<string,string> $errors
+     * @param string $message messaggio dell'azione per il visitatore; '' per usare l'etichetta di errore
      */
-    private static function stashFallback(\WP_REST_Request $request, int $doc, FormConfig $config, array $params, array $errors): string
+    private static function stashFallback(\WP_REST_Request $request, int $doc, FormConfig $config, array $params, array $errors, string $message = ''): string
     {
         if ($request->get_header('X-Nucleo-Form') === '1') {
             return '';
@@ -565,7 +583,11 @@ final class FormRest
             }
         }
         $token = wp_generate_password(32, false);
-        set_transient(self::fallbackKey($doc, $config->node, $token), ['errors' => $errors, 'values' => $values], self::FALLBACK_TTL);
+        set_transient(
+            self::fallbackKey($doc, $config->node, $token),
+            ['errors' => $errors, 'values' => $values, 'message' => $message],
+            self::FALLBACK_TTL,
+        );
 
         return $token;
     }
@@ -580,7 +602,7 @@ final class FormRest
     /**
      * Legge e cancella errori e valori del ritorno senza JS. Null se il token manca, non è valido, è scaduto
      * o è di un altro documento o modulo. Il transient si legge una volta sola.
-     * @return array{errors: array<string,string>, values: array<string,string|list<string>>}|null
+     * @return array{errors: array<string,string>, values: array<string,string|list<string>>, message: string}|null
      */
     public static function takeFallback(int $doc, string $node, string $token): ?array
     {
@@ -592,7 +614,11 @@ final class FormRest
         delete_transient($key);
 
         return is_array($data) && is_array($data['errors'] ?? null) && is_array($data['values'] ?? null)
-            ? ['errors' => $data['errors'], 'values' => $data['values']]
+            ? [
+                'errors' => $data['errors'],
+                'values' => $data['values'],
+                'message' => is_string($data['message'] ?? null) ? $data['message'] : '',
+            ]
             : null;
     }
 

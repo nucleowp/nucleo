@@ -44,7 +44,8 @@ final class FormActions
     }
 
     /**
-     * @return array{ok:bool, message:string, detail?:string} message vuoto se ok; detail (solo se non ok) è la causa dell'errore, per chi amministra
+     * @return array{ok:bool, message:string, detail?:string, errors?:array<string,string>, public?:bool} message vuoto se ok; public: il messaggio viene dall'azione; detail (solo se non ok) è la causa dell'errore, per chi amministra;
+     *         message non ok è il messaggio pubblico dell'azione component o l'etichetta di errore; errors sono i messaggi per campo
      */
     public static function run(FormSubmission $submission): array
     {
@@ -54,16 +55,33 @@ final class FormActions
             if (in_array($type, self::SKIPPED, true)) {
                 continue;
             }
-            $error = self::execute($submission, $action);
-            if ($error !== null) {
+            $failure = $type === 'component'
+                ? self::component($submission, $action)
+                : self::internal(self::execute($submission, $action));
+            if ($failure !== null) {
                 // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- dettaglio per l'amministratore, il visitatore vede un messaggio generico.
-                error_log(sprintf('[nucleo] form %s, action %s: %s', $config->node, $type, $error));
+                error_log(sprintf('[nucleo] form %s, action %s: %s', $config->node, $type, $failure['detail']));
 
-                return ['ok' => false, 'message' => $config->labels['error'], 'detail' => $error];
+                return [
+                    'ok' => false,
+                    'message' => $failure['message'] !== '' ? $failure['message'] : $config->labels['error'],
+                    'detail' => $failure['detail'],
+                    'errors' => $failure['errors'],
+                    'public' => $failure['message'] !== '' || $failure['errors'] !== [],
+                ];
             }
         }
 
         return ['ok' => true, 'message' => ''];
+    }
+
+    /**
+     * Guasto interno: nessun messaggio per il visitatore, solo il dettaglio.
+     * @return array{detail:string, message:string, errors:array<string,string>}|null
+     */
+    private static function internal(?string $error): ?array
+    {
+        return $error === null ? null : ['detail' => $error, 'message' => '', 'errors' => []];
     }
 
     private static function registerType(): void
@@ -107,7 +125,6 @@ final class FormActions
             'email' => self::email($submission, $action),
             'webhook' => self::webhook($submission, $action),
             'create-post' => self::createPost($submission, $action),
-            'component' => self::component($submission, $action),
             default => 'unknown action type',
         };
     }
@@ -115,13 +132,14 @@ final class FormActions
     /**
      * Azione component (livello 4): input validato contro inputSchema(), poi permitted(), poi run().
      * @param array<string,mixed> $action
+     * @return array{detail:string, message:string, errors:array<string,string>}|null null se l'azione è riuscita
      */
-    private static function component(FormSubmission $submission, array $action): ?string
+    private static function component(FormSubmission $submission, array $action): ?array
     {
         $name = self::text($action, 'name');
         $component = Components::instance()->action($name);
         if ($component === null) {
-            return 'component action not registered';
+            return self::internal('component action not registered');
         }
 
         $input = self::componentInput($submission, $action);
@@ -130,7 +148,7 @@ final class FormActions
             // L'errore finisce nel log e nel dettaglio per gli amministratori: il valore di una password non va mostrato.
             $secret = array_map(static fn (string $name): string => '/' . $name, array_keys($submission->secrets));
 
-            return (string) wp_json_encode(array_map(static function (ValidationError $e) use ($secret): array {
+            return self::internal((string) wp_json_encode(array_map(static function (ValidationError $e) use ($secret): array {
                 $error = $e->toArray();
                 $path = (string) ($error['path'] ?? '');
                 foreach ($secret as $prefix) {
@@ -140,7 +158,7 @@ final class FormActions
                 }
 
                 return $error;
-            }, $errors));
+            }, $errors)));
         }
 
         $context = new ActionContext(
@@ -151,11 +169,42 @@ final class FormActions
             get_current_user_id(),
         );
         if (!$component->permitted($input, $context)) {
-            return 'component action not permitted';
+            return self::internal('component action not permitted');
         }
         $result = $component->run($input, $context);
+        if ($result->ok) {
+            return null;
+        }
 
-        return $result->ok ? null : ($result->message !== '' ? $result->message : 'component action failed');
+        // Il messaggio e gli errori per campo sono per il visitatore; il dettaglio resta per chi amministra.
+        return [
+            'detail' => $result->message !== '' ? $result->message : 'component action failed',
+            'message' => $result->message,
+            'errors' => self::fieldErrors($submission, $result->fieldErrors),
+        ];
+    }
+
+    /**
+     * Errori per campo dell'azione che riguardano solo i campi visibili del modulo (non hidden né context), con messaggio di testo.
+     * @param array<string,mixed> $errors
+     * @return array<string,string>
+     */
+    private static function fieldErrors(FormSubmission $submission, array $errors): array
+    {
+        $visible = [];
+        foreach ($submission->config->fields as $field) {
+            if (!in_array($field['type'], ['hidden', 'context'], true)) {
+                $visible[(string) $field['name']] = true;
+            }
+        }
+        $kept = [];
+        foreach ($errors as $name => $message) {
+            if (is_string($message) && isset($visible[(string) $name])) {
+                $kept[(string) $name] = $message;
+            }
+        }
+
+        return $kept;
     }
 
     /**

@@ -84,7 +84,7 @@ final class SiteImporter
     private array $groups = [];
     /** @var array<string,string> "tipo|slug|lingua" → primo file che lo usa */
     private array $claimed = [];
-    /** @var array<string,array{id:int,items:list<array<mixed>>}> percorso di menus/*.json → ID del menu e voci */
+    /** @var array<string,array{id:int,items:list<array<mixed>>,action:?string}> percorso di menus/*.json → ID del menu, voci e 'created'/'updated' se il menu è nuovo o rinominato (null: decide il confronto delle voci) */
     private array $menus = [];
     /** @var ?array<string,mixed> il blocco "site" di site.json, se presente */
     private ?array $site = null;
@@ -96,6 +96,8 @@ final class SiteImporter
     private array $willPublish = [];
     /** @var array<string,true> simboli dei documenti e menu che il dry-run creerebbe */
     private array $planned = [];
+    /** @var array<string,string> "tipo:slug" di pagine e articoli che il dry-run salverebbe non pubblicati → stato */
+    private array $drafts = [];
     /** Il documento in esame cita un simbolo che esiste solo dopo l'import (dry-run). */
     private bool $usesPlanned = false;
     /** @var array<string,string> percorso → impronta del documento salvato: la nuova base di site.json */
@@ -339,7 +341,7 @@ final class SiteImporter
 
         // Le voci vanno dopo i documenti: pagine e articoli creati in questo import devono già esistere.
         foreach ($this->menus as $file => $menu) {
-            $this->menuItems($file, $menu['id'], $menu['items']);
+            $this->menuItems($file, $menu['id'], $menu['items'], $menu['action']);
         }
 
         if (isset($files['rules/assets.json'])) {
@@ -632,13 +634,22 @@ final class SiteImporter
             $list[] = $item;
         }
 
+        // Menu nuovo, o con un altro nome: il confronto delle voci non serve, il menu si aggiorna comunque.
+        $existing = get_term_by('slug', $slug, 'nav_menu');
+        $action = null;
+        if (!$existing instanceof WP_Term) {
+            $action = 'created';
+        } elseif ($existing->name !== $name) {
+            $action = 'updated';
+        }
+
         if ($this->dryRun) {
             // Un menu nuovo esiste solo dopo l'import: i documenti che lo citano non danno "simbolo non risolto".
             if (self::findMenu($slug) === null) {
                 $this->planned['menu:' . $slug] = true;
             }
             // Le voci si controllano dopo i documenti, come nel push vero.
-            $this->menus[$file] = ['id' => 0, 'items' => $list];
+            $this->menus[$file] = ['id' => $existing instanceof WP_Term ? (int) $existing->term_id : 0, 'items' => $list, 'action' => $action];
 
             return;
         }
@@ -650,20 +661,56 @@ final class SiteImporter
             return;
         }
 
-        $this->menus[$file] = ['id' => $id, 'items' => $list];
+        $this->menus[$file] = ['id' => $id, 'items' => $list, 'action' => $action];
     }
 
-    /** @param list<array<mixed>> $items */
-    private function menuItems(string $file, int $menuId, array $items): void
+    /**
+     * Voci del menu, dopo i documenti. Il confronto con il sito decide tra 'unchanged' (nessuna scrittura) e 'updated'.
+     * In dry-run si controllano solo le voci e si conta, senza scrivere.
+     * @param list<array<mixed>> $items
+     * @param ?string $action 'created' o 'updated' se il menu è nuovo o rinominato; null se decide il confronto delle voci
+     */
+    private function menuItems(string $file, int $menuId, array $items, ?string $action): void
     {
         $resolve = fn (string $type, string $slug): ?int => $this->resolvePost($type, $slug);
         // Dry-run: una pagina pianificata ha ID 0; il controllo delle voci vuole un ID positivo e non scrive nulla.
         $check = static fn (string $type, string $slug): ?int => ($id = $resolve($type, $slug)) === 0 ? PHP_INT_MAX : $id;
-        $done = $this->dryRun ? Menus::check($items, $check, array_keys($this->willPublish)) : Menus::replaceItems($menuId, $items, $resolve);
-        if ($done instanceof WP_Error) {
-            $code = (string) $done->get_error_code();
-            $this->fail($file, $done->get_error_message(), $code !== '' ? $code : 'error');
+        $incoming = Menus::itemsSignature(
+            $items,
+            $this->dryRun ? $check : $resolve,
+            $this->dryRun ? array_keys($this->willPublish) : [],
+            $this->drafts,
+        );
+        if ($incoming instanceof WP_Error) {
+            $code = (string) $incoming->get_error_code();
+            $this->fail($file, $incoming->get_error_message(), $code !== '' ? $code : 'error');
+
+            return;
         }
+
+        $action ??= Menus::currentSignature($menuId) === $incoming ? 'unchanged' : 'updated';
+        if ($action === 'unchanged') {
+            $this->unchanged++;
+
+            return;
+        }
+
+        if (!$this->dryRun) {
+            $done = Menus::replaceItems($menuId, $items, $resolve);
+            if ($done instanceof WP_Error) {
+                $code = (string) $done->get_error_code();
+                $this->fail($file, $done->get_error_message(), $code !== '' ? $code : 'error');
+
+                return;
+            }
+        }
+
+        if ($action === 'created') {
+            $this->created++;
+        } else {
+            $this->updated++;
+        }
+        $this->changes[] = ['file' => $file, 'action' => $action];
     }
 
     /**
@@ -851,6 +898,8 @@ final class SiteImporter
                     $this->planned[$symbol] = true;
                     if (($entry['item']['status'] ?? null) === 'publish') {
                         $this->willPublish[$symbol] = true;
+                    } elseif (in_array($type, ['page', 'post'], true)) {
+                        $this->drafts[$symbol] = (string) ($entry['item']['status'] ?? 'draft');
                     }
                 }
             }
@@ -1175,7 +1224,7 @@ final class SiteImporter
             // Il riferimento a un documento creato da questo stesso import non esiste ancora: il file non si valida.
             /* translators: %s: path of the site file, e.g. pages/home.json. */
             $this->warn($file, sprintf(__('Not validated in the dry-run: %s links to content that this same push creates. The real push validates it.', 'nucleo'), $file));
-            $this->countPlanned($existing, $postType, $slug, $status === 'publish', $parentPath, $lang);
+            $this->countPlanned($existing, $postType, $slug, $status === 'publish', $parentPath, $lang, $status);
             $this->changes[] = ['file' => $file, 'action' => $existing === null ? 'created' : 'updated'];
             if ($postType === 'nucleo_section') {
                 Services::documents()->plan($slug, $doc, $existing ?? 0);
@@ -1195,7 +1244,7 @@ final class SiteImporter
 
         $this->changes[] = ['file' => $file, 'action' => $existing === null ? 'created' : 'updated'];
         if ($this->dryRun) {
-            $this->countPlanned($existing, $postType, $slug, $status === 'publish', $parentPath, $lang);
+            $this->countPlanned($existing, $postType, $slug, $status === 'publish', $parentPath, $lang, $status);
 
             return;
         }
@@ -1279,7 +1328,7 @@ final class SiteImporter
      * Dry-run: conta il documento e ne registra il simbolo, così i documenti successivi lo trovano.
      * Una pagina figlia vale anche col percorso ("azienda/controllo-qualita"), come nelle voci dei menu.
      */
-    private function countPlanned(?int $existing, string $postType, string $slug, bool $publish, string $parentPath = '', mixed $lang = null): void
+    private function countPlanned(?int $existing, string $postType, string $slug, bool $publish, string $parentPath = '', mixed $lang = null, ?string $status = 'publish'): void
     {
         $existing === null ? $this->created++ : $this->updated++;
         $symbols = [self::symbolOf($postType, $slug)];
@@ -1291,6 +1340,9 @@ final class SiteImporter
         foreach (array_unique(array_filter($symbols)) as $symbol) {
             if ($publish) {
                 $this->willPublish[$symbol] = true;
+            } elseif (in_array($postType, ['page', 'post'], true)) {
+                // Pagina o articolo non pubblicato: il menu che lo cita dice lo stato, come nel push vero.
+                $this->drafts[$symbol] = $status ?? 'draft';
             }
             if ($existing === null) {
                 $this->planned[$symbol] = true;

@@ -18,6 +18,7 @@ use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Collection\CollectionState;
 use Nucleo\Runtime\Collection\CollectionView;
 use Nucleo\Runtime\Collection\Where;
+use Nucleo\Schema\JsonSchemaValidator;
 use Nucleo\Schema\ValidationError;
 
 /**
@@ -28,6 +29,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
 {
     private const CARD = 'nc/collection-card';
     private const EMPTY = 'nc/collection-empty';
+    private const HEADER = 'nc/collection-header';
     private const COUNT = 'nc/collection-count';
     private const RESET = 'nc/collection-reset';
     private const PICK_UI = ['pills', 'select', 'checkboxes', 'dropdown'];
@@ -66,6 +68,10 @@ final class CollectionRenderer implements Renderer, NodeValidator
         $emptyNode = $this->child($node, self::EMPTY);
         $empty = $emptyNode === null ? '' : $ctx->renderChildren($emptyNode);
 
+        // L'intestazione è resa una volta sola e non si aggiorna con il REST.
+        $headerNode = $this->child($node, self::HEADER);
+        $header = $headerNode === null ? '' : $ctx->renderChildren($headerNode);
+
         // Solo i testi del documento: i predefiniti si traducono a ogni richiesta in CollectionView.
         $labels = [];
         foreach (self::LABELS as $key => $field) {
@@ -95,6 +101,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
             'config' => $config->toArray(),
             'template' => $template,
             'empty' => $empty,
+            'header' => $header,
             'count' => $count,
             'reset' => $reset,
             'countClass' => $countClass,
@@ -131,6 +138,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
                 $errors = array_merge(
                     $errors,
                     $this->paramErrors(self::items($settings['filters'] ?? null), $dataSource->schema()['params'], $path),
+                    $this->paramsErrors($settings['params'] ?? null, $dataSource->schema()['params'], $path),
                 );
             }
         } elseif ($source === 'terms') {
@@ -171,6 +179,16 @@ final class CollectionRenderer implements Renderer, NodeValidator
                     $this->sortErrors(self::items($settings['sorts'] ?? null), $fieldTypes, $path),
                 );
             }
+        }
+
+        if ($source !== 'component' && ($settings['params'] ?? null) !== null) {
+            $errors[] = $this->error(
+                "$path/settings/params",
+                __('params are only allowed with source component', 'nucleo'),
+                $settings['params'],
+                __('remove params, or use source component', 'nucleo'),
+                'params_not_allowed',
+            );
         }
 
         return array_merge($errors, $this->childErrors($children, $path, $source === 'terms'));
@@ -279,9 +297,10 @@ final class CollectionRenderer implements Renderer, NodeValidator
             } elseif ($type === 'field') {
                 $field = $filter['field'] ?? null;
                 $fieldType = is_string($field) ? ($fieldTypes[$field] ?? null) : null;
-                if (!in_array($fieldType, array_merge(self::PICK_TYPES, self::RANGE_TYPES), true)) {
+                // La relazione si filtra come una scelta: stessi ui del select.
+                if (!in_array($fieldType, array_merge(self::PICK_TYPES, self::RANGE_TYPES, ['relation']), true)) {
                     $errors[] = $this->unknownField("$base/field", $field);
-                } elseif (in_array($fieldType, self::PICK_TYPES, true)) {
+                } elseif (in_array($fieldType, array_merge(self::PICK_TYPES, ['relation']), true)) {
                     if (!in_array($ui, self::PICK_UI, true)) {
                         $errors[] = $this->badUi("$base/ui", $ui, self::PICK_UI);
                     }
@@ -329,6 +348,50 @@ final class CollectionRenderer implements Renderer, NodeValidator
                     $errors[] = $this->unknownField("$path/settings/filters/$i/param", $param);
                     break;
                 }
+            }
+        }
+
+        return $errors;
+    }
+
+    /**
+     * settings.params della sorgente component: ogni chiave deve esistere in schema()['params'] e il valore
+     * deve rispettare il suo schema (scalare o lista di scalari).
+     * @param array<string,mixed> $params
+     * @return list<ValidationError>
+     */
+    private function paramsErrors(mixed $values, array $params, string $path): array
+    {
+        if ($values === null) {
+            return [];
+        }
+        if (!is_array($values) || (array_is_list($values) && $values !== [])) {
+            return [$this->error(
+                "$path/settings/params",
+                __('params must be an object of param values', 'nucleo'),
+                $values,
+                __('use an object with the keys of schema params of the source', 'nucleo'),
+                'invalid_param',
+            )];
+        }
+
+        $validator = new JsonSchemaValidator();
+        $errors = [];
+        foreach ($values as $key => $value) {
+            $base = "$path/settings/params/$key";
+            $def = is_string($key) ? ($params[$key] ?? null) : null;
+            if (!is_array($def)) {
+                $errors[] = $this->unknownField($base, $key);
+                continue;
+            }
+            foreach ($validator->validate($value, $def) as $error) {
+                $errors[] = $this->error(
+                    $base,
+                    $error->message,
+                    $value,
+                    __('use a value valid for the param schema of the source', 'nucleo'),
+                    'invalid_param',
+                );
             }
         }
 
@@ -419,6 +482,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
     {
         $errors = [];
         $cards = [];
+        $headers = 0;
         foreach ($children as $i => $child) {
             if (!is_array($child)) {
                 continue;
@@ -426,9 +490,12 @@ final class CollectionRenderer implements Renderer, NodeValidator
             if (($child['type'] ?? null) === self::CARD) {
                 $cards[] = $i;
             }
+            if (($child['type'] ?? null) === self::HEADER) {
+                $headers++;
+            }
             // Le parti della collezione sono lette come dati e mai compilate: una condizione su di loro sarebbe ignorata.
             $when = $child['visibility']['when'] ?? null;
-            if (in_array($child['type'] ?? null, [self::CARD, self::EMPTY, self::COUNT, self::RESET], true) && is_array($when) && $when !== []) {
+            if (in_array($child['type'] ?? null, [self::CARD, self::EMPTY, self::HEADER, self::COUNT, self::RESET], true) && is_array($when) && $when !== []) {
                 $errors[] = $this->error(
                     "$path/children/$i/visibility/when",
                     __('collection parts do not take visibility conditions: the collection is cached and shared by every visitor', 'nucleo'),
@@ -445,6 +512,15 @@ final class CollectionRenderer implements Renderer, NodeValidator
                 count($cards),
                 __('add one nc/collection-card child with one node inside', 'nucleo'),
                 'card_missing',
+            );
+        }
+        if ($headers > 1) {
+            $errors[] = $this->error(
+                "$path/children",
+                __('nc/collection accepts one header: nc/collection-header', 'nucleo'),
+                $headers,
+                __('keep one nc/collection-header child and move the rest of the text into it', 'nucleo'),
+                'header_duplicate',
             );
         }
         if ($cards === []) {

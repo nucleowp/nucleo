@@ -29,6 +29,7 @@
     "parent": { "type": "string", "default": "", "description": "Source terms: empty for all terms, \"0\" for the top level, or the slug of a term for its direct children." },
     "hideEmpty": { "type": "boolean", "default": true, "description": "Source terms: hide the terms with no posts." },
     "cardSize": { "type": "string", "enum": ["auto", "small"], "default": "auto", "description": "Every source: small sets a narrower minimum column width of the grid (9rem instead of 16rem)." },
+    "params": { "type": "object", "description": "Source component only: values of the params of the component schema, scalars or arrays of scalars. Other sources: not allowed." },
     "perPage": { "type": "integer", "minimum": 1, "maximum": 48, "default": 12 },
     "orderby": { "type": "string", "description": "Default posts: date. Default terms: name. Terms accept name, slug, count or field:<key>; posts accept date, title, menu_order or field:<key>." },
     "order": { "type": "string", "enum": ["asc", "desc"], "description": "Default posts: desc. Default terms: asc." },
@@ -97,7 +98,12 @@
     "visibility": true,
     "bind": []
   },
-  "children": ["nc/collection-count", "nc/collection-reset", "nc/collection-card", "nc/collection-empty"],
+  "parts": {
+    "filter": " .nc-collection__filter",
+    "search": " .nc-collection__search",
+    "header": " .nc-collection__header"
+  },
+  "children": ["nc/collection-count", "nc/collection-reset", "nc/collection-card", "nc/collection-empty", "nc/collection-header"],
   "parents": null,
   "deps": ["query:{settings.postType}"],
   "assets": {

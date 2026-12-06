@@ -72,12 +72,39 @@ final class Menus
      * @param list<array<mixed>> $items
      * @param callable(string,string):?int $resolve ($tipo di post, $slug) → ID del post o null
      * @param list<string> $planned termini che lo stesso push crea ("term:<tassonomia>/<slug>"): valgono come trovati
+     * @param array<string,string> $drafts "<tipo>:<slug>" → stato delle pagine e articoli che lo stesso push salva non pubblicati
      */
-    public static function check(array $items, callable $resolve, array $planned = []): true|\WP_Error
+    public static function check(array $items, callable $resolve, array $planned = [], array $drafts = []): true|\WP_Error
     {
-        $prepared = self::prepare($items, $resolve, $planned);
+        $prepared = self::prepare($items, $resolve, $planned, $drafts);
 
         return $prepared instanceof \WP_Error ? $prepared : true;
+    }
+
+    /**
+     * Impronta delle voci in ingresso, risolte come in replaceItems: uguale a currentSignature() se il menu non cambia.
+     * @param list<array<mixed>> $items
+     * @param callable(string,string):?int $resolve
+     * @param list<string> $planned
+     * @param array<string,string> $drafts
+     * @return string|\WP_Error
+     */
+    public static function itemsSignature(array $items, callable $resolve, array $planned = [], array $drafts = []): string|\WP_Error
+    {
+        $prepared = self::prepare($items, $resolve, $planned, $drafts);
+
+        return is_wp_error($prepared) ? $prepared : sha1((string) wp_json_encode($prepared));
+    }
+
+    /** Impronta delle voci del menu sul sito, nella forma di itemsSignature(). */
+    public static function currentSignature(int $menuId): string
+    {
+        $rows = [];
+        foreach (wp_get_nav_menu_items($menuId, ['post_status' => 'any']) ?: [] as $item) {
+            $rows[] = get_object_vars($item);
+        }
+
+        return sha1((string) wp_json_encode(self::currentNodes($rows, 0)));
     }
 
     /**
@@ -194,9 +221,10 @@ final class Menus
      * @param array<mixed> $items
      * @param callable(string,string):?int $resolve
      * @param list<string> $planned
+     * @param array<string,string> $drafts
      * @return list<array<string,mixed>>|\WP_Error
      */
-    private static function prepare(array $items, callable $resolve, array $planned = []): array|\WP_Error
+    private static function prepare(array $items, callable $resolve, array $planned = [], array $drafts = []): array|\WP_Error
     {
         $out = [];
         foreach ($items as $item) {
@@ -216,13 +244,13 @@ final class Menus
                 $slug = (string) ($item[$type] ?? '');
                 $id = $resolve($type, $slug);
                 if ($id === null || $id <= 0) {
-                    return new \WP_Error('menu_target_missing', sprintf(/* translators: %s: slug of the page or post */ __('Page or post not found: %s', 'nucleo'), $slug));
+                    return self::missingTarget($type, $slug, $drafts);
                 }
                 $node = ['label' => $label, 'type' => 'post_type', 'object' => $type, 'objectId' => $id, 'url' => '', 'children' => []];
             }
 
             if (!empty($item['children'])) {
-                $children = self::prepare(is_array($item['children']) ? $item['children'] : [], $resolve, $planned);
+                $children = self::prepare(is_array($item['children']) ? $item['children'] : [], $resolve, $planned, $drafts);
                 if (is_wp_error($children)) {
                     return $children;
                 }
@@ -290,6 +318,49 @@ final class Menus
     private static function missingRef(string $ref): \WP_Error
     {
         return new \WP_Error('menu_target_missing', sprintf(/* translators: %s: menu item reference, e.g. term:category/news */ __('Menu target not found: %s', 'nucleo'), $ref));
+    }
+
+    /**
+     * Pagina o articolo non trovato tra i pubblicati: se esiste con un altro stato (nel sito o non pubblicato in questo push), lo dice.
+     * @param array<string,string> $drafts
+     */
+    private static function missingTarget(string $type, string $slug, array $drafts): \WP_Error
+    {
+        $status = $drafts[$type . ':' . $slug] ?? null;
+        if ($status === null) {
+            $post = get_page_by_path($slug, OBJECT, $type);
+            $status = $post instanceof \WP_Post ? $post->post_status : null;
+        }
+        if ($status !== null) {
+            return new \WP_Error('menu_target_missing', sprintf(/* translators: 1: post status, 2: slug of the page or post */ __('The page exists but is not published (status: %1$s): %2$s', 'nucleo'), $status, $slug));
+        }
+
+        return new \WP_Error('menu_target_missing', sprintf(/* translators: %s: slug of the page or post */ __('Page or post not found: %s', 'nucleo'), $slug));
+    }
+
+    /**
+     * Voci figlie di $parentDbId nella forma di prepare(): solo le proprietà che l'import scrive.
+     * @param list<array<string,mixed>> $rows proprietà delle voci di wp_get_nav_menu_items()
+     * @return list<array<string,mixed>>
+     */
+    private static function currentNodes(array $rows, int $parentDbId): array
+    {
+        $nodes = [];
+        foreach ($rows as $row) {
+            if ((int) ($row['menu_item_parent'] ?? 0) !== $parentDbId) {
+                continue;
+            }
+            $type = (string) ($row['type'] ?? '');
+            $nodes[] = [
+                'label' => (string) ($row['title'] ?? ''),
+                'type' => $type,
+                'object' => (string) ($row['object'] ?? ''),
+                'objectId' => (int) ($row['object_id'] ?? 0),
+                'url' => $type === 'custom' ? (string) ($row['url'] ?? '') : '',
+                'children' => self::currentNodes($rows, (int) ($row['ID'] ?? 0)),
+            ];
+        }
+        return $nodes;
     }
 
     /** @param array<mixed> $nodes nodi preparati da prepare() */

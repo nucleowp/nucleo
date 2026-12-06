@@ -52,6 +52,10 @@ final class BlockTexts
                 'title' => __('Collection empty state', 'nucleo'),
                 'description' => __('Content shown when no post matches: child of nc/collection (shows nothing without it) or of nc/query (rendered as <div class="nc-query__empty">, the node style applies to it). Only inside nc/collection or nc/query.', 'nucleo'),
             ],
+            'nc/collection-header' => [
+                'title' => __('Collection header', 'nucleo'),
+                'description' => __('Header of the collection, shown between the filters and the results: child of nc/collection, at most one. Rendered once, not refreshed when the visitor filters. Only inside nc/collection.', 'nucleo'),
+            ],
             'nc/collection-reset' => [
                 'title' => __('Collection reset', 'nucleo'),
                 'description' => __('Link that clears the filters of a nc/collection. Only inside nc/collection.', 'nucleo'),
@@ -167,6 +171,10 @@ final class BlockTexts
             'nc/spacer' => [
                 'title' => __('Spacing', 'nucleo'),
                 'description' => __('Empty vertical space between two blocks.', 'nucleo'),
+            ],
+            'nc/tab-item' => [
+                'title' => __('Tab item', 'nucleo'),
+                'description' => __('Panel of nc/tabs: the title is the tab button, the children are the panel.', 'nucleo'),
             ],
             'nc/tabs' => [
                 'title' => __('Tabs', 'nucleo'),

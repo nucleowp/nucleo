@@ -19,7 +19,7 @@ use Nucleo\Tokens\TokenSet;
  * Compone le pagine (layout, contenuto, globali) in un unico albero semantico.
  * Legge la sezione `semantics` dei manifest; non produce né analizza HTML.
  *
- * @phpstan-type HeadingEntry array{doc:string,id:string,level:int,text:string,visible:array<string,bool>}
+ * @phpstan-type HeadingEntry array{doc:string,id:string,level:int,text:string,visible:array<string,bool>,when:list<string>}
  * @phpstan-type ImageEntry array{doc:string,id:string,src:string,alt:string|null,decorative:bool,lazy:bool,lcp:bool}
  * @phpstan-type LinkEntry array{doc:string,id:string,href:string,text:string,ariaLabel:string|null}
  * @phpstan-type PairEntry array{doc:string,id:string,breakpoint:string,fg:string,bg:string,large:bool,graphic:bool}
@@ -224,8 +224,9 @@ final class PageComposer
      * @param array<string,string> $inheritedBg sfondo degli antenati, per breakpoint
      * @param Acc $acc
      * @param array<string,bool> $inheritedVisible visibilità degli antenati, per breakpoint
+     * @param list<string> $inheritedWhen visibility.when degli antenati
      */
-    private function walk(string $doc, array $node, array $inheritedBg, array &$acc, array $inheritedVisible = []): void
+    private function walk(string $doc, array $node, array $inheritedBg, array &$acc, array $inheritedVisible = [], array $inheritedWhen = []): void
     {
         $id = is_string($node['id'] ?? null) ? $node['id'] : '';
         $type = is_string($node['type'] ?? null) ? $node['type'] : '';
@@ -246,6 +247,9 @@ final class PageComposer
         /** @var array<string,mixed> $flat */
         $acc['nodes'][] = ['doc' => $doc, 'id' => $id, 'type' => $type, 'node' => $flat, 'visible' => $visible];
 
+        // visibility.when del nodo e di tutti gli antenati: un heading esiste solo dove tutte le condizioni valgono.
+        $whenAll = [...$inheritedWhen, ...self::whenConditions($node)];
+
         $level = null;
         if (isset($semantics['heading']) && is_array($semantics['heading'])) {
             $h = $semantics['heading'];
@@ -258,6 +262,7 @@ final class PageComposer
                     'level' => $raw,
                     'text' => self::text(self::field($node, $h['textFrom'] ?? null)),
                     'visible' => self::visibleMap($node),
+                    'when' => $whenAll,
                 ];
             }
         }
@@ -369,7 +374,7 @@ final class PageComposer
         if (is_array($children)) {
             foreach ($children as $child) {
                 if (is_array($child)) {
-                    $this->walk($doc, $child, $bgs, $acc, $visible);
+                    $this->walk($doc, $child, $bgs, $acc, $visible, $whenAll);
                 }
             }
         }
