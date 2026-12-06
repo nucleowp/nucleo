@@ -16,6 +16,8 @@ final class CollectionRest
     private const REST_NAMESPACE = 'nucleo/v1';
     private const ROUTE = '/collection/(?P<doc>\d+)/(?P<node>[a-z0-9]+)';
     private const CACHE_CONTROL = 'public, max-age=60';
+    /** Sorgente perUser: la risposta dipende dall'utente, mai in cache né nel browser né nei proxy. */
+    private const PER_USER_CACHE_CONTROL = 'private, no-store';
 
     /**
      * Lista pubblica in sola lettura: restituisce solo contenuti pubblicati della collezione del documento, con un
@@ -84,7 +86,7 @@ final class CollectionRest
             ];
         });
         $response = new \WP_REST_Response($body);
-        $response->header('Cache-Control', self::CACHE_CONTROL);
+        $response->header('Cache-Control', CollectionQuery::perUser($config) ? self::PER_USER_CACHE_CONTROL : self::CACHE_CONTROL);
 
         return $response;
     }

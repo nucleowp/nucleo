@@ -126,7 +126,7 @@ final class Gaps
             }
 
             $gap['sent'] = $sent['status'];
-            if ($sent['status'] === 'failed') {
+            if (in_array($sent['status'], ['failed', 'not_activated'], true)) {
                 // L'esponente si ferma a 5: oltre, il ritardo è comunque al massimo e così non si va in overflow.
                 $gap['attempts']++;
                 $gap['next'] = time() + min(self::RETRY_BASE * 2 ** min($gap['attempts'] - 1, 5), self::RETRY_MAX);
@@ -155,7 +155,7 @@ final class Gaps
         $due = [];
         foreach (self::stored() as $gap) {
             if (
-                in_array($gap['sent'], [null, 'failed', 'rate_limited'], true)
+                in_array($gap['sent'], [null, 'failed', 'rate_limited', 'not_activated'], true)
                 && $gap['issue'] === null
                 && $gap['attempts'] < self::MAX_ATTEMPTS
                 && $gap['next'] <= $now

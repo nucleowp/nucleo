@@ -31,6 +31,21 @@ final class CollectionSlot implements DynamicRenderer
             : null;
         $page = CollectionCache::page($doc, $config, $state, $template, $context);
 
-        return CollectionView::render($data, $config, $state, $page, $doc, $context);
+        $html = CollectionView::render($data, $config, $state, $page, $doc, $context);
+        if (!CollectionQuery::perUser($config) || !is_user_logged_in()) {
+            return $html;
+        }
+
+        // Sorgente perUser con utente collegato: la pagina non va in cache, e la radice porta il nonce REST per view.js.
+        if (!defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
+            define('DONOTCACHEPAGE', true);
+        }
+        $pos = strpos($html, ' data-nc-collection="');
+        if ($pos === false) {
+            return $html;
+        }
+
+        return substr_replace($html, ' data-rest-nonce="' . esc_attr(wp_create_nonce('wp_rest')) . '"', $pos, 0);
     }
 }

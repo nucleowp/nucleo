@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.29
+Stable tag: 0.5.30
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,16 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.30 =
+
+* New: The password field of nc/native-form, with a minimum length and a "Repeat password" check. The value reaches only component actions: never saved entries, emails, webhooks or logs.
+* New: settings.audience loggedIn shows a form only to logged-in users and rejects anonymous submissions. Component actions receive the id of the submitting user.
+* New: Form fields are prefilled from the logged-in user's data with prefill: user.<field>, and context fields read user.<field> on submit.
+* New: A component source with perUser in its schema gives nc/collection a list for each logged-in user, with a separate cache and responses the browser does not store.
+* New: settings.separator of nc/breadcrumbs chooses the separator, which can be styled with the separator part.
+* Fixed: nucleo/catalog-get reports the supports.bind keys the validator really accepts.
+* Fixed: gap-report explains how to reactivate the license when the site address has changed, instead of saying the server cannot be reached.
 
 = 0.5.29 =
 

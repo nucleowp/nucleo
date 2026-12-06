@@ -66,6 +66,9 @@ final class FormValidator
                 continue;
             }
             $error = self::checkText($field, $text, $messages);
+            if ($error === null && $type === 'password' && $field['match'] !== '') {
+                $error = self::scalar($input[$field['match']] ?? null, 'password') === $text ? null : $messages['passwordMatch'];
+            }
             if ($error === null) {
                 $values[$name] = $text;
             } else {
@@ -112,6 +115,7 @@ final class FormValidator
             'select', 'radio' => in_array($value, self::optionValues($field), true)
                 ? null
                 : $messages['choice'],
+            'password' => mb_strlen($value) < $field['minLength'] ? $messages['passwordShort'] : null,
             'checkbox', 'consent' => $value === '1' ? null : $messages['invalid'],
             default => null,
         };
@@ -225,6 +229,10 @@ final class FormValidator
         }
         if (!is_scalar($raw)) {
             return '';
+        }
+        // La password non si sanifica né si rifila: il confronto con l'altro campo è esatto.
+        if ($type === 'password') {
+            return (string) $raw;
         }
         $text = (string) $raw;
 

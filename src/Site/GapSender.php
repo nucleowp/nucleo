@@ -33,7 +33,7 @@ final class GapSender
         }
 
         Gaps::markSent($need, $block, $result);
-        if (in_array($result['status'], ['failed', 'rate_limited'], true) && !wp_next_scheduled(self::CRON)) {
+        if (in_array($result['status'], ['failed', 'rate_limited', 'not_activated'], true) && !wp_next_scheduled(self::CRON)) {
             wp_schedule_single_event(time() + HOUR_IN_SECONDS, self::CRON);
         }
 

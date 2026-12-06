@@ -7,6 +7,7 @@ namespace Nucleo\Forms;
 defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\RateLimiter;
+use Nucleo\Bindings\BindingResolver;
 use Nucleo\Compiler\ContentLocale;
 use Nucleo\Compiler\LinkRefs;
 use Nucleo\Compiler\LinkTargets;
@@ -127,6 +128,14 @@ final class FormRest
             ]);
         }
 
+        if ($config->audience === 'loggedIn' && get_current_user_id() === 0) {
+            return self::answer($request, $params, $node, 401, [
+                'ok' => false,
+                'code' => 'login_required',
+                'message' => $config->labels['error'],
+            ]);
+        }
+
         // Verifica del codice a metà modulo (passo con "step").
         $step = $config->otpStep();
         $otp = $config->otp();
@@ -136,6 +145,14 @@ final class FormRest
                 'ok' => false,
                 'code' => 'invalid',
                 'message' => $config->labels['error'],
+            ]);
+        }
+        // La password non passa per il ticket del codice: con un passo OTP il modulo non si invia.
+        if ($otp !== null && self::hasPassword($config)) {
+            return self::answer($request, $params, $node, 422, [
+                'ok' => false,
+                'code' => 'invalid',
+                'message' => 'Password fields cannot be used with an OTP step.',
             ]);
         }
 
@@ -190,12 +207,18 @@ final class FormRest
         }
 
         $values = $checked['values'];
+        $secrets = [];
         foreach ($config->fields as $field) {
             if ($field['type'] === 'context') {
                 $values[$field['name']] = self::contextValue($context, (string) $field['from']);
             }
+            // Le password non entrano nei valori salvati, nelle email e nei webhook: solo alle azioni component.
+            if ($field['type'] === 'password' && is_string($values[$field['name']] ?? null)) {
+                $secrets[$field['name']] = $values[$field['name']];
+                unset($values[$field['name']]);
+            }
         }
-        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values));
+        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values), $secrets);
 
         if ($otp !== null) {
             $field = is_string($otp['field'] ?? null) ? $otp['field'] : '';
@@ -519,7 +542,7 @@ final class FormRest
 
     /**
      * Errori e valori inviati di un invio non valido senza JS, nel transient legato a documento e nodo. Restituisce il
-     * token per nc_back, o '' se la risposta è JSON. I valori di hidden, context e consent non tornano nel modulo.
+     * token per nc_back, o '' se la risposta è JSON. I valori di hidden, context, consent e password non tornano nel modulo.
      * @param array<string,mixed> $params
      * @param array<string,string> $errors
      */
@@ -532,7 +555,7 @@ final class FormRest
         foreach ($config->fields as $field) {
             $name = (string) $field['name'];
             $value = $params[$name] ?? null;
-            if (in_array($field['type'], ['hidden', 'context', 'consent'], true) || $value === null) {
+            if (in_array($field['type'], ['hidden', 'context', 'consent', 'password'], true) || $value === null) {
                 continue;
             }
             if (is_string($value)) {
@@ -622,9 +645,27 @@ final class FormRest
         return $post instanceof \WP_Post && $post->post_status === 'publish' ? $post : null;
     }
 
-    /** Valore di un campo context: id, titolo o link del post di contesto; vuoto senza contesto. */
+    /** Il modulo ha almeno un campo password. */
+    private static function hasPassword(FormConfig $config): bool
+    {
+        foreach ($config->fields as $field) {
+            if ($field['type'] === 'password') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Valore di un campo context: id, titolo o link del post di contesto, campo "user.<campo>" dell'utente collegato
+     * (vuoto se anonimo); vuoto senza contesto.
+     */
     private static function contextValue(?\WP_Post $context, string $from): string
     {
+        if (str_starts_with($from, 'user.')) {
+            return BindingResolver::value('user', substr($from, 5), 0) ?? '';
+        }
         if ($context === null) {
             return '';
         }

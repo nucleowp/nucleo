@@ -14,6 +14,7 @@ final class FormSubmission
     /**
      * @param array<string,string|list<string>> $values
      * @param array<string,array{text:string,at:string}> $consents prova per campo consent accettato: testo e data
+     * @param array<string,string> $secrets valori dei campi password (nome => testo): solo alle azioni component
      */
     public function __construct(
         public readonly int $doc,
@@ -22,6 +23,7 @@ final class FormSubmission
         public readonly ?WP_Post $context,
         public readonly string $ip,
         public readonly array $consents = [],
+        public readonly array $secrets = [],
     ) {
     }
 

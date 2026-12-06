@@ -127,7 +127,20 @@ final class FormActions
         $input = self::componentInput($submission, $action);
         $errors = (new JsonSchemaValidator())->validate($input, $component->inputSchema());
         if ($errors !== []) {
-            return (string) wp_json_encode(array_map(static fn (ValidationError $e): array => $e->toArray(), $errors));
+            // L'errore finisce nel log e nel dettaglio per gli amministratori: il valore di una password non va mostrato.
+            $secret = array_map(static fn (string $name): string => '/' . $name, array_keys($submission->secrets));
+
+            return (string) wp_json_encode(array_map(static function (ValidationError $e) use ($secret): array {
+                $error = $e->toArray();
+                $path = (string) ($error['path'] ?? '');
+                foreach ($secret as $prefix) {
+                    if ($path === $prefix || str_starts_with($path, $prefix . '/')) {
+                        unset($error['got']);
+                    }
+                }
+
+                return $error;
+            }, $errors));
         }
 
         $context = new ActionContext(
@@ -135,6 +148,7 @@ final class FormActions
             (int) $submission->doc,
             $submission->context === null ? 0 : $submission->context->ID,
             $submission->ip,
+            get_current_user_id(),
         );
         if (!$component->permitted($input, $context)) {
             return 'component action not permitted';
@@ -145,14 +159,14 @@ final class FormActions
     }
 
     /**
-     * Con action.input: le stringhe passano da fill(). Senza input: tutti i valori dei campi.
+     * Con action.input: le stringhe passano da fill(). Senza input: tutti i valori dei campi e le password.
      * @param array<string,mixed> $action
      * @return array<string,mixed>
      */
     private static function componentInput(FormSubmission $submission, array $action): array
     {
         if (!isset($action['input']) || !is_array($action['input'])) {
-            return $submission->values;
+            return array_merge($submission->values, $submission->secrets);
         }
         $input = [];
         foreach ($action['input'] as $key => $template) {

@@ -4,7 +4,7 @@
   "title": "Breadcrumbs",
   "category": "navigation",
   "description": "Navigation path: Home, optional parent or post type archive, taxonomy term, post ancestors, current page. Uses Yoast or Rank Math if active, otherwise an internal generator. Dynamic.",
-  "aiHints": "Place it below the header in single and archive layouts. Set parent to point the trail to a page (for example a products page) instead of the post type archive. Set taxonomy to show the first term of the post with its parent terms. Its parts for style.parts are list, item, link and current, for example style.parts.current.fontWeight 600.",
+  "aiHints": "Place it below the header in single and archive layouts. Set parent to point the trail to a page (for example a products page) instead of the post type archive. Set taxonomy to show the first term of the post with its parent terms. Set separator to change the sign between the items, for example a slash; it is not read aloud and does not apply when Yoast or Rank Math draw the trail. Its parts for style.parts are list, item, link, current and separator, for example style.parts.current.fontWeight 600 or style.parts.separator.color.",
   "content": {},
   "settings": {
     "homeLabel": {
@@ -25,6 +25,11 @@
     "taxonomy": {
       "type": "string",
       "default": ""
+    },
+    "separator": {
+      "type": "string",
+      "default": "\u203a",
+      "maxLength": 20
     }
   },
   "supports": {
@@ -37,7 +42,8 @@
     "list": " ol",
     "item": " li",
     "link": " a",
-    "current": " [aria-current=\"page\"]"
+    "current": " [aria-current=\"page\"]",
+    "separator": " li + li::before"
   },
   "children": false,
   "parents": null,

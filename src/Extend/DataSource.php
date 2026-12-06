@@ -21,7 +21,9 @@ interface DataSource
      * params: chiave → JSON Schema del parametro (string, integer, number, boolean; enum per le opzioni).
      * fields: chiave → {type, label} dei campi di ogni elemento, letti dalla scheda con la sorgente "item".
      * ttl (facoltativo): secondi di cache dei risultati; 0 = niente cache; senza valore 300.
-     * @return array{params: array<string,array<string,mixed>>, fields: array<string,array{type:string,label:string}>, ttl?: int}
+     * perUser (facoltativo): i risultati dipendono dall'utente collegato. Cache separata per utente, nessuna cache
+     * nel browser, e un visitatore anonimo riceve un elenco vuoto senza chiamare read().
+     * @return array{params: array<string,array<string,mixed>>, fields: array<string,array{type:string,label:string}>, ttl?: int, perUser?: bool}
      */
     public function schema(): array;
 

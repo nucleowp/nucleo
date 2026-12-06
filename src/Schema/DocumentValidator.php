@@ -175,6 +175,21 @@ final class DocumentValidator
     }
 
     /**
+     * Chiavi che un nodo del blocco può legare in bind: content.<nome> e settings.<nome> del manifest.
+     * nucleo/catalog-get le restituisce in supports.bind.
+     * @return list<string>
+     */
+    public static function bindKeys(Manifest $manifest): array
+    {
+        $content = array_keys($manifest->content);
+
+        return array_merge(
+            array_map(static fn (string $k): string => "content.$k", array_map('strval', $content)),
+            array_map(static fn (string $k): string => "settings.$k", array_map('strval', array_keys($manifest->settings))),
+        );
+    }
+
+    /**
      * Chiavi di bind: content.<nome> o settings.<nome> dichiarati dal blocco. Le altre il compilatore le scarta in silenzio.
      * @param array<string,mixed> $node
      * @param list<ValidationError> $errors
@@ -185,11 +200,7 @@ final class DocumentValidator
         if (!is_array($bind)) {
             return;
         }
-        $content = array_keys($manifest->content);
-        $allowed = array_merge(
-            array_map(static fn (string $k): string => "content.$k", array_map('strval', $content)),
-            array_map(static fn (string $k): string => "settings.$k", array_map('strval', array_keys($manifest->settings))),
-        );
+        $allowed = self::bindKeys($manifest);
         foreach (array_keys($bind) as $key) {
             if (!in_array((string) $key, $allowed, true)) {
                 $errors[] = new ValidationError(

@@ -44,7 +44,7 @@ final class GapReport implements AbilityDefinition
                     'count' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Times this gap has been reported.'],
                     'sent' => [
                         'type' => ['object', 'array'],
-                        'description' => 'For a report: delivery to the Nucleo team. status: created, merged, duplicate, local (saved on this site only), off, unlicensed, rate_limited or failed. rate_limited and failed are retried later by the site. For resend: list of {need, status, issue}, in the same statuses.',
+                        'description' => 'For a report: delivery to the Nucleo team. status: created, merged, duplicate, local (saved on this site only), off, unlicensed, rate_limited, not_activated (the license has no activation for this site address, for example after a change of domain or port: activate it again) or failed. rate_limited, not_activated and failed are retried later by the site. For resend: list of {need, status, issue}, in the same statuses.',
                         'properties' => [
                             'status' => ['type' => 'string'],
                             'issue' => ['type' => ['string', 'null']],

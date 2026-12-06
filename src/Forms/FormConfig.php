@@ -17,8 +17,12 @@ final class FormConfig
     private const MAX_FIELDS = 40;
     private const TYPES = [
         'text', 'email', 'tel', 'url', 'textarea', 'number', 'date',
-        'select', 'radio', 'checkboxes', 'checkbox', 'consent', 'hidden', 'context',
+        'select', 'radio', 'checkboxes', 'checkbox', 'consent', 'hidden', 'context', 'password',
     ];
+    /** Chi può inviare il modulo: '' tutti, 'loggedIn' solo gli utenti collegati. */
+    public const AUDIENCES = ['', 'loggedIn'];
+    /** Tipi visibili che accettano prefill (user.<campo>). */
+    private const PREFILL_TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'number', 'date', 'select', 'radio'];
     private const CONTEXT_FROM = ['post.id', 'post.title', 'post.url'];
     private const ACTION_TYPES = ['otp', 'save', 'email', 'webhook', 'create-post', 'component'];
     private const NUMBERINGS = ['none', 'letters', 'numbers', 'letters-box', 'numbers-box'];
@@ -59,6 +63,7 @@ final class FormConfig
         public readonly string $groupNumbering = 'none',
         public readonly bool $captcha = true,
         public readonly bool $progress = false,
+        public readonly string $audience = '',
     ) {
     }
 
@@ -78,6 +83,7 @@ final class FormConfig
             self::numbering($settings['groupNumbering'] ?? null),
             ($settings['captcha'] ?? true) !== false,
             ($settings['progress'] ?? false) === true,
+            self::audience($settings['audience'] ?? null),
         );
     }
 
@@ -101,6 +107,7 @@ final class FormConfig
             self::numbering($data['groupNumbering'] ?? null),
             ($data['captcha'] ?? true) !== false,
             ($data['progress'] ?? false) === true,
+            self::audience($data['audience'] ?? null),
         );
     }
 
@@ -116,6 +123,9 @@ final class FormConfig
         ];
         if ($this->redirect !== '') {
             $data['redirect'] = $this->redirect;
+        }
+        if ($this->audience !== '') {
+            $data['audience'] = $this->audience;
         }
         if ($this->groupNumbering !== 'none') {
             $data['groupNumbering'] = $this->groupNumbering;
@@ -192,7 +202,7 @@ final class FormConfig
                 continue;
             }
             $from = self::str($item['from'] ?? null);
-            if ($type === 'context' && !in_array($from, self::CONTEXT_FROM, true)) {
+            if ($type === 'context' && !self::contextFrom($from)) {
                 continue;
             }
             $names[$name] = true;
@@ -214,11 +224,29 @@ final class FormConfig
                 'width' => ($item['width'] ?? null) === 'half' ? 'half' : 'full',
                 'group' => trim(self::str($item['group'] ?? null)),
             ];
+            if ($type === 'password') {
+                $field['minLength'] = self::intMin($item['minLength'] ?? null, 0, 0);
+                $field['match'] = self::str($item['match'] ?? null);
+            }
+            $prefill = self::str($item['prefill'] ?? null);
+            if (
+                in_array($type, self::PREFILL_TYPES, true)
+                && str_starts_with($prefill, 'user.')
+                && self::contextFrom($prefill)
+            ) {
+                $field['prefill'] = $prefill;
+            }
             $when = FieldCondition::normalize($item['when'] ?? null);
             if ($when !== null) {
                 $field['when'] = $when;
             }
             $fields[] = $field;
+        }
+        // match: il nome di un altro campo del modulo; altrimenti nessun confronto.
+        foreach ($fields as $i => $field) {
+            if (isset($field['match']) && ($field['match'] === $field['name'] || !isset($names[$field['match']]))) {
+                $fields[$i]['match'] = '';
+            }
         }
 
         return $fields;
@@ -347,5 +375,20 @@ final class FormConfig
     private static function intMin(mixed $value, int $min, int $default): int
     {
         return is_int($value) && $value >= $min ? $value : $default;
+    }
+
+    private static function audience(mixed $raw): string
+    {
+        return is_string($raw) && in_array($raw, self::AUDIENCES, true) ? $raw : '';
+    }
+
+    /** Origine di un campo context: post.id, post.title, post.url o user.<campo> della sorgente user (letto all'invio). */
+    public static function contextFrom(string $from): bool
+    {
+        if (in_array($from, self::CONTEXT_FROM, true)) {
+            return true;
+        }
+
+        return str_starts_with($from, 'user.') && strlen($from) > 5 && \Nucleo\Schema\FieldCatalog::check('user', substr($from, 5)) === null;
     }
 }

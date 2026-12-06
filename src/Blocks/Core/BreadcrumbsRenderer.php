@@ -17,6 +17,8 @@ use WP_Term;
 
 final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
 {
+    private const SEPARATOR = "\u{203A}";
+
     private bool $hasCurrent = false;
 
     public function render(Node $node, RenderContext $ctx): string
@@ -33,6 +35,7 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
                 'href' => is_string($parent['href'] ?? null) ? $parent['href'] : '',
             ] : [],
             'taxonomy' => is_string($node->settings['taxonomy'] ?? null) ? $node->settings['taxonomy'] : '',
+            'separator' => is_string($node->settings['separator'] ?? null) ? $node->settings['separator'] : self::SEPARATOR,
         ], '');
     }
 
@@ -47,8 +50,22 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
 
         $trail = $this->trail($data);
 
-        return '<nav class="' . esc_attr($class) . '" aria-label="Breadcrumb"><ol>' . $this->listItems($trail) . '</ol></nav>'
+        $separator = is_string($data['separator'] ?? null) ? $data['separator'] : self::SEPARATOR;
+        $style = $separator === self::SEPARATOR ? '' : ' style="' . esc_attr('--nc-breadcrumbs-separator:' . self::cssString($separator)) . '"';
+
+        return '<nav class="' . esc_attr($class) . '"' . $style . ' aria-label="Breadcrumb"><ol>' . $this->listItems($trail) . '</ol></nav>'
             . $this->jsonLd($trail);
+    }
+
+    /** Stringa CSS tra virgolette: ogni carattere che non è lettera, cifra o spazio diventa un escape esadecimale. */
+    private static function cssString(string $text): string
+    {
+        $out = '';
+        foreach (mb_str_split($text) as $char) {
+            $out .= preg_match('/^[A-Za-z0-9 ]$/', $char) === 1 ? $char : '\\' . dechex(mb_ord($char)) . ' ';
+        }
+
+        return '"' . $out . '"';
     }
 
     /**

@@ -8,6 +8,14 @@
 }
 
 .nc-breadcrumbs li + li::before {
-  content: "\203A";
+  content: var(--nc-breadcrumbs-separator, "\203A");
   margin-right: 0.25em;
+}
+
+/* Testo alternativo vuoto: il separatore è decorativo e lo screen reader non lo legge. Dentro @supports perché
+   con var() un browser che non conosce la sintassi non torna alla dichiarazione precedente. */
+@supports (content: "x" / "") {
+  .nc-breadcrumbs li + li::before {
+    content: var(--nc-breadcrumbs-separator, "\203A") / "";
+  }
 }

@@ -31,7 +31,7 @@
         "required": ["name", "type"],
         "properties": {
           "name": { "type": "string" },
-          "type": { "type": "string", "enum": ["text", "email", "tel", "url", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "consent", "hidden", "context"] },
+          "type": { "type": "string", "enum": ["text", "email", "tel", "url", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "consent", "hidden", "context", "password"] },
           "label": { "type": "string", "translatable": true },
           "required": { "type": "boolean" },
           "help": { "type": "string", "translatable": true },
@@ -56,6 +56,9 @@
           "from": { "type": "string", "enum": ["post.id", "post.title", "post.url"] },
           "width": { "type": "string", "enum": ["full", "half"], "default": "full" },
           "group": { "type": "string" },
+          "minLength": { "type": "integer", "minimum": 0, "default": 0, "description": "password: lunghezza minima, 0 nessuna." },
+          "match": { "type": "string", "description": "password: nome di un altro campo del modulo che deve avere lo stesso valore; vuoto nessuno." },
+          "prefill": { "type": "string", "description": "Campi visibili (text, email, tel, url, textarea, number, date, select, radio): user.<campo> precompila il campo con il dato dell'utente collegato, ad esempio user.email." },
           "when": {
             "type": "object",
             "description": "Field condition: {\"field\": \"<field name>\" | \"<source>:<field>\", \"is\": filled, empty, equals, not_equals or in, \"value\": text or list}. A bind source prefix (post:meta:ecm, nucleo:ecm, user:role) reads the page content, otherwise the value of another field. When false the field is not shown, not required and not sent."
@@ -74,6 +77,12 @@
           "description": { "type": "string", "translatable": true }
         }
       }
+    },
+    "audience": {
+      "type": "string",
+      "enum": ["", "loggedIn"],
+      "default": "",
+      "description": "Chi vede il modulo: vuoto tutti, loggedIn solo gli utenti collegati (agli altri non si stampa nulla)."
     },
     "progress": {
       "type": "boolean",

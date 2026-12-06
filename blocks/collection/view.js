@@ -123,7 +123,9 @@
 		const isDrawerOpen = () => !!panel && panel.classList.contains('is-open');
 		const currentParams = () => paramsFromEntries(new FormData(form));
 		const load = async (url) => {
-			const res = await fetch(url, { headers: { Accept: 'application/json' } });
+			const headers = { Accept: 'application/json' };
+			if (root.dataset.restNonce) headers['X-WP-Nonce'] = root.dataset.restNonce;
+			const res = await fetch(url, { headers });
 			const data = await res.json();
 			if (!res.ok || !data || data.ok !== true || typeof data.html !== 'string') {
 				throw new Error('invalid response');

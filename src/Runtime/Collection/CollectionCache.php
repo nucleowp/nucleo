@@ -45,7 +45,7 @@ final class CollectionCache
             ContentVersion::get(),
             // L'HTML delle schede contiene date ed etichette nella lingua della richiesta.
             determine_locale(),
-        ]));
+        ]) . (CollectionQuery::perUser($config) ? '|user:' . get_current_user_id() : ''));
 
         $cached = get_transient($key);
         if (is_array($cached)) {

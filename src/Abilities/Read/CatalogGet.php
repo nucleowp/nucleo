@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Blocks\Manifest;
 use Nucleo\Docs\Reference;
+use Nucleo\Schema\DocumentValidator;
 use Nucleo\Services;
 
 /**
@@ -39,7 +40,7 @@ final class CatalogGet implements AbilityDefinition
     {
         return [
             'label' => __('Block manifest', 'nucleo'),
-            'description' => 'With name: full manifest of a Nucleo block (content, settings, supports, allowed children, hints for the AI), the style keys of its groups with CSS property and allowed values, its HTML markup, its base CSS and an example node built from its required content and settings. With names (up to 20): a compact entry per block, without base CSS; the style keys of all their groups appear once in styleKeys. The response stays under 27,000 characters: names that do not fit are listed in remaining, to request in a second call. With topic: reference rules that are not in any manifest: ' . implode(', ', Reference::TOPICS) . '. When the block or topic name is unknown use nucleo/docs-search; the index of blocks is nucleo/catalog-list.',
+            'description' => 'With name: full manifest of a Nucleo block (content, settings, supports, allowed children, hints for the AI; supports.bind lists the content.<name> and settings.<name> keys a node can bind, that is every property of the block), the style keys of its groups with CSS property and allowed values, its HTML markup, its base CSS and an example node built from its required content and settings. With names (up to 20): a compact entry per block, without base CSS and supports.bind; the style keys of all their groups appear once in styleKeys. The response stays under 27,000 characters: names that do not fit are listed in remaining, to request in a second call. With topic: reference rules that are not in any manifest: ' . implode(', ', Reference::TOPICS) . '. When the block or topic name is unknown use nucleo/docs-search; the index of blocks is nucleo/catalog-list.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -315,7 +316,8 @@ final class CatalogGet implements AbilityDefinition
             'aiHints' => $manifest->aiHints,
             'content' => $manifest->content,
             'settings' => $manifest->settings,
-            'supports' => $manifest->supports,
+            // supports.bind del manifest è parziale: qui le chiavi che il validatore accetta davvero.
+            'supports' => ['bind' => DocumentValidator::bindKeys($manifest)] + $manifest->supports,
             'parts' => (object) $manifest->parts,
             'children' => $manifest->children,
             'parents' => $manifest->parents,
@@ -339,6 +341,8 @@ final class CatalogGet implements AbilityDefinition
     {
         $block = self::block($manifest);
         unset($block['styleKeys'], $block['css'], $block['renderer'], $block['assets']);
+        // supports.bind ripete i nomi di content e settings, già presenti: si possono legare tutti.
+        unset($block['supports']['bind']);
         $block['styleGroups'] = self::styleGroups($manifest);
 
         return $block;

@@ -196,6 +196,17 @@ final class CollectionQuery
         return ['orderby' => $config->orderby, 'order' => $order];
     }
 
+    /** Vero se la sorgente component dichiara perUser nello schema. */
+    public static function perUser(CollectionConfig $config): bool
+    {
+        if ($config->source !== 'component') {
+            return false;
+        }
+        $source = Components::instance()->dataSource($config->component);
+
+        return ($source?->schema()['perUser'] ?? false) === true;
+    }
+
     /**
      * Sorgente component (livello 4): i parametri dei filtri param passano dallo schema della DataSource.
      * @param array<string,mixed> $template
@@ -205,6 +216,10 @@ final class CollectionQuery
         $empty = new CollectionPage([], 0, 1, 1, [], []);
         $source = Components::instance()->dataSource($config->component);
         if ($source === null) {
+            return $empty;
+        }
+        // Dati per utente: il visitatore anonimo riceve un elenco vuoto, senza leggere la sorgente.
+        if (self::perUser($config) && get_current_user_id() === 0) {
             return $empty;
         }
         $schema = $source->schema();

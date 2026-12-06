@@ -24,6 +24,10 @@ final class FormView
      */
     public static function render(array $data, FormConfig $config, int $doc, int $contextId, array $result): string
     {
+        $loggedIn = is_user_logged_in();
+        if ($config->audience === 'loggedIn' && !$loggedIn) {
+            return '';
+        }
         $node = $config->node;
         $action = rest_url('nucleo/v1/form/' . $doc . '/' . $node);
         $status = is_string($result['status'] ?? null) ? $result['status'] : '';
@@ -36,6 +40,11 @@ final class FormView
         $class = is_string($data['class'] ?? null) ? $data['class'] : '';
         // Ritorno senza JS con errori: valori inviati ed errori per campo, letti una volta sola.
         $fill = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => []];
+        if ($loggedIn) {
+            // Dati dell'utente e nonce nella pagina: niente cache.
+            $fill = self::prefilled($config, $fill);
+            self::noCache();
+        }
 
         $message = match (true) {
             $status === 'done' => $labels['success'],
@@ -75,6 +84,9 @@ final class FormView
         $html .= '<input type="hidden" name="_nc_nonce" value="' . esc_attr(FormRest::nonce($doc, $node)) . '">';
         $html .= '<input type="hidden" name="_nc_ctx" value="' . esc_attr((string) $contextId) . '">';
         $html .= '<input type="hidden" name="_nc_back" value="' . esc_url(self::backUrl()) . '">';
+        if ($loggedIn) {
+            $html .= '<input type="hidden" name="_wpnonce" value="' . esc_attr(wp_create_nonce('wp_rest')) . '">';
+        }
         if ($otpStep !== null) {
             $html .= '<input type="hidden" name="_nc_proof" value="">';
         }
@@ -101,6 +113,37 @@ final class FormView
         }
 
         return $html . '</form>';
+    }
+
+    /**
+     * Precompila i campi con prefill user.<campo> dall'utente collegato. Un valore già nel ritorno senza JS vince;
+     * altrimenti il dato dell'utente non vuoto sostituisce il valore del campo, vuoto o assente lo lascia com'è.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
+     * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
+     */
+    private static function prefilled(FormConfig $config, array $fill): array
+    {
+        foreach ($config->fields as $field) {
+            $prefill = $field['prefill'] ?? '';
+            if (!is_string($prefill) || !str_starts_with($prefill, 'user.') || self::valueOf($fill, (string) $field['name']) !== '') {
+                continue;
+            }
+            $value = \Nucleo\Bindings\BindingResolver::value('user', substr($prefill, 5), 0);
+            if ($value !== null && $value !== '') {
+                $fill['values'][(string) $field['name']] = $value;
+            }
+        }
+
+        return $fill;
+    }
+
+    /** Pagina con dati dell'utente o con nonce: non va in cache (vedi BindSlot::read). */
+    private static function noCache(): void
+    {
+        if (!defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
+            define('DONOTCACHEPAGE', true);
+        }
     }
 
     /**
@@ -283,6 +326,9 @@ final class FormView
             'date' => $label . '<input type="date"' . $attrs . self::range($field) . $valueAttr . '>',
             'select' => $label . '<select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
                 . self::options($field['options'], $chosen) . '</select>',
+            // La password non stampa mai il valore; l'autocomplete segue la regola di scelta della password.
+            'password' => $label . '<input type="password"' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
+                . $placeholder . ' autocomplete="' . ($field['minLength'] > 0 || $field['match'] !== '' ? 'new-password' : 'current-password') . '">',
             'radio', 'checkboxes' => self::group($field, $node, $describedBy, $labels, $fill),
             'checkbox', 'consent' => '<div class="nc-native-form__check"><input type="checkbox"' . $attrs
                 . ' value="1"' . (in_array('1', $chosen, true) ? ' checked' : '') . '>' . $label . '</div>',
