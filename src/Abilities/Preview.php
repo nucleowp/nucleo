@@ -7,8 +7,11 @@ namespace Nucleo\Abilities;
 defined('ABSPATH') || exit;
 
 use Nucleo\Compiler\ContentLocale;
+use Nucleo\Forms\FormPreview;
+use Nucleo\Runtime\Persona;
 use Nucleo\Runtime\SlotRenderer;
 use Nucleo\Runtime\Slots;
+use Nucleo\Runtime\Viewer;
 use Nucleo\Schema\ValidationError;
 use Nucleo\Services;
 use Nucleo\Support\AllowedHtml;
@@ -25,9 +28,34 @@ final class Preview
      * @param bool $markIds true per l'anteprima dell'editor (data-nc-id sui nodi)
      * @param int $postId post del documento: binding, link salvati e lingua come nel salvataggio; 0 senza contesto
      * @param int $contextPostId post su cui riempire gli slot dinamici (es. un prodotto per un layout); 0: slot vuoti
+     * @param Persona|null $persona punto di vista: il rendering gira come quel visitatore; gli slot senza contextPostId si riempiono su $postId
      * @return array{ok:true,html:string,css:string,errors?:list<array<string,mixed>>}|array{ok:false,error:array<string,mixed>}
      */
-    public static function render(array $doc, bool $markIds = false, int $postId = 0, int $contextPostId = 0): array
+    public static function render(array $doc, bool $markIds = false, int $postId = 0, int $contextPostId = 0, ?Persona $persona = null): array
+    {
+        if ($persona === null) {
+            return self::build($doc, $markIds, $postId, $contextPostId);
+        }
+
+        FormPreview::startSnapshot();
+        $slotPostId = $contextPostId > 0 ? $contextPostId : $postId;
+
+        // Con un punto di vista gli slot si riempiono sempre, anche senza post: i moduli puntano all'invio di prova.
+        $previous = Slots::document();
+        Slots::setDocument($postId);
+        try {
+            return Viewer::run($persona, static fn (): array => self::build($doc, $markIds, $postId, $slotPostId, true));
+        } finally {
+            Slots::setDocument($previous);
+        }
+    }
+
+    /**
+     * Corpo di render: $slotPostId riempie gli slot dinamici (0: vuoti, salvo $fillWithoutPost).
+     * @param array<string,mixed> $doc
+     * @return array{ok:true,html:string,css:string,errors?:list<array<string,mixed>>}|array{ok:false,error:array<string,mixed>}
+     */
+    private static function build(array $doc, bool $markIds, int $postId, int $slotPostId, bool $fillWithoutPost = false): array
     {
         $expansion = Services::documents()->prepare($doc, $postId);
         $doc = $expansion->doc;
@@ -59,12 +87,13 @@ final class Preview
         // Come la pagina salvata: etichette nella lingua del sito, non in quella di chi modifica.
         $compiled = ContentLocale::runForPost($postId, static fn () => Services::compiler()->compile($doc, $bindings, $markIds));
         $html = $compiled->html;
-        if ($contextPostId > 0 && $compiled->slots !== []) {
-            $html = self::onPost($contextPostId, static fn (): string => (new SlotRenderer())->fill(
+        if (($slotPostId > 0 || $fillWithoutPost) && $compiled->slots !== []) {
+            $fill = static fn (): string => (new SlotRenderer())->fill(
                 $compiled->html,
                 $compiled->slots,
                 static fn (string $block, array $data): string => Slots::render($block, $data),
-            ));
+            );
+            $html = $slotPostId > 0 ? self::onPost($slotPostId, $fill) : $fill();
         }
 
         return ['ok' => true, 'html' => $html, 'css' => $compiled->css];
@@ -125,19 +154,21 @@ final class Preview
 
     /**
      * Token firmato: postId.userId.scadenza.nonce.firma (HMAC-SHA256 con il segreto), codificato in base64url.
+     * Con un punto di vista (tokenPart, es. "a", "r:<slug>", "u:<id>") il payload ha un quinto campo prima della firma.
      * postId 0 indica un'anteprima senza post, salvata in transient. Funzione pura: il segreto è un parametro.
      */
-    public static function token(int $postId, int $userId, int $expires, string $nonce, string $secret): string
+    public static function token(int $postId, int $userId, int $expires, string $nonce, string $secret, string $persona = ''): string
     {
-        $payload = "$postId.$userId.$expires.$nonce";
+        $payload = "$postId.$userId.$expires.$nonce" . ($persona === '' ? '' : ".$persona");
         $mac = hash_hmac('sha256', $payload, $secret);
 
         return self::base64UrlEncode("$payload.$mac");
     }
 
     /**
-     * Dati del token (postId, userId, nonce) se autentico e non scaduto a $now, altrimenti null.
-     * @return array{postId:int,userId:int,nonce:string}|null
+     * Dati del token (postId, userId, nonce, punto di vista) se autentico e non scaduto a $now, altrimenti null.
+     * Accetta i token a cinque campi (senza punto di vista: persona null) e a sei. Un punto di vista non valido invalida il token.
+     * @return array{postId:int,userId:int,nonce:string,persona:?Persona}|null
      */
     public static function verify(string $token, string $secret, int $now): ?array
     {
@@ -147,29 +178,41 @@ final class Preview
         }
 
         $parts = explode('.', $decoded);
-        if (count($parts) !== 5 || !ctype_digit($parts[0]) || !ctype_digit($parts[1]) || !ctype_digit($parts[2]) || !ctype_xdigit($parts[3])) {
+        $count = count($parts);
+        if (($count !== 5 && $count !== 6) || !ctype_digit($parts[0]) || !ctype_digit($parts[1]) || !ctype_digit($parts[2]) || !ctype_xdigit($parts[3])) {
             return null;
         }
         $postId = (int) $parts[0];
         $userId = (int) $parts[1];
         $expires = (int) $parts[2];
         $nonce = $parts[3];
+        $personaPart = $count === 6 ? $parts[4] : '';
+        $persona = null;
+        if ($count === 6) {
+            $persona = Persona::fromTokenPart($personaPart);
+            if ($persona === null) {
+                return null;
+            }
+        }
         if ($userId < 1 || $expires < $now) {
             return null;
         }
 
         // Confronto sul token ricodificato: qualunque byte in più o in meno lo invalida.
-        if (!hash_equals(self::token($postId, $userId, $expires, $nonce, $secret), $token)) {
+        if (!hash_equals(self::token($postId, $userId, $expires, $nonce, $secret, $personaPart), $token)) {
             return null;
         }
 
-        return ['postId' => $postId, 'userId' => $userId, 'nonce' => $nonce];
+        return ['postId' => $postId, 'userId' => $userId, 'nonce' => $nonce, 'persona' => $persona];
     }
 
-    /** Token per l'utente corrente, valido $ttl secondi. Il nonce casuale rende unica ogni anteprima. */
-    public static function issue(int $postId, int $ttl): string
+    /**
+     * Token per l'utente (per default quello corrente), valido $ttl secondi, con il punto di vista se c'è.
+     * Il nonce casuale rende unica ogni anteprima.
+     */
+    public static function issue(int $postId, int $ttl, ?Persona $persona = null, ?int $userId = null): string
     {
-        return self::token($postId, get_current_user_id(), time() + $ttl, bin2hex(random_bytes(16)), self::secret());
+        return self::token($postId, $userId ?? get_current_user_id(), time() + $ttl, bin2hex(random_bytes(16)), self::secret(), $persona?->tokenPart() ?? '');
     }
 
     /** URL di anteprima con il token in query: il permalink del post, o la home se non c'è post (postId 0). */
@@ -196,6 +239,7 @@ final class Preview
     /**
      * Con un token valido mostra la versione corrente del documento, anche bozza, dentro il tema.
      * Il token porta l'utente richiedente: senza il permesso di modifica risponde 403.
+     * Con un punto di vista nel token la pagina gira come quel visitatore; se il punto di vista non è più concesso risponde 403.
      * Con un token non valido o scaduto risponde 403.
      */
     public static function serve(): void
@@ -214,6 +258,22 @@ final class Preview
             wp_die(esc_html__('Preview is invalid or has expired.', 'nucleo'), esc_html__('Preview', 'nucleo'), ['response' => 403]);
         }
 
+        $persona = $claims['persona'];
+        if ($persona !== null) {
+            // Un utente di prova non segnato più (o un ruolo rimosso) non si apre, anche con un token ancora valido.
+            if (Viewer::allowed($persona, $claims['userId']) !== true) {
+                wp_die(esc_html__('Preview is invalid or has expired.', 'nucleo'), esc_html__('Preview', 'nucleo'), ['response' => 403]);
+            }
+            Viewer::begin($persona, $claims['userId']);
+            show_admin_bar(false);
+            nocache_headers();
+            header('X-LiteSpeed-Cache-Control: no-cache');
+            if (!defined('DONOTCACHEPAGE')) {
+                // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
+                define('DONOTCACHEPAGE', true);
+            }
+        }
+
         if ($claims['postId'] > 0) {
             if (!user_can($claims['userId'], 'edit_post', $claims['postId'])) {
                 wp_die(esc_html__('Preview is invalid or has expired.', 'nucleo'), esc_html__('Preview', 'nucleo'), ['response' => 403]);
@@ -225,7 +285,7 @@ final class Preview
                 wp_die(esc_html__('Document not found.', 'nucleo'), esc_html__('Preview', 'nucleo'), ['response' => 404]);
             }
 
-            $compiled = self::render($document, false, $claims['postId']);
+            $compiled = self::render($document, false, $claims['postId'], 0, $persona);
             if ($compiled['ok'] !== true) {
                 wp_die(esc_html__('Document cannot be compiled.', 'nucleo'), esc_html__('Preview', 'nucleo'), ['response' => 422]);
             }

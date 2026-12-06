@@ -27,6 +27,7 @@ use Nucleo\Schema\ValidationError;
 use WP_Post;
 use WP_Query;
 use WP_Term;
+use Nucleo\Runtime\Viewer;
 
 /**
  * Elenco di post disegnato al salvataggio. Con un figlio, il figlio è la scheda: si ripete per ogni post
@@ -94,7 +95,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $labels = is_array($data['labels'] ?? null) ? $data['labels'] : [];
 
         // Elenco dell'utente collegato: la pagina non va nella cache di pagina condivisa.
-        if ($this->currentUserList($query) && is_user_logged_in() && !defined('DONOTCACHEPAGE')) {
+        if ($this->currentUserList($query) && Viewer::loggedIn() && !defined('DONOTCACHEPAGE')) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
             define('DONOTCACHEPAGE', true);
         }
@@ -102,7 +103,8 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $current = $current instanceof WP_Post ? $current : null;
         // Senza post corrente la voce va sulla chiave '0', solo con object cache: la meta serve un post.
         $postId = $current !== null ? $current->ID : 0;
-        if ($postId === 0 && !wp_using_ext_object_cache()) {
+        // Anteprima con un punto di vista simulato: niente cache, la voce non deve arrivare ai visitatori veri.
+        if (($postId === 0 && !wp_using_ext_object_cache()) || Viewer::simulated()) {
             return $this->slotHtml($query, null, $node, $template, $class, $empty, $labels);
         }
 
@@ -501,7 +503,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         ];
 
         // Chi non è collegato non vede nessun post dell'elenco: mai tutti i post.
-        $userId = get_current_user_id();
+        $userId = Viewer::id();
         if ($userId === 0 && $this->currentUserList($settings)) {
             return null;
         }

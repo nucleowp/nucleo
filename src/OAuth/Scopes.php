@@ -37,6 +37,7 @@ final class Scopes
         'catalog-get' => self::READ,
         'doc-validate' => self::READ,
         'doc-preview' => self::READ,
+        'form-try' => self::READ,
         'doc-revisions' => self::READ,
         'doc-texts' => self::READ,
         'audit-list' => self::READ,

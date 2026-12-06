@@ -7,6 +7,7 @@ namespace Nucleo\Runtime\Collection;
 defined('ABSPATH') || exit;
 
 use Nucleo\Extend\Components;
+use Nucleo\Runtime\Viewer;
 
 /** Cache delle pagine di risultati in transient, invalidata da ContentVersion. */
 final class CollectionCache
@@ -46,6 +47,11 @@ final class CollectionCache
             // L'HTML delle schede contiene date ed etichette nella lingua della richiesta.
             determine_locale(),
         ]) . (CollectionQuery::perUser($config) ? '|user:' . get_current_user_id() : ''));
+
+        // Anteprima con un punto di vista simulato: niente cache, la voce non deve arrivare ai visitatori veri.
+        if (Viewer::simulated()) {
+            return CollectionQuery::page($config, $state, $template, $context);
+        }
 
         $cached = get_transient($key);
         if (is_array($cached)) {

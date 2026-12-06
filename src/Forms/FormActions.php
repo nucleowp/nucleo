@@ -10,6 +10,7 @@ use Nucleo\Content\FieldValues;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\ActionContext;
 use Nucleo\Extend\Components;
+use Nucleo\Extend\PreviewableAction;
 use Nucleo\OAuth\UrlGuard;
 use Nucleo\Schema\JsonSchemaValidator;
 use Nucleo\Schema\ValidationError;
@@ -73,6 +74,203 @@ final class FormActions
         }
 
         return ['ok' => true, 'message' => ''];
+    }
+
+    /**
+     * Anteprima di un invio: una voce per azione, nessuna eseguita (niente save, email, webhook, post, run()).
+     * Come run() si ferma alla prima azione che fallirebbe. Vedi docs/22-anteprima-come-visitatore.md, sezione 3.
+     * @return array{actions: list<array<string,mixed>>, message?: string, errors?: array<string,string>}
+     */
+    public static function preview(FormSubmission $submission, int $viewerId): array
+    {
+        $config = $submission->config;
+        $actions = [];
+        foreach ($config->actions as $action) {
+            $type = (string) ($action['type'] ?? '');
+            if (in_array($type, self::SKIPPED, true)) {
+                continue;
+            }
+            $step = self::previewEntry($submission, $action, $viewerId);
+            $actions[] = ['ran' => false] + $step['entry'];
+            if ($step['failure'] !== null) {
+                $preview = [
+                    'actions' => $actions,
+                    'message' => $step['failure']['message'] !== '' ? $step['failure']['message'] : $config->labels['error'],
+                ];
+                if ($step['failure']['errors'] !== []) {
+                    $preview['errors'] = $step['failure']['errors'];
+                }
+
+                return $preview;
+            }
+        }
+
+        return ['actions' => $actions];
+    }
+
+    /**
+     * @param array<string,mixed> $action
+     * @return array{entry: array<string,mixed>, failure: array{message: string, errors: array<string,string>}|null}
+     */
+    private static function previewEntry(FormSubmission $submission, array $action, int $viewerId): array
+    {
+        return match ((string) ($action['type'] ?? '')) {
+            'save' => self::previewOk(['type' => 'save', 'values' => $submission->values, 'saved' => false]),
+            'email' => self::previewEmail($submission, $action),
+            'webhook' => self::previewOk([
+                'type' => 'webhook',
+                'url' => self::text($action, 'url'),
+                'keys' => ['form', 'fields', 'context'],
+                'sent' => false,
+            ]),
+            'create-post' => self::previewPost($submission, $action),
+            'component' => self::previewComponent($submission, $action, $viewerId),
+            default => self::previewFailed(['type' => (string) ($action['type'] ?? ''), 'ran' => false]),
+        };
+    }
+
+    /**
+     * @param array<string,mixed> $entry
+     * @return array{entry: array<string,mixed>, failure: null}
+     */
+    private static function previewOk(array $entry): array
+    {
+        return ['entry' => $entry, 'failure' => null];
+    }
+
+    /**
+     * Guasto: messaggio pubblico dell'azione, oppure '' per l'etichetta di errore del modulo.
+     * @param array<string,mixed> $entry
+     * @param array<string,string> $errors
+     * @return array{entry: array<string,mixed>, failure: array{message: string, errors: array<string,string>}}
+     */
+    private static function previewFailed(array $entry, string $message = '', array $errors = []): array
+    {
+        return ['entry' => $entry, 'failure' => ['message' => $message, 'errors' => $errors]];
+    }
+
+    /**
+     * @param array<string,mixed> $action
+     * @return array{entry: array<string,mixed>, failure: array{message: string, errors: array<string,string>}|null}
+     */
+    private static function previewEmail(FormSubmission $submission, array $action): array
+    {
+        // Senza "to" il destinatario è l'amministratore del sito, come in email().
+        $ref = self::text($action, 'to');
+        $to = self::recipient($submission, $ref === '' ? 'admin' : $ref);
+        $entry = [
+            'type' => 'email',
+            'to' => $to ?? '',
+            'subject' => self::oneLine($submission->fill(self::text($action, 'subject'))),
+            'body' => $submission->fill(self::text($action, 'body')),
+            'sent' => false,
+        ];
+
+        return $to === null ? self::previewFailed($entry) : self::previewOk($entry);
+    }
+
+    /**
+     * @param array<string,mixed> $action
+     * @return array{entry: array<string,mixed>, failure: array{message: string, errors: array<string,string>}|null}
+     */
+    private static function previewPost(FormSubmission $submission, array $action): array
+    {
+        $postType = self::text($action, 'postType');
+        $status = self::text($action, 'status');
+        $meta = [];
+        $fields = $action['fields'] ?? [];
+        if (is_array($fields)) {
+            foreach ($fields as $key => $template) {
+                if (is_string($key) && is_string($template)) {
+                    $meta[$key] = $submission->fill($template);
+                }
+            }
+        }
+        $entry = [
+            'type' => 'create-post',
+            'postType' => $postType,
+            'status' => $status,
+            'title' => $submission->fill(self::text($action, 'title')),
+            'meta' => $meta,
+            'created' => false,
+        ];
+        $valid = in_array($postType, self::modelPostTypes(), true) && in_array($status, self::POST_STATUSES, true);
+
+        return $valid ? self::previewOk($entry) : self::previewFailed($entry);
+    }
+
+    /**
+     * Azione component in anteprima: input come in un invio vero, validato contro inputSchema(); poi permitted() e
+     * simulate() se l'azione è PreviewableAction. Le password nell'input riportato valgono "***".
+     * @param array<string,mixed> $action
+     * @return array{entry: array<string,mixed>, failure: array{message: string, errors: array<string,string>}|null}
+     */
+    private static function previewComponent(FormSubmission $submission, array $action, int $viewerId): array
+    {
+        $name = self::text($action, 'name');
+        $component = Components::instance()->action($name);
+        $input = self::componentInput($submission, $action);
+        $entry = [
+            'type' => 'component',
+            'name' => $name,
+            'input' => self::hiddenSecrets($submission, $input),
+            'ran' => false,
+            'schema' => 'ok',
+        ];
+        if ($component === null) {
+            return self::previewFailed($entry);
+        }
+
+        $errors = (new JsonSchemaValidator())->validate($input, $component->inputSchema());
+        if ($errors !== []) {
+            $entry['schema'] = array_map(static function (ValidationError $e): array {
+                $error = $e->toArray();
+                // Il valore può essere una password: negli errori di anteprima non va riportato.
+                unset($error['got']);
+
+                return $error;
+            }, $errors);
+
+            return self::previewFailed($entry);
+        }
+
+        if (!$component instanceof PreviewableAction) {
+            return self::previewOk($entry);
+        }
+
+        $context = new ActionContext(
+            $submission->config->node,
+            (int) $submission->doc,
+            $submission->context === null ? 0 : $submission->context->ID,
+            $submission->ip,
+            $viewerId,
+        );
+        if (!$component->permitted($input, $context)) {
+            return self::previewFailed($entry);
+        }
+        $result = $component->simulate($input, $context);
+        $entry['simulate'] = ['ok' => $result->ok, 'message' => $result->message];
+        if ($result->ok) {
+            return self::previewOk($entry);
+        }
+
+        return self::previewFailed($entry, $result->message, self::fieldErrors($submission, $result->fieldErrors));
+    }
+
+    /**
+     * Le password non escono nell'anteprima: dove compaiono nell'input riportato valgono "***".
+     * @param array<string,mixed> $input
+     * @return array<string,mixed>
+     */
+    private static function hiddenSecrets(FormSubmission $submission, array $input): array
+    {
+        foreach (array_keys($submission->secrets) as $name) {
+            if (array_key_exists($name, $input)) {
+                $input[$name] = '***';
+            }
+        }
+
+        return $input;
     }
 
     /**

@@ -9,7 +9,11 @@ defined('ABSPATH') || exit;
 use Nucleo\Content\FieldValues;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Runtime\Collection\CollectionQuery;
+use Nucleo\Abilities\Preview;
 use Nucleo\Runtime\Loop;
+use Nucleo\Runtime\Persona;
+use Nucleo\Runtime\Slots;
+use Nucleo\Runtime\Viewer;
 use WC_Product;
 use WP_Post;
 use WP_Query;
@@ -235,8 +239,8 @@ final class BindingResolver
 
     private static function connectedUser(string $field): ?string
     {
-        $user = wp_get_current_user();
-        if ($user->ID === 0) {
+        $user = Viewer::user();
+        if ($user === null || $user->ID === 0) {
             return null;
         }
 
@@ -247,18 +251,34 @@ final class BindingResolver
             'email' => self::scalar($user->user_email),
             'avatar' => self::scalar(get_avatar_url($user->ID)),
             'role' => self::scalar(array_values($user->roles)[0] ?? null),
-            'logoutUrl' => self::scalar(wp_logout_url(self::currentUrl())),
+            'logoutUrl' => self::scalar(Viewer::simulated() ? self::previewLogoutUrl() : wp_logout_url(self::currentUrl())),
             default => null,
         };
+    }
+
+    /**
+     * Uscita nell'anteprima con un utente simulato: la stessa anteprima vista da un anonimo. Il link vero porterebbe
+     * alla conferma di uscita di WordPress con un nonce dell'utente 0. Null senza un documento modificabile.
+     */
+    private static function previewLogoutUrl(): ?string
+    {
+        $doc = Slots::document();
+        $requester = Viewer::requesterId();
+        if ($doc < 1 || $requester < 1 || !user_can($requester, 'edit_post', $doc)) {
+            return null;
+        }
+
+        return Preview::signedUrl(Preview::issue($doc, 1800, Persona::anonymous(), $requester), $doc);
     }
 
     /** Meta dell'utente collegato, solo se registrato con show_in_rest e non protetto; altrimenti null. */
     private static function userMeta(string $key): ?string
     {
-        $user = wp_get_current_user();
+        $user = Viewer::user();
         $registered = get_registered_meta_keys('user');
         if (
-            $user->ID === 0
+            $user === null
+            || $user->ID === 0
             || empty($registered[$key]['show_in_rest'])
             || is_protected_meta($key, 'user')
             || $key === 'session_tokens'

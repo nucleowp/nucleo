@@ -14,6 +14,7 @@ use Nucleo\Abilities\Read\DocPreview;
 use Nucleo\Abilities\Read\DocRevisions;
 use Nucleo\Abilities\Read\DocTexts;
 use Nucleo\Abilities\Read\DocValidate;
+use Nucleo\Abilities\Read\FormTry;
 use Nucleo\Abilities\Read\QualityCheck;
 use Nucleo\Abilities\Read\SiteDescribe;
 use Nucleo\Abilities\Read\Status;
@@ -103,6 +104,7 @@ final class AbilityRegistrar
             new TokensGet(),
             new Status(),
             new DocPreview(),
+            new FormTry(),
             new DocTexts(),
             new \Nucleo\Abilities\Read\LayoutList(),
             new \Nucleo\Abilities\Read\LayoutExplain(),

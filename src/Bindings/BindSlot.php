@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Blocks\DynamicRenderer;
 use Nucleo\Runtime\Loop;
+use Nucleo\Runtime\Viewer;
 
 /**
  * Slot nc/bind: sostituisce i token del nodo con i valori letti nella richiesta.
@@ -99,7 +100,7 @@ final class BindSlot implements DynamicRenderer
         if ($source === 'item') {
             return self::itemValue(Loop::item(), $field) ?? '';
         }
-        if ($source === 'user' && is_user_logged_in() && !defined('DONOTCACHEPAGE')) {
+        if ($source === 'user' && Viewer::loggedIn() && !defined('DONOTCACHEPAGE')) {
             // Il dato dell'utente collegato non va nella cache di pagina condivisa.
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
             define('DONOTCACHEPAGE', true);

@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Blocks\DynamicRenderer;
 use Nucleo\Runtime\Slots;
+use Nucleo\Runtime\Viewer;
 
 /** Slot nc/collection: stato da $_GET, pagina dalla cache, markup completo. */
 final class CollectionSlot implements DynamicRenderer
@@ -32,7 +33,7 @@ final class CollectionSlot implements DynamicRenderer
         $page = CollectionCache::page($doc, $config, $state, $template, $context);
 
         $html = CollectionView::render($data, $config, $state, $page, $doc, $context);
-        if (!CollectionQuery::perUser($config) || !is_user_logged_in()) {
+        if (!CollectionQuery::perUser($config) || !Viewer::loggedIn()) {
             return $html;
         }
 

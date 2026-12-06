@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.32
+Stable tag: 0.5.33
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,13 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.33 =
+
+* New: nucleo/doc-preview accepts viewAs (anonymous, role:<slug> or user:<id> of a test user) and shows the page as that visitor would see it, with no session and no extra privileges.
+* New: In preview, nc/native-form forms make a test submission: validation is the real one, but no action runs and the response says what would have happened. The new nucleo/form-try ability does the same without a browser.
+* New: The Extend\PreviewableAction interface lets a component action be tried without writing anything.
+* Fixed: The script of a component block loads from the component plugin, not from plugins/nucleo/: before it returned 404 and the block had no JS.
 
 = 0.5.32 =
 

@@ -6,6 +6,8 @@ namespace Nucleo\Runtime\Collection;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Runtime\Viewer;
+
 /**
  * Filtro fisso settings.where di nc/query e nc/collection: [{field, op, value}] su campi del modello, uniti in AND.
  * value "today" vale la data del sito (Y-m-d) per i campi date e datetime.
@@ -221,7 +223,7 @@ final class Where
      */
     private static function currentUserClause(string $key): array
     {
-        $id = (string) get_current_user_id();
+        $id = (string) Viewer::id();
 
         return [
             'relation' => 'OR',

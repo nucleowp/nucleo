@@ -43,6 +43,7 @@ final class Plugin
             self::call('Nucleo\\OAuth\\RestRoutes');
             self::call('Nucleo\\Runtime\\Collection\\CollectionRest');
             self::call('Nucleo\\Forms\\FormRest');
+            self::call('Nucleo\\Forms\\FormPreview');
         }, 5);
 
         // OAuth bearer tokens: only when the request carries one (zero cost otherwise).
@@ -126,6 +127,8 @@ final class Plugin
             self::call('Nucleo\\Admin\\Menu');
             self::call('Nucleo\\Admin\\AdminApp');
             self::call('Nucleo\\Admin\\Links');
+            // Casella "utente di prova per le anteprime" nel profilo utente.
+            self::call('Nucleo\\Admin\\PreviewPersonaField');
             // Notice when a minify or combine plugin rewrites Nucleo CSS.
             self::call('Nucleo\\Support\\Conflicts');
         }

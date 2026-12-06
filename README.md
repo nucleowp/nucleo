@@ -11,7 +11,7 @@ Nucleo includes an MCP server with OAuth 2.1. Claude, Cursor and other MCP clien
 - Download: [theme, plugin and CLI](https://nucleowp.dev/en/download/)
 - Website: [nucleowp.dev](https://nucleowp.dev/en/)
 - Documentation: [nucleowp.dev/en/docs](https://nucleowp.dev/en/docs/)
-- Version in this repository: 0.5.32
+- Version in this repository: 0.5.33
 
 ## Features
 

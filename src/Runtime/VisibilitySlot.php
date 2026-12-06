@@ -43,10 +43,10 @@ final class VisibilitySlot implements DynamicRenderer
     private static function holds(string $is, array $condition): bool
     {
         if ($is === 'logged_in') {
-            return is_user_logged_in();
+            return Viewer::loggedIn();
         }
         if ($is === 'logged_out') {
-            return !is_user_logged_in();
+            return !Viewer::loggedIn();
         }
         if ($is === 'filled' || $is === 'empty') {
             if (!is_array($condition['parts'] ?? null) && (!is_string($condition['source'] ?? null) || !is_string($condition['field'] ?? null))) {
@@ -59,11 +59,11 @@ final class VisibilitySlot implements DynamicRenderer
             return self::compare($is, $condition);
         }
         if (preg_match(self::ROLE_PATTERN, $is, $m) === 1) {
-            return in_array($m[1], wp_get_current_user()->roles, true);
+            return in_array($m[1], Viewer::roles(), true);
         }
         if (preg_match(self::NOT_ROLE_PATTERN, $is, $m) === 1) {
             // Anonimo: nessun ruolo, quindi la condizione vale.
-            return !in_array($m[1], wp_get_current_user()->roles, true);
+            return !in_array($m[1], Viewer::roles(), true);
         }
 
         return false;

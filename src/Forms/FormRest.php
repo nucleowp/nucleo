@@ -11,6 +11,7 @@ use Nucleo\Bindings\BindingResolver;
 use Nucleo\Compiler\ContentLocale;
 use Nucleo\Compiler\LinkRefs;
 use Nucleo\Compiler\LinkTargets;
+use Nucleo\Runtime\Viewer;
 use Nucleo\Support\ClientIp;
 
 /** POST nucleo/v1/form/<doc>/<node> e GET .../nonce. */
@@ -128,7 +129,7 @@ final class FormRest
             ]);
         }
 
-        if ($config->audience === 'loggedIn' && get_current_user_id() === 0) {
+        if ($config->audience === 'loggedIn' && !Viewer::loggedIn()) {
             return self::answer($request, $params, $node, 401, [
                 'ok' => false,
                 'code' => 'login_required',
@@ -206,19 +207,9 @@ final class FormRest
             ], self::stashFallback($request, $doc, $config, $params, $checked['errors']));
         }
 
-        $values = $checked['values'];
-        $secrets = [];
-        foreach ($config->fields as $field) {
-            if ($field['type'] === 'context') {
-                $values[$field['name']] = self::contextValue($context, (string) $field['from']);
-            }
-            // Le password non entrano nei valori salvati, nelle email e nei webhook: solo alle azioni component.
-            if ($field['type'] === 'password' && is_string($values[$field['name']] ?? null)) {
-                $secrets[$field['name']] = $values[$field['name']];
-                unset($values[$field['name']]);
-            }
-        }
-        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values), $secrets);
+        $split = self::splitValues($config, $checked['values'], $context);
+        $values = $split['values'];
+        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values), $split['secrets']);
 
         if ($otp !== null) {
             $field = is_string($otp['field'] ?? null) ? $otp['field'] : '';
@@ -423,10 +414,11 @@ final class FormRest
 
     /**
      * Prova del consenso per ogni campo consent accettato: testo dell'etichetta e momento dell'accettazione.
+     * @internal usato anche da FormPreview
      * @param array<string,string|list<string>> $values
      * @return array<string,array{text:string,at:string}>
      */
-    private static function consents(FormConfig $config, array $values): array
+    public static function consents(FormConfig $config, array $values): array
     {
         $consents = [];
         foreach ($config->fields as $field) {
@@ -489,8 +481,11 @@ final class FormRest
         return (bool) apply_filters('nucleo/forms/error_detail', $allowed);
     }
 
-    /** @return array<string,mixed> */
-    private static function done(FormConfig $config): array
+    /**
+     * @internal usato anche da FormPreview
+     * @return array<string,mixed>
+     */
+    public static function done(FormConfig $config): array
     {
         $body = ['ok' => true, 'status' => 'done', 'message' => $config->labels['success']];
         $url = $config->redirect === '' ? null : self::redirectUrl($config->redirect);
@@ -504,8 +499,9 @@ final class FormRest
     /**
      * Destinazione dopo l'invio: riferimento interno (home, page:<slug>, ...) risolto come i link della pagina,
      * oppure URL. Null se il riferimento non ha un contenuto pubblicato o l'URL non è utilizzabile.
+     * @internal usato anche da FormPreview
      */
-    private static function redirectUrl(string $ref): ?string
+    public static function redirectUrl(string $ref): ?string
     {
         $link = LinkRefs::parse($ref);
         if ($link !== null) {
@@ -665,16 +661,22 @@ final class FormRest
         return null;
     }
 
-    /** Post di contesto pubblicato, o null. */
-    private static function publicPost(int $id): ?\WP_Post
+    /**
+     * Post di contesto pubblicato, o null.
+     * @internal usato anche da FormPreview
+     */
+    public static function publicPost(int $id): ?\WP_Post
     {
         $post = $id > 0 ? get_post($id) : null;
 
         return $post instanceof \WP_Post && $post->post_status === 'publish' ? $post : null;
     }
 
-    /** Il modulo ha almeno un campo password. */
-    private static function hasPassword(FormConfig $config): bool
+    /**
+     * Il modulo ha almeno un campo password.
+     * @internal usato anche da FormPreview
+     */
+    public static function hasPassword(FormConfig $config): bool
     {
         foreach ($config->fields as $field) {
             if ($field['type'] === 'password') {
@@ -688,8 +690,9 @@ final class FormRest
     /**
      * Valore di un campo context: id, titolo o link del post di contesto, campo "user.<campo>" dell'utente collegato
      * (vuoto se anonimo); vuoto senza contesto.
+     * @internal usato anche da FormPreview
      */
-    private static function contextValue(?\WP_Post $context, string $from): string
+    public static function contextValue(?\WP_Post $context, string $from): string
     {
         if (str_starts_with($from, 'user.')) {
             return BindingResolver::value('user', substr($from, 5), 0) ?? '';
@@ -704,6 +707,29 @@ final class FormRest
             'post.url' => (string) get_permalink($context),
             default => '',
         };
+    }
+
+    /**
+     * Valori salvabili di un invio: i campi context prendono il valore dal post di contesto; le password vanno a parte
+     * e non entrano nei valori salvati, nelle email e nei webhook: solo alle azioni component.
+     * @internal usato anche da FormPreview
+     * @param array<string,string|list<string>> $values
+     * @return array{values: array<string,string|list<string>>, secrets: array<string,string>}
+     */
+    public static function splitValues(FormConfig $config, array $values, ?\WP_Post $context): array
+    {
+        $secrets = [];
+        foreach ($config->fields as $field) {
+            if ($field['type'] === 'context') {
+                $values[$field['name']] = self::contextValue($context, (string) $field['from']);
+            }
+            if ($field['type'] === 'password' && is_string($values[$field['name']] ?? null)) {
+                $secrets[$field['name']] = $values[$field['name']];
+                unset($values[$field['name']]);
+            }
+        }
+
+        return ['values' => $values, 'secrets' => $secrets];
     }
 
     /** Indirizzo per il limite OTP: minuscole, senza spazi e senza +tag nella parte locale (a+x@B.it = a@b.it). */
@@ -730,9 +756,10 @@ final class FormRest
     /**
      * Legge dal corpo della richiesta solo le chiavi note: quelle di controllo e del captcha, sanificate qui, e i
      * campi dichiarati dal modulo, che FormValidator sanifica e valida per tipo.
+     * @internal usato anche da FormPreview
      * @return array<string,mixed>
      */
-    private static function params(\WP_REST_Request $request, FormConfig $config): array
+    public static function params(\WP_REST_Request $request, FormConfig $config): array
     {
         $body = $request->get_body_params();
         $params = [];

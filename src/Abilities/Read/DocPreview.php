@@ -8,7 +8,11 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Abilities\Preview;
+use Nucleo\Forms\FormPreview;
+use Nucleo\Runtime\Persona;
+use Nucleo\Runtime\Viewer;
 use Nucleo\Services;
+use Nucleo\Storage\AuditLog;
 
 /** nucleo/doc-preview: compila un documento (o uno salvato) senza salvare. Restituisce html e css. */
 final class DocPreview implements AbilityDefinition
@@ -22,13 +26,14 @@ final class DocPreview implements AbilityDefinition
     {
         return [
             'label' => __('Document preview', 'nucleo'),
-            'description' => 'Compiles a document without saving it and returns HTML and CSS. Accepts document or postId. With contextPostId the dynamic slots (woo/*, bindings) are filled as on the page of that post: use it to see a product layout on a real product. It does not check schema or quality: use nucleo/doc-validate before saving, nucleo/quality-check after.',
+            'description' => 'Compiles a document without saving it and returns HTML and CSS. Accepts document or postId. With contextPostId the dynamic slots (woo/*, bindings) are filled as on the page of that post: use it to see a product layout on a real product. With viewAs the page is compiled as that visitor (anonymous, role:<slug> or user:<id> of a test user marked by an administrator): the result adds viewAs and formSnapshot, and the preview link opens as that visitor. It does not check schema or quality: use nucleo/doc-validate before saving, nucleo/quality-check after.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
                     'document' => ['type' => 'object', 'description' => 'Nucleo document to compile.'],
                     'postId' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Saved document to compile.'],
                     'contextPostId' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Post whose page fills the dynamic slots, for example a product id from content-list with type "product". Without it the slots stay empty.'],
+                    'viewAs' => ['type' => 'string', 'pattern' => Persona::PATTERN, 'description' => 'Point of view: "anonymous", "role:<slug>" (a role without data) or "user:<id>" (a test user marked as such). Without it the preview is shown to the requester.'],
                 ],
                 'additionalProperties' => false,
             ],
@@ -40,6 +45,8 @@ final class DocPreview implements AbilityDefinition
                     'html' => ['type' => 'string'],
                     'css' => ['type' => 'string'],
                     'previewUrl' => ['type' => 'string', 'description' => 'Signed link, valid 30 minutes, to open the document in a browser (saved or passed as document).'],
+                    'viewAs' => ['type' => 'object', 'description' => 'Point of view used for the preview (only with viewAs).'],
+                    'formSnapshot' => ['type' => 'string', 'description' => 'Snapshot of the forms rendered for viewAs, for form tests (only with viewAs).'],
                     'error' => ['type' => 'object'],
                 ],
             ],
@@ -77,13 +84,32 @@ final class DocPreview implements AbilityDefinition
             return new \WP_Error('invalid_input', __('contextPostId must be the id of an existing post.', 'nucleo'));
         }
 
-        $result = Preview::render($document, false, is_int($postId) ? $postId : 0, $context);
+        $persona = null;
+        if (isset($input['viewAs'])) {
+            $persona = is_string($input['viewAs']) ? Persona::parse($input['viewAs']) : null;
+            if ($persona === null) {
+                return new \WP_Error('invalid_input', __('viewAs must be "anonymous", "role:<slug>" or "user:<id>".', 'nucleo'));
+            }
+            $allowed = Viewer::allowed($persona, get_current_user_id());
+            if ($allowed !== true) {
+                /* translators: %s: error code, for example unknown_role or not_persona. */
+                return new \WP_Error('nucleo_view_as_denied', sprintf(__('Preview as this visitor is not allowed (%s).', 'nucleo'), $allowed), ['status' => 403]);
+            }
+        }
+
+        $doc = is_int($postId) ? $postId : 0;
+        $result = Preview::render($document, false, $doc, $context, $persona);
+        if ($persona !== null) {
+            AuditLog::record('nucleo/doc-preview', $doc, ($result['ok'] ?? false) === true, 'viewAs ' . $persona->toString());
+            $result['viewAs'] = $persona->describe();
+            $result['formSnapshot'] = FormPreview::lastSnapshot();
+        }
         if (($result['ok'] ?? false) === true) {
             if (is_int($postId) && $context === 0) {
-                $result['previewUrl'] = Preview::signedUrl(Preview::issue($postId, 1800), $postId);
+                $result['previewUrl'] = Preview::signedUrl(Preview::issue($postId, 1800, $persona), $postId);
             } else {
                 // Senza post, o con gli slot riempiti su un altro post: html e css restano nel transient per 30 minuti.
-                $token = Preview::issue(0, 1800);
+                $token = Preview::issue(0, 1800, $persona);
                 Preview::store($token, $result['html'], $result['css'], 1800);
                 $result['previewUrl'] = Preview::signedUrl($token, 0);
             }

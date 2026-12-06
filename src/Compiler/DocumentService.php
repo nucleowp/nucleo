@@ -950,13 +950,13 @@ final class DocumentService
         }
     }
 
-    /** Converte un percorso assoluto dentro NUCLEO_DIR in URL del plugin. */
+    /**
+     * Converte il percorso assoluto di uno script in URL. La base è il plugin che contiene il file:
+     * Nucleo per i blocchi del nucleo, il plugin del componente per i blocchi di un componente.
+     */
     private function assetUrl(string $absolutePath): string
     {
-        $base = rtrim(NUCLEO_DIR, '/') . '/';
-        $relative = ltrim(substr($absolutePath, strlen($base)), '/');
-
-        return plugins_url($relative, $base . 'index.php');
+        return plugins_url(basename($absolutePath), $absolutePath);
     }
 
     /**

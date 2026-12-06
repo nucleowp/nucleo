@@ -14,6 +14,7 @@ use Nucleo\Runtime\CardRenderer;
 use Nucleo\Schema\JsonSchemaValidator;
 use WP_Query;
 use WP_Term;
+use Nucleo\Runtime\Viewer;
 
 /** Esegue la collezione: query, schede disegnate con CardRenderer, faccette e opzioni dei filtri. */
 final class CollectionQuery
@@ -370,7 +371,7 @@ final class CollectionQuery
             return $empty;
         }
         // Dati per utente: il visitatore anonimo riceve un elenco vuoto, senza leggere la sorgente.
-        if (self::perUser($config) && get_current_user_id() === 0) {
+        if (self::perUser($config) && Viewer::id() === 0) {
             return $empty;
         }
         $schema = $source->schema();

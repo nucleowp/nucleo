@@ -6,6 +6,8 @@ namespace Nucleo\Forms;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Runtime\Viewer;
+
 /** Markup del modulo nativo. Dati dello slot: {node, config: FormConfig::toArray(), class}. */
 final class FormView
 {
@@ -33,12 +35,16 @@ final class FormView
      */
     public static function render(array $data, FormConfig $config, int $doc, int $contextId, array $result): string
     {
-        $loggedIn = is_user_logged_in();
+        $loggedIn = Viewer::loggedIn();
         if ($config->audience === 'loggedIn' && !$loggedIn) {
             return '';
         }
         $node = $config->node;
-        $action = rest_url('nucleo/v1/form/' . $doc . '/' . $node);
+        $simulated = Viewer::simulated();
+        // Con un punto di vista l'invio va all'anteprima firmata: l'istantanea sostituisce i nonce.
+        $action = $simulated
+            ? FormPreview::actionUrl($config, $doc, $contextId)
+            : rest_url('nucleo/v1/form/' . $doc . '/' . $node);
         $status = is_string($result['status'] ?? null) ? $result['status'] : '';
         $ticket = is_string($result['ticket'] ?? null) ? $result['ticket'] : '';
         $otp = $config->otp();
@@ -101,7 +107,9 @@ final class FormView
         $html = '<form class="' . esc_attr(trim('nc-native-form ' . $class)) . '" method="post" novalidate'
             . $anchor
             . ' action="' . esc_url($action) . '"'
-            . ' data-nonce-url="' . esc_url($action . '/nonce') . '"'
+            . ($simulated
+                ? ' data-preview="1"'
+                : ' data-nonce-url="' . esc_url($action . '/nonce') . '"')
             . ' data-steps="' . $count . '"'
             . ' data-error-label="' . esc_attr($labels['error']) . '"'
             . ' data-nc-messages="' . esc_attr((string) wp_json_encode(FormMessages::all())) . '"'
@@ -115,10 +123,12 @@ final class FormView
             return $html . '</form>';
         }
 
-        $html .= '<input type="hidden" name="_nc_nonce" value="' . esc_attr(FormRest::nonce($doc, $node)) . '">';
+        if (!$simulated) {
+            $html .= '<input type="hidden" name="_nc_nonce" value="' . esc_attr(FormRest::nonce($doc, $node)) . '">';
+        }
         $html .= '<input type="hidden" name="_nc_ctx" value="' . esc_attr((string) $contextId) . '">';
         $html .= '<input type="hidden" name="_nc_back" value="' . esc_url(self::backUrl()) . '">';
-        if ($loggedIn) {
+        if ($loggedIn && !$simulated) {
             $html .= '<input type="hidden" name="_wpnonce" value="' . esc_attr(wp_create_nonce('wp_rest')) . '">';
         }
         if ($otpStep !== null) {
