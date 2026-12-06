@@ -99,6 +99,11 @@ final class BindSlot implements DynamicRenderer
         if ($source === 'item') {
             return self::itemValue(Loop::item(), $field) ?? '';
         }
+        if ($source === 'user' && is_user_logged_in() && !defined('DONOTCACHEPAGE')) {
+            // Il dato dell'utente collegato non va nella cache di pagina condivisa.
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
+            define('DONOTCACHEPAGE', true);
+        }
         if ($source === 'term') {
             // Dentro una scheda di termini vale il termine della scheda; fuori, il termine interrogato. Mai un post.
             $term = Loop::term() ?? get_queried_object();

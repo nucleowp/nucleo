@@ -19,7 +19,7 @@ final class SiteOptions
     /** Locale WordPress: it_IT, de_DE_formal, es, en_US. Si accetta anche il trattino (it-IT). */
     private const LOCALE_PATTERN = '/^[a-z]{2,3}(?:[_-][A-Z]{2})?(?:_[a-z0-9]+)?$/D';
 
-    /** @return array{title:string,tagline:string,homepage:?string,postsPage:?string,language:string,dateFormat:string,timeFormat:string,business:?array<string,mixed>,icons:array<string,string>,imageFormats:list<string>,siteIcon:?string} */
+    /** @return array{title:string,tagline:string,homepage:?string,postsPage:?string,language:string,dateFormat:string,timeFormat:string,business:?array<string,mixed>,icons:array<string,string>,imageFormats:list<string>,siteIcon:?string,loginBrand:bool} */
     public static function get(): array
     {
         $locale = get_option('WPLANG');
@@ -36,11 +36,12 @@ final class SiteOptions
             'icons' => SiteIcons::all(),
             'imageFormats' => ImageFormats::enabled(),
             'siteIcon' => self::siteIconUrl(),
+            'loginBrand' => LoginBrand::enabled(),
         ];
     }
 
     /** Chiavi di site.json "site". */
-    public const KEYS = ['title', 'tagline', 'homepage', 'postsPage', 'language', 'dateFormat', 'timeFormat', 'business', 'icons', 'imageFormats', 'siteIcon'];
+    public const KEYS = ['title', 'tagline', 'homepage', 'postsPage', 'language', 'dateFormat', 'timeFormat', 'business', 'icons', 'imageFormats', 'siteIcon', 'loginBrand'];
 
     /** Chiave di site.json → opzione WordPress dei formati PHP di data e ora (es. "j F Y", "H:i"). */
     private const FORMATS = ['dateFormat' => 'date_format', 'timeFormat' => 'time_format'];
@@ -104,6 +105,10 @@ final class SiteOptions
                 /* translators: %s: name of a settings field. */
                 return new WP_Error('invalid_input', sprintf(__('"%s" must be a string or null.', 'nucleo'), $key));
             }
+        }
+        if (array_key_exists('loginBrand', $input) && !is_bool($input['loginBrand'])) {
+            /* translators: %s: name of a settings field. */
+            return new WP_Error('invalid_input', sprintf(__('"%s" must be true or false.', 'nucleo'), 'loginBrand'));
         }
 
         $error = array_key_exists('business', $input) ? Business::check($input['business']) : null;
@@ -211,6 +216,10 @@ final class SiteOptions
         // Favicon: WordPress la stampa da site_icon (wp_site_icon); 0 la toglie.
         if (array_key_exists('siteIcon', $input)) {
             update_option('site_icon', $checked['iconId']);
+        }
+        // Pagina di accesso nello stile del sito (LoginBrand); l'opzione è on/off.
+        if (array_key_exists('loginBrand', $input)) {
+            update_option('nucleo_login_brand', $input['loginBrand'], false);
         }
 
         $locale = $checked['locale'];

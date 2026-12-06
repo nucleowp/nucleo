@@ -211,7 +211,25 @@ final class BindingResolver
         return null;
     }
 
+    /**
+     * Utente collegato: campi del profilo e meta registrati. I link di accesso valgono anche da disconnesso.
+     * Mai un altro utente, mai password, token o capacità.
+     */
     private static function user(string $field): ?string
+    {
+        if (str_starts_with($field, 'meta:')) {
+            return self::userMeta(substr($field, 5));
+        }
+
+        return match ($field) {
+            'loginUrl' => self::scalar(wp_login_url(self::currentUrl())),
+            'registerUrl' => get_option('users_can_register') ? self::scalar(wp_registration_url()) : null,
+            'lostPasswordUrl' => self::scalar(wp_lostpassword_url(self::currentUrl())),
+            default => self::connectedUser($field),
+        };
+    }
+
+    private static function connectedUser(string $field): ?string
     {
         $user = wp_get_current_user();
         if ($user->ID === 0) {
@@ -220,8 +238,46 @@ final class BindingResolver
 
         return match ($field) {
             'name' => self::scalar($user->display_name),
+            'firstName' => self::scalar($user->first_name),
+            'lastName' => self::scalar($user->last_name),
+            'email' => self::scalar($user->user_email),
+            'avatar' => self::scalar(get_avatar_url($user->ID)),
+            'role' => self::scalar(array_values($user->roles)[0] ?? null),
+            'logoutUrl' => self::scalar(wp_logout_url(self::currentUrl())),
             default => null,
         };
+    }
+
+    /** Meta dell'utente collegato, solo se registrato con show_in_rest e non protetto; altrimenti null. */
+    private static function userMeta(string $key): ?string
+    {
+        $user = wp_get_current_user();
+        $registered = get_registered_meta_keys('user');
+        if (
+            $user->ID === 0
+            || empty($registered[$key]['show_in_rest'])
+            || is_protected_meta($key, 'user')
+            || $key === 'session_tokens'
+            || str_ends_with($key, 'capabilities')
+        ) {
+            return null;
+        }
+
+        return self::scalar(get_user_meta($user->ID, $key, true));
+    }
+
+    /**
+     * URL della richiesta corrente: schema e host dalla home del sito (mai dall'header Host), percorso dalla richiesta.
+     * wp_validate_redirect scarta comunque un risultato non sicuro.
+     */
+    private static function currentUrl(): string
+    {
+        $uri = isset($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : '/';
+        $parts = wp_parse_url(home_url('/'));
+        $origin = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '') . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        $path = '/' . ltrim($uri, '/');
+
+        return wp_validate_redirect($origin . $path, home_url('/'));
     }
 
     /** Campi del prodotto WooCommerce del post: null senza WooCommerce o se il post non è un prodotto. */

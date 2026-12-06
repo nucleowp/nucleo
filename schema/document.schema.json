@@ -166,6 +166,7 @@
               "is": { "type": "string", "minLength": 1 },
               "source": { "enum": ["post", "nucleo", "item", "acf", "metabox", "jetengine", "author", "term", "site"] },
               "field": { "type": "string", "minLength": 1 },
+              "parts": { "description": "filled o empty su un parametro di sezione con parts: pieno se almeno una parte è piena.", "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "object", "required": ["source", "field"], "additionalProperties": false, "properties": { "source": { "enum": ["post", "nucleo", "item", "acf", "metabox", "jetengine", "author", "term", "site"] }, "field": { "type": "string", "minLength": 1 } } } },
               "value": {
                 "description": "Valore di confronto per equals, not_equals (uno scalare) e in (lista non vuota di scalari).",
                 "type": ["string", "number", "boolean", "array"],

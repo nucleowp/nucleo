@@ -24,6 +24,10 @@
     "style": "style.css",
     "script": null
   },
+  "parts": {
+    "item": " > .nc-repeater__item",
+    "marker": " > .nc-repeater__item::marker"
+  },
   "semantics": {},
   "migrations": {},
   "renderer": "Nucleo\\Blocks\\Core\\RepeaterRenderer"

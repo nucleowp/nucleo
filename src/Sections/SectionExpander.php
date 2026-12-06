@@ -473,8 +473,7 @@ final class SectionExpander
         }
         $at = $path . '/bind/' . $key;
         $sub = $parts[1] ?? null;
-        // Un parametro con parts non ha una sola sorgente: non si usa per visible.
-        $transformed = array_key_exists('format', $bind) || array_key_exists('equals', $bind) || array_key_exists('map', $bind) || is_array($data['parts'] ?? null);
+        $transformed = array_key_exists('format', $bind) || array_key_exists('equals', $bind) || array_key_exists('map', $bind);
         // Sotto-campo alt: testo alternativo di un'immagine (post con campo image, o campo nucleo).
         $alt = $key !== 'visible' && $sub === 'alt' && (($data['source'] ?? null) === 'nucleo' || (($data['source'] ?? null) === 'post' && ($data['field'] ?? null) === 'image'));
         $allowed = $key === 'visible' || preg_match('/^(content|settings)\./', $key) === 1;
@@ -488,9 +487,22 @@ final class SectionExpander
             $fallback = $fallback['src'] ?? null;
         }
         if ($key === 'visible') {
-            return is_string($fallback) && trim($fallback) !== ''
-                ? []
-                : ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']];
+            if (is_string($fallback) && trim($fallback) !== '') {
+                return [];
+            }
+            // Un parametro con parts è pieno se almeno una parte ha un valore: il testo unito non è vuoto.
+            if (is_array($data['parts'] ?? null)) {
+                $sources = [];
+                foreach ($data['parts'] as $part) {
+                    if (is_array($part) && is_string($part['source'] ?? null) && is_string($part['field'] ?? null)) {
+                        $sources[] = ['source' => $part['source'], 'field' => $part['field']];
+                    }
+                }
+
+                return ['is' => 'filled', 'parts' => $sources];
+            }
+
+            return ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']];
         }
         if (is_array($data['parts'] ?? null)) {
             // Il parametro del section-ref ha parts: passano le sue parti e il suo separator.

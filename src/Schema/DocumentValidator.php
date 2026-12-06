@@ -858,6 +858,14 @@ final class DocumentValidator
      */
     private function checkFieldCondition(array $condition, string $is, string $path, array &$errors): void
     {
+        // filled/empty su un parametro di sezione con parts: ogni parte è una coppia source e field.
+        if (($is === 'filled' || $is === 'empty') && is_array($condition['parts'] ?? null) && $condition['parts'] !== []) {
+            foreach (array_values($condition['parts']) as $i => $part) {
+                $this->checkFieldCondition(is_array($part) ? $part : [], $is, "$path/parts/$i", $errors);
+            }
+
+            return;
+        }
         $source = $condition['source'] ?? null;
         if (!is_string($source) || !in_array($source, self::FIELD_SOURCES, true)) {
             $errors[] = new ValidationError(

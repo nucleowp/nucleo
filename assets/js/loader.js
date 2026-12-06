@@ -41,6 +41,16 @@
     at.parent.insertBefore(link, at.before);
   });
 
+  // Un nc/search con data-nc-target pilota il campo di ricerca di una nc/collection: il campo interno si nasconde
+  // subito, senza aspettare lo script della collezione, che si carica solo quando la collezione entra nello schermo.
+  Array.prototype.forEach.call(document.querySelectorAll('form[data-nc-target]'), function (form) {
+    var name = form.getAttribute('data-nc-target');
+    Array.prototype.forEach.call(document.querySelectorAll('.nc-collection input[type="search"]'), function (input) {
+      var filter = input.name === name && input.closest ? input.closest('.nc-collection__filter') : null;
+      if (filter) filter.hidden = true;
+    });
+  });
+
   var list = window.nucleoLazy || [];
   var loaded = {};
 

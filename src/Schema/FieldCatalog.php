@@ -19,7 +19,7 @@ final class FieldCatalog
         'post' => ['title', 'excerpt', 'date', 'date.raw', 'url', 'image', 'image.alt'],
         'site' => ['name', 'description', 'url'],
         'author' => ['name', 'bio', 'url'],
-        'user' => ['name'],
+        'user' => ['name', 'firstName', 'lastName', 'email', 'avatar', 'role', 'logoutUrl', 'loginUrl', 'registerUrl', 'lostPasswordUrl'],
         'query' => ['search', 'found', 'page'],
         'woo' => ['price', 'regular_price', 'sale_price', 'sku', 'stock_status', 'rating'],
         'term' => ['name', 'description', 'url', 'slug', 'count'],
@@ -42,7 +42,8 @@ final class FieldCatalog
 
         return match ($source) {
             'post' => self::post($field),
-            'site', 'author', 'user', 'query', 'woo' => in_array($field, self::FIXED[$source], true) ? null : self::unknown($source, $field, self::FIXED[$source]),
+            'user' => self::user($field),
+            'site', 'author', 'query', 'woo' => in_array($field, self::FIXED[$source], true) ? null : self::unknown($source, $field, self::FIXED[$source]),
             'term' => self::term($field),
             'nucleo' => self::nucleo($field),
             default => null,
@@ -60,6 +61,16 @@ final class FieldCatalog
         }
 
         return self::unknown('post', $field, $allowed);
+    }
+
+    private static function user(string $field): ?string
+    {
+        $allowed = [...self::FIXED['user'], 'meta:<key>'];
+        if (in_array($field, self::FIXED['user'], true) || (str_starts_with($field, 'meta:') && strlen($field) > 5)) {
+            return null;
+        }
+
+        return self::unknown('user', $field, $allowed);
     }
 
     private static function term(string $field): ?string

@@ -37,6 +37,8 @@ final class PropertyMap
         'textDecoration' => ['typography', 'text-decoration'],
         'textTransform' => ['typography', 'text-transform'],
         'whiteSpace' => ['typography', 'white-space'],
+        'listStyle' => ['typography', 'list-style-type'],
+        'listStylePosition' => ['typography', 'list-style-position'],
         'display' => ['layout', 'display'],
         'columns' => ['layout', 'grid-template-columns'],
         'direction' => ['layout', 'flex-direction'],
@@ -137,6 +139,8 @@ final class PropertyMap
 
     private const WHITE_SPACE = ['normal', 'nowrap', 'pre-line'];
 
+    private const LIST_STYLE = ['none', 'disc', 'circle', 'square', 'decimal', 'decimal-leading-zero', 'lower-alpha', 'upper-alpha', 'lower-roman', 'upper-roman'];
+
     /** Chiavi con un elenco chiuso di valori. */
     private const ENUMS = [
         'position' => ['static', 'relative', 'absolute', 'sticky', 'fixed'],
@@ -146,6 +150,8 @@ final class PropertyMap
         'textDecoration' => self::DECORATION,
         'textTransform' => self::TRANSFORM,
         'whiteSpace' => self::WHITE_SPACE,
+        'listStyle' => self::LIST_STYLE,
+        'listStylePosition' => ['inside', 'outside'],
         'fontStyle' => ['normal', 'italic', 'oblique'],
         'itemDecoration' => self::DECORATION,
         'itemDecorationHover' => self::DECORATION,

@@ -82,6 +82,11 @@ final class Plugin
             self::call('Nucleo\\Integrations\\CacheCompat');
         }
 
+        // Pagina di accesso nello stile del sito, solo su wp-login.php: con l'opzione spenta i filtri non cambiano nulla.
+        if (($GLOBALS['pagenow'] ?? '') === 'wp-login.php') {
+            self::call('Nucleo\\Site\\LoginBrand');
+        }
+
         if ($context === Context::Frontend) {
             self::frontend();
 

@@ -14,7 +14,18 @@
     "bind": []
   },
   "parts": {
-    "link": " a"
+    "link": " a",
+    "h2": " h2",
+    "h3": " h3",
+    "h4": " h4",
+    "paragraph": " p",
+    "list": " :is(ul, ol)",
+    "item": " li",
+    "marker": " li::marker",
+    "quote": " blockquote",
+    "figure": " figure",
+    "image": " img",
+    "caption": " figcaption"
   },
   "children": false,
   "parents": null,

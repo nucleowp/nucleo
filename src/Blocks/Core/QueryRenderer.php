@@ -52,7 +52,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $empty = $this->str($node->settings['empty'] ?? null, __('No content', 'nucleo'));
 
         $where = is_array($node->settings['where'] ?? null) ? $node->settings['where'] : [];
-        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where)) {
+        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where) || $this->currentUserList($node->settings)) {
             return $ctx->slot('nc/query', [
                 'node' => $node->id,
                 'class' => trim($ctx->classes($node)),
@@ -86,6 +86,11 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $query = is_array($data['query'] ?? null) ? $data['query'] : [];
         $template = is_array($data['template'] ?? null) ? $data['template'] : null;
 
+        // Elenco dell'utente collegato: la pagina non va nella cache di pagina condivisa.
+        if ($this->currentUserList($query) && is_user_logged_in() && !defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
+            define('DONOTCACHEPAGE', true);
+        }
         $current = Loop::post() ?? get_queried_object();
         $current = $current instanceof WP_Post ? $current : null;
         // Senza post corrente la voce va sulla chiave '0', solo con object cache: la meta serve un post.
@@ -97,9 +102,10 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $key = Slots::document() . ':' . $this->str($data['node'] ?? null, '');
         $where = is_array($query['where'] ?? null) ? $query['where'] : [];
         // La lingua entra nella firma: l'HTML contiene date ed etichette tradotte. Con "today" entra la data del sito.
+        // Con l'elenco dell'utente collegato entra il suo ID: la cache non passa da un utente all'altro.
         $stamp = [
             'v' => ContentVersion::get(),
-            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, determine_locale(), Where::usesToday($where) ? current_time('Y-m-d') : ''])),
+            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, determine_locale(), Where::usesToday($where) ? current_time('Y-m-d') : '', $this->currentUserList($query) ? get_current_user_id() : 0])),
         ];
         $cached = $this->cacheGet($postId, $key);
         if ($cached !== null && ($cached['v'] ?? null) === $stamp['v'] && ($cached['t'] ?? null) === $stamp['t'] && is_string($cached['html'] ?? null)) {
@@ -164,6 +170,19 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         }
 
         return '<div class="' . $class . '">' . $cards . '</div>';
+    }
+
+    /**
+     * Elenco dell'utente collegato: author "current" o una condizione is current_user in where.
+     * Il risultato dipende da chi guarda: slot a runtime, cache per utente.
+     *
+     * @param array<string,mixed> $settings
+     */
+    private function currentUserList(array $settings): bool
+    {
+        $where = is_array($settings['where'] ?? null) ? $settings['where'] : [];
+
+        return ($settings['author'] ?? null) === 'current' || Where::usesCurrentUser($where);
     }
 
     /**
@@ -359,8 +378,14 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
             'has_password' => false,
         ];
 
+        // Chi non è collegato non vede nessun post dell'elenco: mai tutti i post.
+        $userId = get_current_user_id();
+        if ($userId === 0 && $this->currentUserList($settings)) {
+            return null;
+        }
+
         // Condizioni non valide: saltate, l'errore è in validateNode.
-        [$where] = Where::parse($settings['where'] ?? null, $fields);
+        [$where] = Where::parse($settings['where'] ?? null, $fields, true);
         $meta = Where::metaQuery($where, $fields);
         // then: seconda chiave, dopo orderby e prima della data. Con orderby date non ha effetto.
         $then = $this->str($settings['then'] ?? null, '');
@@ -397,6 +422,9 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $tax = Where::taxQuery($where);
         if ($tax !== []) {
             $args['tax_query'] = ['relation' => 'AND', ...$tax];
+        }
+        if (($settings['author'] ?? null) === 'current') {
+            $args['author'] = $userId;
         }
 
         return $args;
@@ -612,7 +640,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
                 'invalid_then',
             );
         }
-        [, $whereErrors] = Where::parse($settings['where'] ?? null, $fields);
+        [, $whereErrors] = Where::parse($settings['where'] ?? null, $fields, true);
         foreach ($whereErrors as $message) {
             $errors[] = new ValidationError(
                 "$path/settings/where",
@@ -621,6 +649,17 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
                 [],
                 __('each condition is {field, op, value} on a field of the content model', 'nucleo'),
                 'invalid_where',
+            );
+        }
+
+        if (isset($settings['author']) && $settings['author'] !== 'current') {
+            $errors[] = new ValidationError(
+                "$path/settings/author",
+                __('author accepts only current: the posts of the logged-in user', 'nucleo'),
+                $settings['author'],
+                [],
+                __('use current, or leave author out', 'nucleo'),
+                'invalid_author',
             );
         }
 

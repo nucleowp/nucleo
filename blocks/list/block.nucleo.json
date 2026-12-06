@@ -18,7 +18,8 @@
   },
   "parts": {
     "item": " li",
-    "icon": " li > svg"
+    "icon": " li > svg",
+    "marker": " li::marker"
   },
   "children": false,
   "parents": null,

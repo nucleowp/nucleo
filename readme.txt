@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.24
+Stable tag: 0.5.25
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,17 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.25 =
+
+* New: The user source reads the logged-in user's data, read only (name, first and last name, email, avatar, role), and the login, registration, lost password and logout links, which lead back to the current page. The meta:<key> fields work only for user meta registered with show_in_rest. Pages that show user data stay out of the page cache.
+* New: nc/query lists the logged-in user's items with settings.author "current" or with the where condition is "current_user" on a field. The list is computed on every request, with a cache per user, and is empty for anonymous visitors.
+* New: site-options-set loginBrand shows the site logo and primary color on the WordPress login, registration and lost password pages. Authentication stays with WordPress.
+* New: The listStyle and listStylePosition style keys; the marker part of nc/list, the item and marker parts of nc/repeater, and the headings, paragraphs and lists of nc/post-content.
+* New: visible on a section parameter with parts shows the node if at least one part has a value.
+* Fixed: nc/image without src no longer prints an empty image, and an image bound to an empty value is removed.
+* Fixed: The inner search field of nc/collection, driven by an external nc/search, is hidden as soon as the page loads.
+* Other: CLI improvements.
 
 = 0.5.24 =
 

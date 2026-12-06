@@ -47,7 +47,7 @@ final class VisibilitySlot implements DynamicRenderer
             return !is_user_logged_in();
         }
         if ($is === 'filled' || $is === 'empty') {
-            if (!is_string($condition['source'] ?? null) || !is_string($condition['field'] ?? null)) {
+            if (!is_array($condition['parts'] ?? null) && (!is_string($condition['source'] ?? null) || !is_string($condition['field'] ?? null))) {
                 return false;
             }
 
@@ -106,6 +106,16 @@ final class VisibilitySlot implements DynamicRenderer
     /** @param array<string,mixed> $condition */
     private static function filled(array $condition): bool
     {
+        // Condizione di un parametro con parts: piena se almeno una parte è piena.
+        if (is_array($condition['parts'] ?? null)) {
+            foreach ($condition['parts'] as $part) {
+                if (is_array($part) && isset($part['source'], $part['field']) && self::filled($part)) {
+                    return true;
+                }
+            }
+
+            return false;
+        }
         $source = (string) $condition['source'];
         $field = (string) $condition['field'];
         if (BindSlot::read($source, $field) !== '') {

@@ -19,14 +19,17 @@ final class Where
     /** Campo "tax:<tassonomia>": condizione sui termini (slug) della tassonomia, non su un campo del modello. */
     private const TAX_PREFIX = 'tax:';
     private const TAX_OPS = ['eq', 'neq', 'in', 'not_in'];
+    /** Campo "meta:<chiave>" con is "current_user": meta dell'utente collegato, solo in nc/query. */
+    private const META_PREFIX = 'meta:';
 
     /**
      * Clausole valide ed errori leggibili. $fields: chiave → definizione del campo del modello (type, multiple).
+     * $currentUser: ammette le condizioni is "current_user" (solo nc/query, che le esegue a runtime).
      *
      * @param array<string,array<string,mixed>> $fields
      * @return array{0: list<array{field: string, op: string, value: mixed}>, 1: list<string>}
      */
-    public static function parse(mixed $raw, array $fields): array
+    public static function parse(mixed $raw, array $fields, bool $currentUser = false): array
     {
         if ($raw === null || $raw === []) {
             return [[], []];
@@ -37,7 +40,11 @@ final class Where
         $out = [];
         $errors = [];
         foreach ($raw as $i => $c) {
-            $error = self::check($c, $fields);
+            if (is_array($c) && array_key_exists('is', $c)) {
+                // Forma {field, is: "current_user"}: normalizzata come op "is".
+                $c = ['field' => $c['field'] ?? null, 'op' => 'is', 'value' => $c['is']];
+            }
+            $error = self::check($c, $fields, $currentUser);
             if ($error !== null) {
                 $errors[] = "where/$i: $error";
                 continue;
@@ -50,8 +57,11 @@ final class Where
     }
 
     /** @param array<string,array<string,mixed>> $fields */
-    private static function check(mixed $c, array $fields): ?string
+    private static function check(mixed $c, array $fields, bool $currentUser = false): ?string
     {
+        if (is_array($c) && ($c['op'] ?? null) === 'is') {
+            return self::checkCurrentUser($c, $currentUser);
+        }
         if (!is_array($c) || !is_string($c['field'] ?? null) || !in_array($c['op'] ?? null, self::OPS, true)) {
             return 'needs field and op (' . implode(', ', self::OPS) . ')';
         }
@@ -83,6 +93,22 @@ final class Where
         }
 
         return is_scalar($value) ? null : "$op needs value: text, number or boolean";
+    }
+
+    /** Condizione {field: "meta:<chiave>", is: "current_user"}: solo se ammessa (nc/query), meta con chiave valida. */
+    /** @param array<string,mixed> $c */
+    private static function checkCurrentUser(array $c, bool $allowed): ?string
+    {
+        if (!$allowed) {
+            return 'is current_user works only in nc/query: use nc/query for lists of the logged-in user';
+        }
+        $field = $c['field'] ?? null;
+        if (!is_string($field) || !str_starts_with($field, self::META_PREFIX) || ($c['value'] ?? null) !== 'current_user') {
+            return 'is accepts only current_user, on a field meta:<key>';
+        }
+        $key = substr($field, strlen(self::META_PREFIX));
+
+        return $key !== '' && sanitize_key($key) === $key ? null : 'meta:<key> needs a valid meta key';
     }
 
     /** Condizione "tax:<tassonomia>": tassonomia registrata, op eq/neq/in/not_in, value uno slug o una lista di slug. */
@@ -149,6 +175,22 @@ final class Where
     }
 
     /**
+     * true se una clausola è sull'utente collegato: la lista dipende da chi la guarda.
+     *
+     * @param array<mixed> $where clausole anche non validate (settings del nodo)
+     */
+    public static function usesCurrentUser(array $where): bool
+    {
+        foreach ($where as $c) {
+            if (is_array($c) && ($c['is'] ?? null) === 'current_user') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Clausole di meta_query (relation AND) per WP_Query. Campo sconosciuto o clausola non valida: saltata.
      *
      * @param list<array{field: string, op: string, value: mixed}> $where
@@ -159,6 +201,10 @@ final class Where
     {
         $out = [];
         foreach ($where as $c) {
+            if ($c['op'] === 'is') {
+                $out[] = self::currentUserClause(substr($c['field'], strlen(self::META_PREFIX)));
+                continue;
+            }
             $def = $fields[$c['field']] ?? null;
             if ($def !== null && self::check($c, $fields) === null) {
                 $out[] = self::clause($c['field'], $c['op'], $c['value'], $def);
@@ -166,6 +212,23 @@ final class Where
         }
 
         return $out;
+    }
+
+    /**
+     * Meta uguale all'ID dell'utente collegato, o lista serializzata che lo contiene. Chi non è collegato non arriva qui.
+     *
+     * @return array<int|string,mixed>
+     */
+    private static function currentUserClause(string $key): array
+    {
+        $id = (string) get_current_user_id();
+
+        return [
+            'relation' => 'OR',
+            ['key' => $key, 'value' => $id, 'compare' => '='],
+            ['key' => $key, 'value' => '"' . $id . '"', 'compare' => 'LIKE'],
+            ['key' => $key, 'value' => ':' . $id . ';', 'compare' => 'LIKE'],
+        ];
     }
 
     /**

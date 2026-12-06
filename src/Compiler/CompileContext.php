@@ -141,6 +141,10 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         $this->collectDeps($node);
 
         [$node, $pending] = $this->applyBindings($node);
+        // Un'immagine senza indirizzo non si stampa: nessun <img src="">.
+        if ($node->type === 'nc/image' && ($node->content['src'] ?? '') === '') {
+            return '';
+        }
         // I figli di un nodo con colonne occupano una parte della larghezza: nc/image ne ricava sizes.
         $outer = $this->fractions;
         if (isset($node->style['columns'])) {
@@ -167,6 +171,10 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         }
 
         $when = $node->visibility['when'] ?? null;
+        $imageWhen = $node->type === 'nc/image' ? self::imageSourceFilled($node->bind['content.src'] ?? null) : null;
+        if ($imageWhen !== null) {
+            $when = is_array($when) ? array_values(array_merge($when, [$imageWhen])) : [$imageWhen];
+        }
         if (is_array($when) && $when !== []) {
             return $this->slot('nc/visibility', ['when' => $when, 'html' => $html], '');
         }
@@ -241,6 +249,21 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         );
 
         return $missing || $resolved === null || $resolved === '' ? null : $resolved;
+    }
+
+    /**
+     * Condizione che toglie un'immagine quando il dato del suo src è vuoto: solo per un bind a una sorgente, senza fallback.
+     * @return array{is: string, source: string, field: string}|null
+     */
+    private static function imageSourceFilled(mixed $spec): ?array
+    {
+        if (!is_array($spec) || isset($spec['parts']) || (is_string($spec['fallback'] ?? null) && $spec['fallback'] !== '')) {
+            return null;
+        }
+        $source = $spec['source'] ?? null;
+        $field = $spec['field'] ?? null;
+
+        return is_string($source) && is_string($field) ? ['is' => 'filled', 'source' => $source, 'field' => $field] : null;
     }
 
     /**

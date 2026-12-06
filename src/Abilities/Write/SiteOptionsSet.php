@@ -51,6 +51,10 @@ final class SiteOptionsSet implements AbilityDefinition
                         'uniqueItems' => true,
                         'description' => 'Modern image formats generated next to the uploaded images: "avif", "webp" or both, in order of preference. Empty list turns them off. Optional: the original stays the fallback of <picture>. Files are generated on upload; existing images need nucleo-media-formats.',
                     ],
+                    'loginBrand' => [
+                        'type' => 'boolean',
+                        'description' => 'true shows the site logo (or icon) and the primary color of the tokens on the WordPress login page; false restores the WordPress login page. Login and fields are not changed.',
+                    ],
                 ],
                 'additionalProperties' => false,
             ],

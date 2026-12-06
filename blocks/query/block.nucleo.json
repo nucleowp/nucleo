@@ -12,18 +12,20 @@
     "taxonomy": { "type": "string", "default": "" },
     "term": { "type": "string", "default": "" },
     "relatedTo": { "type": "string", "default": "" },
+    "author": { "type": "string", "enum": ["current"], "description": "current: lists the posts whose author is the logged-in user. Logged out: no posts. Only in nc/query, not in nc/collection." },
     "where": {
       "type": "array",
       "maxItems": 10,
       "default": [],
-      "description": "Fixed conditions, each {field, op, value}, AND. field is a field of the model or tax:<taxonomy> (term slugs: op eq, neq, in or not_in, value a slug or a list of slugs); op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields.",
+      "description": "Fixed conditions, each {field, op, value}, AND. field is a field of the model or tax:<taxonomy> (term slugs: op eq, neq, in or not_in, value a slug or a list of slugs); op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields. Alternative form {field: \"meta:<key>\", is: \"current_user\"}: the meta holds the logged-in user id or a list containing it.",
       "items": {
         "type": "object",
-        "required": ["field", "op"],
+        "required": ["field"],
         "properties": {
           "field": { "type": "string" },
           "op": { "type": "string", "enum": ["eq", "neq", "in", "not_in", "gt", "gte", "lt", "lte", "filled", "empty"] },
-          "value": {}
+          "value": {},
+          "is": { "type": "string", "enum": ["current_user"] }
         }
       }
     },
