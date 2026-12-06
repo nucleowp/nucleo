@@ -18,6 +18,7 @@
   --nc-control-button-padding: initial;
   --nc-control-popover-bg: initial;
   --nc-collection-columns: initial;
+  --nc-collection-rows-columns: initial;
   --nc-collection-gap: initial;
 }
 
@@ -266,7 +267,7 @@
 }
 
 .nc-collection[data-view="rows"] .nc-collection__items {
-  grid-template-columns: 1fr;
+  grid-template-columns: var(--nc-collection-rows-columns, 1fr);
 }
 
 .nc-collection__pager {

@@ -11,7 +11,7 @@ use Nucleo\Seo\Business;
 use WP_Error;
 
 /**
- * Titolo, tagline, homepage, pagina degli articoli, lingua, formati di data e ora, azienda (dati strutturati), icone del sito e formati immagine.
+ * Titolo, tagline, homepage, pagina degli articoli, lingua, formati di data e ora, azienda (dati strutturati), icone del sito, logo e formati immagine.
  * Le pagine si indicano per slug.
  */
 final class SiteOptions
@@ -19,7 +19,7 @@ final class SiteOptions
     /** Locale WordPress: it_IT, de_DE_formal, es, en_US. Si accetta anche il trattino (it-IT). */
     private const LOCALE_PATTERN = '/^[a-z]{2,3}(?:[_-][A-Z]{2})?(?:_[a-z0-9]+)?$/D';
 
-    /** @return array{title:string,tagline:string,homepage:?string,postsPage:?string,language:string,dateFormat:string,timeFormat:string,business:?array<string,mixed>,icons:array<string,string>,imageFormats:list<string>,siteIcon:?string,loginBrand:bool} */
+    /** @return array{title:string,tagline:string,homepage:?string,postsPage:?string,language:string,dateFormat:string,timeFormat:string,business:?array<string,mixed>,icons:array<string,string>,imageFormats:list<string>,siteIcon:?string,logo:?string,loginBrand:bool} */
     public static function get(): array
     {
         $locale = get_option('WPLANG');
@@ -36,12 +36,13 @@ final class SiteOptions
             'icons' => SiteIcons::all(),
             'imageFormats' => ImageFormats::enabled(),
             'siteIcon' => self::siteIconUrl(),
+            'logo' => self::logoUrl(),
             'loginBrand' => LoginBrand::enabled(),
         ];
     }
 
     /** Chiavi di site.json "site". */
-    public const KEYS = ['title', 'tagline', 'homepage', 'postsPage', 'language', 'dateFormat', 'timeFormat', 'business', 'icons', 'imageFormats', 'siteIcon', 'loginBrand'];
+    public const KEYS = ['title', 'tagline', 'homepage', 'postsPage', 'language', 'dateFormat', 'timeFormat', 'business', 'icons', 'imageFormats', 'siteIcon', 'logo', 'loginBrand'];
 
     /** Chiave di site.json → opzione WordPress dei formati PHP di data e ora (es. "j F Y", "H:i"). */
     private const FORMATS = ['dateFormat' => 'date_format', 'timeFormat' => 'time_format'];
@@ -82,7 +83,7 @@ final class SiteOptions
      * La lingua si controlla solo nel formato; con $language true anche la disponibilità del pacchetto.
      * @param array<string,mixed> $input
      * @param callable(string):?int $resolvePage slug → ID della pagina pubblicata, o null
-     * @return array{homeId:?int,postsId:int,locale:?string,iconId:int}|WP_Error
+     * @return array{homeId:?int,postsId:int,locale:?string,iconId:int,logoId:int}|WP_Error
      */
     public static function check(array $input, callable $resolvePage, bool $language = false): array|WP_Error
     {
@@ -126,6 +127,14 @@ final class SiteOptions
             }
         }
 
+        $logoId = 0;
+        if (array_key_exists('logo', $input) && $input['logo'] !== null) {
+            $logoId = is_string($input['logo']) ? self::imageId($input['logo']) : 0;
+            if ($logoId === 0) {
+                return new WP_Error('invalid_input', __('"logo" must be the URL of an image in the media library, or null.', 'nucleo'));
+            }
+        }
+
         $locale = null;
         if (array_key_exists('language', $input)) {
             $locale = self::locale($input['language']);
@@ -164,7 +173,7 @@ final class SiteOptions
             return self::languageError($locale);
         }
 
-        return ['homeId' => $homeId, 'postsId' => $postsId, 'locale' => $locale, 'iconId' => $iconId];
+        return ['homeId' => $homeId, 'postsId' => $postsId, 'locale' => $locale, 'iconId' => $iconId, 'logoId' => $logoId];
     }
 
     /**
@@ -217,6 +226,14 @@ final class SiteOptions
         if (array_key_exists('siteIcon', $input)) {
             update_option('site_icon', $checked['iconId']);
         }
+        // Logo del tema (theme mod custom_logo): ID dell'immagine; null lo toglie.
+        if (array_key_exists('logo', $input)) {
+            if ($input['logo'] === null) {
+                remove_theme_mod('custom_logo');
+            } else {
+                set_theme_mod('custom_logo', $checked['logoId']);
+            }
+        }
         // Pagina di accesso nello stile del sito (LoginBrand); l'opzione è on/off.
         if (array_key_exists('loginBrand', $input)) {
             update_option('nucleo_login_brand', $input['loginBrand'], false);
@@ -236,6 +253,14 @@ final class SiteOptions
     private static function siteIconUrl(): ?string
     {
         $url = wp_get_attachment_url((int) get_option('site_icon'));
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /** URL del logo del tema (theme mod custom_logo), null se non c'è. */
+    private static function logoUrl(): ?string
+    {
+        $url = wp_get_attachment_url((int) get_theme_mod('custom_logo'));
 
         return is_string($url) && $url !== '' ? $url : null;
     }

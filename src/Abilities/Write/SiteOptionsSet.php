@@ -22,7 +22,7 @@ final class SiteOptionsSet implements AbilityDefinition
     {
         return [
             'label' => __('Save site options', 'nucleo'),
-            'description' => 'Saves the site title, tagline, homepage, posts page, date and time formats, the business shown in the structured data, the site icons and the modern image formats (avif, webp). Pages are given by slug and must be published. Every value is checked before anything is written. These are WordPress options, not Nucleo settings: the plugin settings (editor, performance, quality rules, captcha) go through nucleo/settings-set, the design tokens through nucleo/tokens-set.',
+            'description' => 'Saves the site title, tagline, homepage, posts page, date and time formats, the business shown in the structured data, the site icons, the logo and the modern image formats (avif, webp). Pages are given by slug and must be published. Every value is checked before anything is written. These are WordPress options, not Nucleo settings: the plugin settings (editor, performance, quality rules, captcha) go through nucleo/settings-set, the design tokens through nucleo/tokens-set.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -44,6 +44,10 @@ final class SiteOptionsSet implements AbilityDefinition
                     'siteIcon' => [
                         'type' => ['string', 'null'],
                         'description' => 'Favicon and app icon (WordPress site_icon): URL of an image in the media library, square, at least 512×512 px. Upload it first with nucleo-media-upload. null removes it.',
+                    ],
+                    'logo' => [
+                        'type' => ['string', 'null'],
+                        'description' => 'Site logo (theme logo): URL of an image in the media library. Upload it first with nucleo-media-upload. null removes it.',
                     ],
                     'imageFormats' => [
                         'type' => 'array',

@@ -14,11 +14,11 @@ final class TemplateKey
     /** Tipo di template, per esempio 'home', 'page', 'single', 'product', 'archive'; null se non riconosciuto. */
     public static function current(): ?string
     {
-        if (is_404()) {
-            return '404';
-        }
         if (is_search()) {
             return 'search';
+        }
+        if (is_404()) {
+            return '404';
         }
         if (is_front_page()) {
             return 'home';

@@ -6,6 +6,7 @@ namespace Nucleo\Forms;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Blocks\Core\IconRenderer;
 use Nucleo\Runtime\Viewer;
 
 /** Markup del modulo nativo. Dati dello slot: {node, config: FormConfig::toArray(), class}. */
@@ -103,8 +104,30 @@ final class FormView
             ? ' data-numbering="' . esc_attr($config->groupNumbering) . '"'
             : '';
 
+        // Icone (nc/icon) e spunte personalizzate: classi e variabili CSS sulla radice; un nome sconosciuto non stampa nulla.
+        $submitSvg = $config->submitIcon !== '' ? IconRenderer::svg($config->submitIcon) : '';
+        $errorSvg = $config->errorIcon !== '' ? IconRenderer::svg($config->errorIcon) : '';
+        $selectSvg = $config->selectIcon !== '' ? IconRenderer::svg($config->selectIcon) : '';
+        $rootClass = 'nc-native-form ' . $class;
+        $rootStyle = '';
+        if ($config->checks === 'custom') {
+            $rootClass .= ' nc-native-form--custom-checks';
+        }
+        if ($errorSvg !== '') {
+            $rootClass .= ' nc-native-form--error-icon';
+            $rootStyle .= '--nc-form-error-icon:url("data:image/svg+xml,' . rawurlencode($errorSvg) . '");';
+        }
+        if ($selectSvg !== '') {
+            $rootClass .= ' nc-native-form--select-icon';
+            $rootStyle .= '--nc-form-select-icon:url("data:image/svg+xml,' . rawurlencode($selectSvg) . '");';
+        }
+        $styleAttr = $rootStyle === '' ? '' : ' style="' . esc_attr($rootStyle) . '"';
+        $submitIcon = $submitSvg === '' ? '' : '<span class="nc-native-form__submit-icon" aria-hidden="true">' . $submitSvg . '</span>';
+        $submit = '<button type="submit" class="nc-native-form__submit">' . $submitIcon . esc_html($labels['submit']) . '</button>';
+
         // Il controllo del browser non sostituisce quello dello script: i messaggi sono nel modulo.
-        $html = '<form class="' . esc_attr(trim('nc-native-form ' . $class)) . '" method="post" novalidate'
+        $html = '<form class="' . esc_attr(trim($rootClass)) . '" method="post" novalidate'
+            . $styleAttr
             . $anchor
             . ' action="' . esc_url($action) . '"'
             . ($simulated
@@ -144,12 +167,12 @@ final class FormView
                 $html .= Captcha::widget($node);
             }
             $html .= '<div class="nc-native-form__nav">'
-                . '<button type="button" data-action="back" hidden>' . esc_html($labels['back']) . '</button>'
-                . '<button type="button" data-action="next" hidden>' . esc_html($labels['next']) . '</button>'
-                . '<button type="submit">' . esc_html($labels['submit']) . '</button>'
+                . '<button type="button" class="nc-native-form__back" data-action="back" hidden>' . esc_html($labels['back']) . '</button>'
+                . '<button type="button" class="nc-native-form__next" data-action="next" hidden>' . esc_html($labels['next']) . '</button>'
+                . $submit
                 . '</div>';
         } else {
-            $html .= '<div class="nc-native-form__nav"><button type="submit">' . esc_html($labels['submit']) . '</button></div>';
+            $html .= '<div class="nc-native-form__nav">' . $submit . '</div>';
         }
 
         if ($otp !== null) {
@@ -380,8 +403,8 @@ final class FormView
             'number' => $label . '<input type="number"' . $attrs . self::range($field)
                 . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '"' . $placeholder . $valueAttr . '>',
             'date' => $label . '<input type="date"' . $attrs . self::range($field) . $valueAttr . '>',
-            'select' => $label . '<select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
-                . self::options($field['options'], $chosen) . '</select>',
+            'select' => $label . '<span class="nc-native-form__select"><select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
+                . self::options($field['options'], $chosen) . '</select></span>',
             // La password non stampa mai il valore; l'autocomplete segue la regola di scelta della password.
             'password' => $label . '<input type="password"' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
                 . $placeholder . ' autocomplete="' . ($field['minLength'] > 0 || $field['match'] !== '' ? 'new-password' : 'current-password') . '">',

@@ -16,6 +16,10 @@ final class FormConfig
     private const NAME_RE = '/^[a-z][a-z0-9_]{0,31}$/D';
     /** Ancora per i link interni (settings.anchor e groupAnchor): come nel contenitore. */
     private const ANCHOR_RE = '/^[a-z][a-z0-9-]{0,63}$/D';
+    /** Nome di un'icona nc/icon (settings.submitIcon, errorIcon, selectIcon). */
+    private const ICON_RE = '/^[a-z0-9-]{1,40}$/D';
+    /** Modalità delle spunte: native (default) o custom (stile del modulo). */
+    public const CHECKS = ['native', 'custom'];
     private const MAX_FIELDS = 40;
     private const TYPES = [
         'text', 'email', 'tel', 'url', 'textarea', 'number', 'date',
@@ -57,6 +61,10 @@ final class FormConfig
      * @param string $groupNumbering settings.groupNumbering: none, letters, numbers, letters-box, numbers-box
      * @param bool $captcha settings.captcha: false toglie il captcha del sito da questo modulo
      * @param string $anchor settings.anchor: id del modulo per i link interni; '' se assente o non valido
+     * @param string $submitIcon settings.submitIcon: nome di un'icona prima dell'etichetta di invio; '' se assente
+     * @param string $errorIcon settings.errorIcon: nome di un'icona per i messaggi di errore; '' se assente
+     * @param string $selectIcon settings.selectIcon: nome di un'icona per la freccia dei select; '' se assente
+     * @param string $checks settings.checks: native o custom
      */
     public function __construct(
         public readonly string $node,
@@ -70,6 +78,10 @@ final class FormConfig
         public readonly bool $progress = false,
         public readonly string $audience = '',
         public readonly string $anchor = '',
+        public readonly string $submitIcon = '',
+        public readonly string $errorIcon = '',
+        public readonly string $selectIcon = '',
+        public readonly string $checks = 'native',
     ) {
     }
 
@@ -91,6 +103,10 @@ final class FormConfig
             ($settings['progress'] ?? false) === true,
             self::audience($settings['audience'] ?? null),
             self::anchor($settings['anchor'] ?? null),
+            self::iconName($settings['submitIcon'] ?? null),
+            self::iconName($settings['errorIcon'] ?? null),
+            self::iconName($settings['selectIcon'] ?? null),
+            self::checks($settings['checks'] ?? null),
         );
     }
 
@@ -116,6 +132,10 @@ final class FormConfig
             ($data['progress'] ?? false) === true,
             self::audience($data['audience'] ?? null),
             self::anchor($data['anchor'] ?? null),
+            self::iconName($data['submitIcon'] ?? null),
+            self::iconName($data['errorIcon'] ?? null),
+            self::iconName($data['selectIcon'] ?? null),
+            self::checks($data['checks'] ?? null),
         );
     }
 
@@ -146,6 +166,18 @@ final class FormConfig
         }
         if ($this->anchor !== '') {
             $data['anchor'] = $this->anchor;
+        }
+        if ($this->submitIcon !== '') {
+            $data['submitIcon'] = $this->submitIcon;
+        }
+        if ($this->errorIcon !== '') {
+            $data['errorIcon'] = $this->errorIcon;
+        }
+        if ($this->selectIcon !== '') {
+            $data['selectIcon'] = $this->selectIcon;
+        }
+        if ($this->checks !== 'native') {
+            $data['checks'] = $this->checks;
         }
 
         return $data;
@@ -265,6 +297,20 @@ final class FormConfig
         }
 
         return $fields;
+    }
+
+    /** Nome di icona valido, altrimenti ''. */
+    private static function iconName(mixed $raw): string
+    {
+        $name = self::str($raw);
+
+        return preg_match(self::ICON_RE, $name) === 1 ? $name : '';
+    }
+
+    /** Modalità delle spunte: custom solo se dichiarato, altrimenti native. */
+    private static function checks(mixed $raw): string
+    {
+        return $raw === 'custom' ? 'custom' : 'native';
     }
 
     /**

@@ -38,6 +38,7 @@ final class PropertyMap
         'textTransform' => ['typography', 'text-transform'],
         'whiteSpace' => ['typography', 'white-space'],
         'textOverflow' => ['typography', 'text-overflow'],
+        'lineClamp' => ['typography', '-webkit-line-clamp'],
         'overflowWrap' => ['typography', 'overflow-wrap'],
         'wordBreak' => ['typography', 'word-break'],
         'listStyle' => ['typography', 'list-style-type'],
@@ -251,8 +252,11 @@ final class PropertyMap
     public static function allowed(string $key): array
     {
         $key = self::baseKey($key);
-        if ($key === 'resultsColumns') {
+        if ($key === 'resultsColumns' || $key === 'rowsColumns') {
             return ['integer 1..12'];
+        }
+        if ($key === 'lineClamp') {
+            return ['integer 1..20'];
         }
         if ($key === 'zIndex') {
             return ['integer -9999..9999'];
@@ -274,11 +278,16 @@ final class PropertyMap
     public static function accepts(string $key, mixed $value): bool
     {
         $key = self::baseKey($key);
-        if ($key === 'resultsColumns') {
+        if ($key === 'resultsColumns' || $key === 'rowsColumns') {
             // Solo un numero di colonne: il valore diventa repeat(N,minmax(0,1fr)), nessun testo libero.
             $int = is_int($value) ? $value : (is_string($value) && preg_match('/^\d{1,2}$/D', $value) === 1 ? (int) $value : null);
 
             return $int !== null && $int >= 1 && $int <= 12;
+        }
+        if ($key === 'lineClamp') {
+            $int = is_int($value) ? $value : (is_string($value) && preg_match('/^\d{1,2}$/D', $value) === 1 ? (int) $value : null);
+
+            return $int !== null && $int >= 1 && $int <= 20;
         }
         if ($key === 'zIndex') {
             $int = is_int($value) ? $value : (is_string($value) && preg_match('/^-?\d{1,4}$/D', $value) === 1 ? (int) $value : null);
@@ -362,13 +371,17 @@ final class PropertyMap
         if ($key === 'textOverflow' && $text === 'ellipsis') {
             return ['overflow:hidden', 'white-space:nowrap', 'text-overflow:ellipsis'];
         }
+        // Testo tagliato dopo N righe, con i puntini: line-clamp vuole il box flessibile verticale e overflow nascosto.
+        if ($key === 'lineClamp') {
+            return ['display:-webkit-box', '-webkit-box-orient:vertical', '-webkit-line-clamp:' . $text, 'line-clamp:' . $text, 'overflow:hidden'];
+        }
 
         return [self::MAP[$key][1] . ':' . $text];
     }
 
     private static function valueText(string $key, string|int|float $value): ?string
     {
-        if ($key === 'resultsColumns') {
+        if ($key === 'resultsColumns' || $key === 'rowsColumns') {
             return 'repeat(' . (int) $value . ',minmax(0,1fr))';
         }
 

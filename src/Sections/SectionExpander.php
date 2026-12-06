@@ -24,7 +24,7 @@ final class SectionExpander
     private const PARAM_REF = '/\$param\.([A-Za-z0-9_]+)/';
 
     /** Tipi di parametro che il nc/section-ref può collegare ai dati del contenuto con bind "settings.params.<nome>". */
-    private const DATA_TYPES = ['text', 'html', 'link', 'image'];
+    private const DATA_TYPES = ['text', 'html', 'link', 'image', 'boolean'];
 
     /** Tipi il cui valore vuoto toglie il nodo con visible. */
     private const EMPTY_HIDES = ['text', 'html', 'link', 'image'];
@@ -374,7 +374,7 @@ final class SectionExpander
                 continue;
             }
             $checkDecls[$name] = ['required' => false] + $decls[$name];
-            if (!array_key_exists($name, $given) && !$decls[$name]['hasDefault'] && $decls[$name]['type'] !== 'image') {
+            if (!array_key_exists($name, $given) && !$decls[$name]['hasDefault'] && !in_array($decls[$name]['type'], ['image', 'boolean'], true)) {
                 $given[$name] = '';
             }
         }
@@ -438,10 +438,15 @@ final class SectionExpander
                 continue;
             }
             if (!in_array($decls[$name]['type'], self::DATA_TYPES, true)) {
-                $this->err($st, $ctx['override'], $at, __('only text, html, link and image parameters can be bound to data', 'nucleo'), $decls[$name]['type'], self::DATA_TYPES);
+                $this->err($st, $ctx['override'], $at, __('only text, html, link, image and boolean parameters can be bound to data', 'nucleo'), $decls[$name]['type'], self::DATA_TYPES);
                 continue;
             }
             $hasParts = is_array($bind['parts'] ?? null);
+            if ($hasParts && $decls[$name]['type'] === 'boolean') {
+                // Un booleano è vero o falso: non si compone da più parti di testo.
+                $this->err($st, $ctx['override'], $at, __('a boolean parameter bound to data takes one source and field, not parts', 'nucleo'));
+                continue;
+            }
             if (!$hasParts && (!is_string($bind['source'] ?? null) || !is_string($bind['field'] ?? null) || $bind['field'] === '')) {
                 $this->err($st, $ctx['override'], $at, __('bind field missing', 'nucleo'));
                 continue;
@@ -477,6 +482,11 @@ final class SectionExpander
         // Sotto-campo alt: testo alternativo di un'immagine (post con campo image, o campo nucleo).
         $alt = $key !== 'visible' && $sub === 'alt' && (($data['source'] ?? null) === 'nucleo' || (($data['source'] ?? null) === 'post' && ($data['field'] ?? null) === 'image'));
         $allowed = $key === 'visible' || preg_match('/^(content|settings)\./', $key) === 1;
+        // Un booleano collegato ai dati governa solo la visibilità.
+        if (($ctx['types'][$parts[0]] ?? null) === 'boolean' && $key !== 'visible') {
+            $this->err($st, $ctx['override'], $at, __('a boolean parameter bound to data can only control visibility', 'nucleo'), $key, [], __('bind visible to the parameter instead', 'nucleo'));
+            return false;
+        }
         if (!$allowed || ($sub !== null && $sub !== 'src' && !$alt) || ($key === 'visible' && $transformed)) {
             $this->err($st, $ctx['override'], $at, __('a parameter bound to data fills only content and settings, or visible, without sub-fields other than src and alt; format, equals and map do not apply to visible', 'nucleo'), $key, [], __('visible hides the node when the data is empty', 'nucleo'));
             return false;
@@ -487,6 +497,10 @@ final class SectionExpander
             $fallback = $fallback['src'] ?? null;
         }
         if ($key === 'visible') {
+            // Booleano: il nodo si vede quando il dato è vero (la sorgente è sempre un singolo campo, vedi dataParams).
+            if (($ctx['types'][$parts[0]] ?? null) === 'boolean') {
+                return ['is' => 'equals', 'source' => $data['source'], 'field' => $data['field'], 'value' => true];
+            }
             if (is_string($fallback) && trim($fallback) !== '') {
                 return [];
             }

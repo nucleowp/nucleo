@@ -63,6 +63,17 @@ final class NativeFormRenderer implements Renderer, NodeValidator
                 'bad_anchor',
             );
         }
+        foreach (['submitIcon', 'errorIcon', 'selectIcon'] as $key) {
+            if (array_key_exists($key, $settings) && !self::isIconName($settings[$key])) {
+                $errors[] = $this->error(
+                    "$path/settings/$key",
+                    __('icon not valid', 'nucleo'),
+                    $settings[$key],
+                    __('use the name of an icon: lowercase letters, digits and hyphens', 'nucleo'),
+                    'bad_icon',
+                );
+            }
+        }
 
         /** nome campo => tipo, dei campi già letti */
         $types = [];
@@ -319,6 +330,12 @@ final class NativeFormRenderer implements Renderer, NodeValidator
     private static function isAnchor(mixed $value): bool
     {
         return is_string($value) && preg_match(self::ANCHOR, $value) === 1;
+    }
+
+    /** Nome di icona valido se è una stringa di lettere minuscole, cifre e trattini (come nc/icon). */
+    private static function isIconName(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/^[a-z0-9-]{1,40}$/D', $value) === 1;
     }
 
     /**

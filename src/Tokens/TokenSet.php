@@ -33,8 +33,9 @@ final class TokenSet implements TokenResolver
     /** Chiavi al massimo per gruppo, default compresi. */
     private const MAX_KEYS = 48;
     private const ROOT_PX = 16;
-    private const VIEWPORT_MIN = 360;
-    private const VIEWPORT_MAX = 1920;
+    /** Limiti ammessi per fluid.min e fluid.max, in px di viewport. */
+    private const FLUID_LIMIT_MIN = 240;
+    private const FLUID_LIMIT_MAX = 3840;
 
     private const DEFAULTS = [
         'color' => [
@@ -93,6 +94,11 @@ final class TokenSet implements TokenResolver
             'lg' => 1024,
             'xl' => 1280,
         ],
+        // Viewport in px per il clamp() dei testi: nessuna variabile CSS e nessuna voce in theme.json.
+        'fluid' => [
+            'min' => 360,
+            'max' => 1920,
+        ],
     ];
 
     /** @param array<string, array<int|string, mixed>> $groups */
@@ -124,6 +130,11 @@ final class TokenSet implements TokenResolver
                 throw new InvalidArgumentException(sprintf(/* translators: %s: token group name. */ __('Group %s must be an array', 'nucleo'), $group));
             }
             foreach ($values as $key => $value) {
+                // Il gruppo fluid ha solo min e max: nessuna chiave nuova.
+                if ($group === 'fluid' && !in_array($key, ['min', 'max'], true)) {
+                    // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                    throw new InvalidArgumentException(sprintf(/* translators: %s: token key. */ __('Invalid fluid key: %s (allowed: min, max)', 'nucleo'), $key));
+                }
                 // Chiavi nuove ammesse (space.20, color.brand): i documenti le citano come $gruppo.chiave.
                 if (!array_key_exists($key, self::DEFAULTS[$group]) && preg_match(self::KEY_PATTERN, (string) $key) !== 1) {
                     // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
@@ -134,6 +145,11 @@ final class TokenSet implements TokenResolver
             if (count($merged[$group]) > self::MAX_KEYS) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
                 throw new InvalidArgumentException(sprintf(/* translators: 1: token group name, 2: maximum number of keys. */ __('Too many tokens in group %1$s (maximum %2$d)', 'nucleo'), $group, self::MAX_KEYS));
+            }
+            // Il controllo min < max va fatto sui valori uniti: fluid {"max": 300} con il min di default è rifiutato.
+            if ($group === 'fluid' && $merged['fluid']['min'] >= $merged['fluid']['max']) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                throw new InvalidArgumentException(__('fluid: min must be lower than max', 'nucleo'));
             }
         }
 
@@ -187,8 +203,11 @@ final class TokenSet implements TokenResolver
     {
         $decls = [];
         foreach ($this->groups as $group => $values) {
+            if ($group === 'fluid') {
+                continue;
+            }
             foreach ($values as $key => $value) {
-                $decls[] = "--nc-$group-$key:" . self::cssValue($group, $value);
+                $decls[] = "--nc-$group-$key:" . $this->cssValue($group, $value);
             }
         }
 
@@ -244,6 +263,10 @@ final class TokenSet implements TokenResolver
             return null;
         }
         [$group, $key] = explode('.', substr($token, 1), 2);
+        // Il gruppo fluid non scrive variabili CSS: $fluid.min non si può citare nei documenti.
+        if ($group === 'fluid') {
+            return null;
+        }
 
         return array_key_exists($key, $this->groups[$group] ?? []) ? [$group, $key] : null;
     }
@@ -272,6 +295,13 @@ final class TokenSet implements TokenResolver
             if (!is_int($value) || $value <= 0) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
                 throw $bad(__('expected an integer in px > 0', 'nucleo'));
+            }
+            return $value;
+        }
+        if ($group === 'fluid') {
+            if (!is_int($value) || $value < self::FLUID_LIMIT_MIN || $value > self::FLUID_LIMIT_MAX) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                throw $bad(__('expected an integer in px from 240 to 3840', 'nucleo'));
             }
             return $value;
         }
@@ -311,26 +341,28 @@ final class TokenSet implements TokenResolver
         return (is_int($v) || is_float($v)) && is_finite((float) $v);
     }
 
-    private static function cssValue(string $group, mixed $value): string
+    private function cssValue(string $group, mixed $value): string
     {
         return match ($group) {
             'space' => self::rem($value),
-            'text' => self::fluid($value[0], $value[1]),
+            'text' => $this->fluid($value[0], $value[1]),
             'container' => $value . 'px',
             default => (string) $value,
         };
     }
 
-    /** clamp() tra 360px e 1920px di viewport, con 1rem = 16px. Min uguale a max: valore fisso. */
-    private static function fluid(float $min, float $max): string
+    /** clamp() tra fluid.min e fluid.max px di viewport (default 360 e 1920), con 1rem = 16px. Min uguale a max: valore fisso. */
+    private function fluid(float $min, float $max): string
     {
         if ($min === $max) {
             return self::rem($min);
         }
+        $viewMin = (int) $this->groups['fluid']['min'];
+        $viewMax = (int) $this->groups['fluid']['max'];
         $minPx = $min * self::ROOT_PX;
         $maxPx = $max * self::ROOT_PX;
-        $slope = ($maxPx - $minPx) / (self::VIEWPORT_MAX - self::VIEWPORT_MIN);
-        $interceptRem = ($minPx - self::VIEWPORT_MIN * $slope) / self::ROOT_PX;
+        $slope = ($maxPx - $minPx) / ($viewMax - $viewMin);
+        $interceptRem = ($minPx - $viewMin * $slope) / self::ROOT_PX;
         $vw = 100 * $slope;
 
         return sprintf(

@@ -74,6 +74,10 @@ final class RequestContext
         if ($query === []) {
             return null;
         }
+        // ?s=: è una ricerca anche con post_type, come in detect().
+        if (is_string($query['s'] ?? null) && $query['s'] !== '') {
+            return ['kind' => 'search'];
+        }
         $terms = ['category' => $query['cat'] ?? null, 'post_tag' => $query['tag'] ?? null];
         foreach (get_taxonomies(['public' => true], 'objects') as $taxonomy) {
             if (is_string($taxonomy->query_var) && $taxonomy->query_var !== '' && isset($query[$taxonomy->query_var])) {
@@ -140,11 +144,12 @@ final class RequestContext
     /** @return array<string,mixed> */
     private static function detect(): array
     {
-        if (is_404()) {
-            return ['kind' => '404'];
-        }
+        // Prima la ricerca: con WPML una ricerca senza post_type ha anche is_404, ma resta una ricerca.
         if (is_search()) {
             return ['kind' => 'search'];
+        }
+        if (is_404()) {
+            return ['kind' => '404'];
         }
         if (is_singular()) {
             $post = get_queried_object();

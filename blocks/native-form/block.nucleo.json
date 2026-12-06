@@ -128,6 +128,27 @@
       "enum": ["none", "letters", "numbers", "letters-box", "numbers-box"],
       "default": "none",
       "description": "Numera le legend dei gruppi di campi: none, letters (A., B.), numbers (1., 2.). letters-box e numbers-box mettono la lettera o la cifra in un riquadro, senza punto (stili numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight)."
+    },
+    "submitIcon": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "description": "Nome di un'icona (nc/icon) mostrata prima dell'etichetta del pulsante di invio. Vuoto nessuna icona."
+    },
+    "errorIcon": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "description": "Nome di un'icona (nc/icon) mostrata prima dei messaggi di errore dei campi. Vuoto nessuna icona."
+    },
+    "selectIcon": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "description": "Nome di un'icona (nc/icon) usata come freccia dei campi select, a destra. Vuoto la freccia del browser."
+    },
+    "checks": {
+      "type": "string",
+      "enum": ["native", "custom"],
+      "default": "native",
+      "description": "Aspetto di checkbox e radio: native lascia quello del browser, custom li disegna con gli stili del modulo (controlBorder, checkAccent, checkRadius, checkSize)."
     }
   },
   "supports": {
@@ -160,7 +181,16 @@
     "progressItem": " .nc-native-form__progress-item",
     "nav": " .nc-native-form__nav",
     "button": " button",
-    "message": " .nc-native-form__message"
+    "submit": " .nc-native-form__submit",
+    "back": " .nc-native-form__back",
+    "next": " .nc-native-form__next",
+    "submitIcon": " .nc-native-form__submit-icon",
+    "message": " .nc-native-form__message",
+    "messageError": " .nc-native-form__message--error",
+    "messageSuccess": " .nc-native-form__message--done",
+    "controlInvalid": " [aria-invalid=\"true\"]",
+    "errorIcon": " .nc-native-form__error::before",
+    "selectIcon": " .nc-native-form__select::after"
   },
   "deps": [],
   "assets": {

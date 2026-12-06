@@ -1176,7 +1176,8 @@ final class SiteImporter
         }
 
         // Documento, titolo e stato uguali al sito: nessun salvataggio. Un push dopo un pull non ricompila le pagine non toccate.
-        if ($existing !== null && !$this->forced($file) && $this->sameAsSite($existing, $doc, $title, $status, $parentId)) {
+        // Un file con consensi passa comunque dal salvataggio: il consenso dato ora va registrato e vale per le dipendenze.
+        if ($existing !== null && !$this->forced($file) && ($this->acknowledge[$file] ?? []) === [] && $this->sameAsSite($existing, $doc, $title, $status, $parentId)) {
             $this->unchanged++;
             $this->keep($file, $existing, $postType, $slug, $lang, $translations);
 

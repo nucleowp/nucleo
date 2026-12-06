@@ -7,6 +7,7 @@ namespace Nucleo\Abilities\Read;
 defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\AbilityDefinition;
+use Nucleo\Content\ContentReader;
 use Nucleo\Content\ContentRefs;
 use Nucleo\Content\ContentTypes;
 use Nucleo\Content\FieldValues;
@@ -113,13 +114,20 @@ final class TermsGet implements AbilityDefinition
     }
 
     /**
-     * Hash della forma di lettura di un termine: sha1 del JSON, senza id, hash e base.
+     * Hash della forma di lettura di un termine: sha1 del JSON, senza id, hash e base, e senza i campi vuoti
+     * (un campo aggiunto alla tassonomia non cambia l'impronta dei termini che non lo valorizzano).
      *
      * @param array<string,mixed> $term
      */
     public static function hashOf(array $term): string
     {
         unset($term['id'], $term['hash'], $term['base']);
+        if (is_array($term['fields'] ?? null)) {
+            $term['fields'] = ContentReader::withoutEmpty($term['fields']);
+            if ($term['fields'] === []) {
+                unset($term['fields']);
+            }
+        }
 
         return sha1((string) wp_json_encode($term));
     }

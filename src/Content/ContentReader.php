@@ -109,7 +109,7 @@ final class ContentReader
      * @param array<mixed> $values
      * @return array<mixed>
      */
-    private static function withoutEmpty(array $values): array
+    public static function withoutEmpty(array $values): array
     {
         if (array_is_list($values)) {
             return $values;

@@ -587,7 +587,7 @@ final class ContentWriter
         }
 
         $key = $type . ':' . $parent;
-        if (array_key_exists($key, $this->handled)) {
+        if (($this->handled[$key] ?? null) !== null) {
             return (int) $this->handled[$key];
         }
         $matches = $this->matches($type, $parent);

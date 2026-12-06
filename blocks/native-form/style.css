@@ -41,6 +41,7 @@
 	--nc-form-nav-justify: initial;
 	--nc-form-error-color: initial;
 	--nc-form-textarea-min-height: initial;
+	--nc-form-check-radius: initial;
 }
 
 .nc-native-form {
@@ -224,6 +225,49 @@
 	accent-color: var(--nc-form-check-accent, auto);
 }
 
+/* Spunte personalizzate (settings.checks custom): il segno è una maschera SVG, il colore è l'accento. */
+.nc-native-form--custom-checks input[type="checkbox"],
+.nc-native-form--custom-checks input[type="radio"] {
+	appearance: none;
+	-webkit-appearance: none;
+	margin: 0;
+	display: inline-grid;
+	place-content: center;
+	width: var(--nc-form-check-size, 1.15em);
+	height: var(--nc-form-check-size, 1.15em);
+	border: var(--nc-control-border, 1px solid #8a8a8a);
+	border-radius: var(--nc-form-check-radius, 0.25em);
+	background: #fff;
+}
+
+.nc-native-form--custom-checks input[type="radio"] {
+	border-radius: 50%;
+}
+
+.nc-native-form--custom-checks input[type="checkbox"]:checked,
+.nc-native-form--custom-checks input[type="radio"]:checked {
+	background: var(--nc-form-check-accent, #2563eb);
+	border-color: var(--nc-form-check-accent, #2563eb);
+}
+
+.nc-native-form--custom-checks input[type="checkbox"]:checked::before,
+.nc-native-form--custom-checks input[type="radio"]:checked::before {
+	content: "";
+	width: 100%;
+	height: 100%;
+	background: #fff;
+	-webkit-mask: var(--nc-form-check-mask) center / 80% no-repeat;
+	mask: var(--nc-form-check-mask) center / 80% no-repeat;
+}
+
+.nc-native-form--custom-checks input[type="checkbox"]:checked {
+	--nc-form-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23000' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.nc-native-form--custom-checks input[type="radio"]:checked {
+	--nc-form-check-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='6' fill='%23000'/%3E%3C/svg%3E");
+}
+
 /* Più specifica della regola dei controlli, che fissa il bordo con lo shorthand: vince senza !important. */
 .nc-native-form input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):hover:not([aria-invalid="true"]),
 .nc-native-form select:hover:not([aria-invalid="true"]),
@@ -268,11 +312,68 @@
 	color: var(--nc-form-error-color, #b00020);
 }
 
+/* Icona dei messaggi di errore (settings.errorIcon): la classe sulla radice dice che la variabile c'è. */
+.nc-native-form--error-icon .nc-native-form__error:not([hidden])::before {
+	content: "";
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin-inline-end: 0.35em;
+	vertical-align: -0.125em;
+	background: currentColor;
+	-webkit-mask: var(--nc-form-error-icon) center / contain no-repeat;
+	mask: var(--nc-form-error-icon) center / contain no-repeat;
+}
+
+/* Freccia dei select (settings.selectIcon): il select perde l'aspetto del browser e la freccia è una maschera a destra. */
+.nc-native-form__select {
+	position: relative;
+	display: block;
+}
+
+.nc-native-form--select-icon .nc-native-form__select select {
+	appearance: none;
+	-webkit-appearance: none;
+	padding-inline-end: 2.25em;
+}
+
+.nc-native-form--select-icon .nc-native-form__select::after {
+	content: "";
+	position: absolute;
+	inset-inline-end: 0.75em;
+	top: 50%;
+	width: 1em;
+	height: 1em;
+	transform: translateY(-50%);
+	pointer-events: none;
+	background: currentColor;
+	-webkit-mask: var(--nc-form-select-icon) center / contain no-repeat;
+	mask: var(--nc-form-select-icon) center / contain no-repeat;
+}
+
+/* Icona dentro il pulsante di invio (settings.submitIcon). */
+.nc-native-form__submit-icon {
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin-inline-end: 0.4em;
+	vertical-align: -0.125em;
+}
+
+.nc-native-form__submit-icon svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	fill: currentColor;
+}
+
 .nc-native-form__message:empty {
 	display: none;
 }
 
-.nc-native-form__message {
+.nc-native-form__message,
+.nc-native-form__message--error,
+.nc-native-form__message--done {
 	margin: 0;
 	font-weight: 600;
 }
@@ -359,4 +460,11 @@
 .nc-native-form button:disabled {
 	cursor: progress;
 	opacity: 0.6;
+}
+
+/* Bottoni Invia, Indietro e Avanti: classi stabili per le parti submit, back e next. */
+.nc-native-form__submit,
+.nc-native-form__back,
+.nc-native-form__next {
+  cursor: pointer;
 }

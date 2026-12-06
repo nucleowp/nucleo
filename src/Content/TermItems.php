@@ -187,7 +187,7 @@ final class TermItems
             }
 
             if ($dryRun) {
-                $known[$slug] = 0;
+                $known[$slug] = $existing === null ? 0 : (int) $existing->term_id;
                 $results[] = ['index' => $index, 'slug' => $slug, 'action' => $existing === null ? 'created' : 'updated', 'id' => null];
                 continue;
             }
@@ -305,13 +305,15 @@ final class TermItems
         if (isset($known[$parent])) {
             return [$known[$parent], null];
         }
+        $found = get_term_by('slug', $parent, $taxonomy);
+        if ($found instanceof WP_Term) {
+            return [(int) $found->term_id, null];
+        }
         if ($dryRun && in_array('term:' . $taxonomy . '/' . $parent, $pending, true)) {
             return [0, null];
         }
 
-        $found = get_term_by('slug', $parent, $taxonomy);
-
-        return $found instanceof WP_Term ? [(int) $found->term_id, null] : [null, 'not_found'];
+        return [null, 'not_found'];
     }
 
     /**

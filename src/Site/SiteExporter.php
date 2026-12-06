@@ -110,7 +110,7 @@ final class SiteExporter
         // Azienda, icone e formati delle immagini solo se impostati: un sito senza resta con il site.json di prima.
         $site = array_filter(
             SiteOptions::get(),
-            static fn (mixed $value, string $key): bool => $key === 'loginBrand' ? $value === true : (!in_array($key, ['business', 'icons', 'imageFormats', 'siteIcon'], true) || ($value !== null && $value !== [])),
+            static fn (mixed $value, string $key): bool => $key === 'loginBrand' ? $value === true : (!in_array($key, ['business', 'icons', 'imageFormats', 'siteIcon', 'logo'], true) || ($value !== null && $value !== [])),
             ARRAY_FILTER_USE_BOTH,
         );
 

@@ -44,6 +44,7 @@ final class PartMap
         'linkDecoration' => ['link', '--nc-link-decoration'],
         'linkDecorationHover' => ['link', '--nc-link-decoration-hover'],
         'resultsColumns' => ['results', '--nc-collection-columns'],
+        'rowsColumns' => ['results', '--nc-collection-rows-columns'],
         'resultsGap' => ['results', '--nc-collection-gap'],
         'labelColor' => ['fields', '--nc-form-label-color'],
         'labelSize' => ['fields', '--nc-form-label-size'],
@@ -70,6 +71,7 @@ final class PartMap
         'placeholderColor' => ['fields', '--nc-form-placeholder-color'],
         'checkSize' => ['fields', '--nc-form-check-size'],
         'checkAccent' => ['fields', '--nc-form-check-accent'],
+        'checkRadius' => ['fields', '--nc-form-check-radius'],
         'navJustify' => ['fields', '--nc-form-nav-justify'],
         'errorColor' => ['fields', '--nc-form-error-color'],
         'textareaMinHeight' => ['fields', '--nc-form-textarea-min-height'],
@@ -91,7 +93,7 @@ final class PartMap
             'numberColor', 'placeholderColor', 'checkAccent', 'errorColor',
         ],
         'space' => ['controlPadding', 'buttonPadding', 'controlsInset', 'resultsGap', 'fieldGap'],
-        'radius' => ['controlRadius', 'buttonRadius'],
+        'radius' => ['controlRadius', 'buttonRadius', 'checkRadius'],
         'font' => ['numberFont'],
     ];
 }

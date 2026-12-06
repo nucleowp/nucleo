@@ -50,11 +50,15 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             $value = get_search_query();
         }
 
+        // Ricerca del sito: il campo lingua di WPML (se presente) tiene la ricerca nella lingua corrente.
+        $languageField = $targeted ? '' : (string) \Nucleo\Support\Optional::call('Nucleo\\Integrations\\Wpml\\Api', 'searchLanguageField');
+
         return '<form role="search" method="get"' . $action . $targetAttr . ' class="' . esc_attr($class) . '">'
             . '<label class="' . $labelClass . '" for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'
             . '<input class="nc-search__field" type="search" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"'
             . ($placeholder !== '' ? ' placeholder="' . esc_attr($placeholder) . '"' : '') . '>'
             . '<button class="nc-search__button" type="submit">' . esc_html($button) . '</button>'
+            . $languageField
             . '</form>';
     }
 

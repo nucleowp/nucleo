@@ -110,6 +110,7 @@
 		linkDecorationHover: __( 'Link underline on hover', 'nucleo' ),
 		resultsColumns: __( 'Result columns', 'nucleo' ),
 		resultsGap: __( 'Gap between results', 'nucleo' ),
+		rowsColumns: __( 'Columns in the rows view', 'nucleo' ),
 	};
 
 	/** Chiave sconosciuta: camelCase e separatori diventano parole, con la prima maiuscola. */

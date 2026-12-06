@@ -28,26 +28,35 @@ final class LinkRefs
 
     private const TYPE = '[a-z0-9_-]{1,20}';
     private const SEGMENT = '[a-z0-9_%-]+';
+    /** Parametri dopo "?": coppie chiave=valore con caratteri sicuri in un URL, separate da &. */
+    private const QUERY = '[A-Za-z0-9_.~%+-]+(?:=[A-Za-z0-9_.~%+-]*)?(?:&[A-Za-z0-9_.~%+-]+(?:=[A-Za-z0-9_.~%+-]*)?)*';
 
     /**
-     * @return array{kind:'home'|'post'|'term',type:string,slug:string,fragment:string}|null
-     *         type: tipo di post ("page", "post", ...) o tassonomia; vuoto per home. null se il valore non è un riferimento.
+     * @return array{kind:'home'|'post'|'term',type:string,slug:string,fragment:string,query:string}|null
+     *         type: tipo di post ("page", "post", ...) o tassonomia; vuoto per home. query: parametri dopo "?", senza "?".
+     *         null se il valore non è un riferimento.
      */
     public static function parse(string $value): ?array
     {
         $fragment = '';
+        $query = '';
         $base = $value;
-        if (preg_match('/#([A-Za-z0-9_-]+)$/D', $value, $m) === 1) {
+        if (preg_match('/#([A-Za-z0-9_-]+)$/D', $base, $m) === 1) {
             $fragment = $m[1];
-            $base = substr($value, 0, -strlen($m[0]));
+            $base = substr($base, 0, -strlen($m[0]));
+        }
+        // "page:ricerca?p_q=valeriana": i parametri passano tali e quali all'URL risolto.
+        if (preg_match('/\?(' . self::QUERY . ')$/D', $base, $m) === 1) {
+            $query = $m[1];
+            $base = substr($base, 0, -strlen($m[0]));
         }
 
         if ($base === 'home') {
-            return ['kind' => 'home', 'type' => '', 'slug' => '', 'fragment' => $fragment];
+            return ['kind' => 'home', 'type' => '', 'slug' => '', 'fragment' => $fragment, 'query' => $query];
         }
 
         if (preg_match('/^term:(' . self::TYPE . ')[\/:](' . self::SEGMENT . ')$/D', $base, $m) === 1) {
-            return ['kind' => 'term', 'type' => $m[1], 'slug' => $m[2], 'fragment' => $fragment];
+            return ['kind' => 'term', 'type' => $m[1], 'slug' => $m[2], 'fragment' => $fragment, 'query' => $query];
         }
 
         $post = '/^(' . self::TYPE . '):(' . self::SEGMENT . '(?:\/' . self::SEGMENT . ')*)$/D';
@@ -55,7 +64,7 @@ final class LinkRefs
             return null;
         }
 
-        return ['kind' => 'post', 'type' => $m[1], 'slug' => $m[2], 'fragment' => $fragment];
+        return ['kind' => 'post', 'type' => $m[1], 'slug' => $m[2], 'fragment' => $fragment, 'query' => $query];
     }
 
     /**
@@ -182,7 +191,10 @@ final class LinkRefs
         if ($ref !== null) {
             $hit = $lookup($ref);
             if ($hit !== null) {
-                $value = $hit['url'] . ($ref['fragment'] !== '' ? '#' . $ref['fragment'] : '');
+                $query = (string) ($ref['query'] ?? '');
+                $value = $hit['url']
+                    . ($query !== '' ? (str_contains($hit['url'], '?') ? '&' : '?') . $query : '')
+                    . ($ref['fragment'] !== '' ? '#' . $ref['fragment'] : '');
                 if ($hit['dep'] !== null) {
                     $deps[] = $hit['dep'];
                 }

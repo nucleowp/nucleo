@@ -28,8 +28,8 @@ final class Gaps
 
     private const RETRY_MAX = 86400;
 
-    /** Nome di un blocco Nucleo: nc/ seguito da lettere minuscole, cifre e trattini. */
-    private const BLOCK_PATTERN = '/^[a-z][a-z0-9-]*\/[a-z0-9-]+$/D';
+    /** Nome di un blocco (nc/section-ref) o area senza blocco (cli, tokens): lettere minuscole, cifre e trattini. */
+    private const BLOCK_PATTERN = '/^[a-z][a-z0-9-]*(\/[a-z0-9-]+)?$/D';
 
     /**
      * Registra una lacuna. Stesso blocco e stesso bisogno (confronto senza maiuscole, spazi ai bordi tolti) aggiungono
@@ -46,11 +46,11 @@ final class Gaps
 
         $needLength = mb_strlen($need);
         if ($needLength < 1 || $needLength > self::MAX_NEED) {
-            /* translators: %d: maximum length of the need. */
-            return new WP_Error('invalid_input', sprintf(__('"need" must be 1 to %d characters.', 'nucleo'), self::MAX_NEED));
+            /* translators: 1: maximum length of the need, 2: current length. */
+            return new WP_Error('invalid_input', sprintf(__('"need" must be 1 to %1$d characters; it has %2$d.', 'nucleo'), self::MAX_NEED, $needLength));
         }
         if ($block !== '' && preg_match(self::BLOCK_PATTERN, $block) !== 1) {
-            return new WP_Error('invalid_input', __('"block" must be a Nucleo block name such as nc/section-ref.', 'nucleo'));
+            return new WP_Error('invalid_input', __('"block" must be a Nucleo block name such as nc/section-ref, or a lowercase area word such as cli.', 'nucleo'));
         }
         if (mb_strlen($workaround) > self::MAX_WORKAROUND) {
             /* translators: %d: maximum length of the workaround. */

@@ -204,7 +204,12 @@ final class TermsSet implements AbilityDefinition
             }
 
             $existing = $slug === '' ? null : get_term_by('slug', $slug, $taxonomy);
-            if (!$existing instanceof WP_Term || TermsGet::hashOf(TermsGet::readOf($existing)) === $term['base']) {
+            if (!$existing instanceof WP_Term) {
+                continue;
+            }
+            $read = TermsGet::readOf($existing);
+            // L'impronta letta prima dei campi vuoti esclusi resta valida, come in ContentReader::matchesBase.
+            if (hash_equals(TermsGet::hashOf($read), $term['base']) || hash_equals(sha1((string) wp_json_encode($read)), $term['base'])) {
                 continue;
             }
 

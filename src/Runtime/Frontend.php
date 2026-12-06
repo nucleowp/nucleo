@@ -38,6 +38,15 @@ final class Frontend
 
     public static function boot(): void
     {
+        // Ricerca segnata anche come 404 (WPML senza post_type): resta una ricerca, con stato 200 e senza la classe error404.
+        // Una pagina di risultati oltre l'ultima resta un 404 vero.
+        global $wp_query;
+        $soft404 = $wp_query instanceof \WP_Query && $wp_query->is_search() && $wp_query->is_404()
+            && ((int) $wp_query->get('paged') <= 1 || $wp_query->post_count > 0);
+        if ($soft404) {
+            $wp_query->is_404 = false;
+            status_header(200);
+        }
         // CssPreview si carica solo con il parametro di anteprima (CssPreview::PARAM): sul frontend normale non serve.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- carica CssPreview solo se c'è il parametro; i permessi si verificano lì.
         if (isset($_GET['nucleo_css'])) {

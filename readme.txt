@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.33
+Stable tag: 0.5.34
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,20 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.34 =
+
+* New: nc/native-form has the parts submit, back, next, controlInvalid, messageError, messageSuccess, errorIcon and selectIcon, the icons submitIcon, errorIcon and selectIcon, checks custom and the checkRadius key.
+* New: The fluid token group (min, max) sets the width range in which fluid text grows; the default stays 360-1920 px.
+* New: nucleo/site-options-set sets the site logo (logo), read by nc/logo.
+* New: A boolean section parameter can be bound to data and decides the visibility of a node.
+* New: nc/collection has rowsColumns for the columns of the rows view; nc/text and the other blocks with typography have lineClamp.
+* New: Internal references accept parameters, for example page:search?p_q=valerian, also in links inside a text and in form redirects.
+* Fixed: A search marked as 404 by a multilingual plugin uses the search layout and answers 200; nucleo/layout-explain recognises URLs with ?s=.
+* Fixed: The consent of form.action.consequential depends only on the form actions: an edited shared section no longer expires it. A file with acknowledge is saved even when unchanged.
+* Fixed: The language switcher with display code shows the language code used in URLs (EN instead of EN-US).
+* Fixed: The push preview no longer marks as updated the content items and terms whose parent is in the same push; an empty field added to a taxonomy does not change the term hashes.
+* Fixed: nucleo/gap-report states the maximum and the length of need, and block also accepts an area such as cli.
 
 = 0.5.33 =
 

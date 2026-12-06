@@ -510,7 +510,9 @@ final class FormRest
                 return null;
             }
 
-            return $found['url'] . ($link['fragment'] !== '' ? '#' . $link['fragment'] : '');
+            return $found['url']
+                . ($link['query'] !== '' ? (str_contains($found['url'], '?') ? '&' : '?') . $link['query'] : '')
+                . ($link['fragment'] !== '' ? '#' . $link['fragment'] : '');
         }
         // esc_url_raw scarta i percorsi non sicuri (javascript:, ecc.) restituendo ''.
         $url = esc_url_raw($ref);

@@ -213,7 +213,8 @@ final class Menus
         }
         $parsed = LinkRefs::parse($ref);
 
-        return $parsed !== null && $parsed['fragment'] === '';
+        // Una voce di menu WordPress punta a un oggetto: niente ancora né parametri.
+        return $parsed !== null && $parsed['fragment'] === '' && $parsed['query'] === '';
     }
 
     /**

@@ -565,7 +565,10 @@ final class DocumentService
 
         return array_values(array_filter(
             $acks,
-            static fn (array $a): bool => !isset($a['hash']) || $a['hash'] === self::nodeHash($doc, $a['node']),
+            // Vale anche l'impronta del nodo intero: i consensi salvati prima della 0.5.34 non decadono.
+            static fn (array $a): bool => !isset($a['hash'])
+                || $a['hash'] === self::ackHash($doc, $a['rule'], $a['node'])
+                || $a['hash'] === self::nodeHash($doc, $a['node']),
         ));
     }
 
@@ -582,6 +585,37 @@ final class DocumentService
         unset($node['children']);
 
         return sha1((string) wp_json_encode($node));
+    }
+
+    /**
+     * Impronta di un consenso. Per form.action.consequential conta solo l'elenco delle azioni con effetti esterni
+     * (tipo e destinazione) nel nodo e nei suoi figli: un'etichetta o una sezione cambiata non fa decadere il consenso,
+     * un webhook o un destinatario diverso sì, anche dentro una sezione. Per le altre regole: il nodo senza figli.
+     * @param array<string,mixed> $doc
+     */
+    private static function ackHash(array $doc, string $rule, string $id): ?string
+    {
+        if ($rule !== 'form.action.consequential') {
+            return self::nodeHash($doc, $id);
+        }
+        $node = self::findNode($doc['root'] ?? null, $id);
+        if ($node === null) {
+            return null;
+        }
+        $actions = [];
+        $walk = static function (array $n) use (&$walk, &$actions): void {
+            foreach (\Nucleo\Forms\ConsequentialActions::ofNode($n) as $action) {
+                $actions[] = $action;
+            }
+            foreach (is_array($n['children'] ?? null) ? $n['children'] : [] as $child) {
+                if (is_array($child)) {
+                    $walk($child);
+                }
+            }
+        };
+        $walk($node);
+
+        return 'actions:' . sha1((string) wp_json_encode($actions));
     }
 
     /** @return array<string,mixed>|null */
@@ -643,7 +677,7 @@ final class DocumentService
         $keep = [];
         foreach ($acks as $a) {
             if (isset($used[$a['rule'] . "\0" . $a['node']])) {
-                $hash = self::nodeHash($doc, $a['node']);
+                $hash = self::ackHash($doc, $a['rule'], $a['node']);
                 $keep[] = ['rule' => $a['rule'], 'node' => $a['node'], 'reason' => $a['reason']] + ($hash !== null ? ['hash' => $hash] : []);
             }
         }
