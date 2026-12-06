@@ -50,10 +50,10 @@ final class CardRules
         } elseif (self::hasVisitorCondition($when)) {
             $errors[] = new ValidationError(
                 "$path/visibility/when",
-                __('visitor conditions (logged_in, logged_out, role:) are not allowed in a card', 'nucleo'),
+                __('visitor conditions (logged_in, logged_out, role:, not_role:) are not allowed in a card', 'nucleo'),
                 null,
                 [],
-                __('remove logged_in, logged_out and role: from the card nodes; filled, empty, equals, not_equals and in are allowed', 'nucleo'),
+                __('remove logged_in, logged_out, role: and not_role: from the card nodes; filled, empty, equals, not_equals and in are allowed', 'nucleo'),
                 'card_block_not_allowed',
             );
         }

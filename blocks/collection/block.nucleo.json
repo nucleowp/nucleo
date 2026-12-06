@@ -19,7 +19,10 @@
     "fromLabel": { "type": "string", "translatable": true },
     "toLabel": { "type": "string", "translatable": true },
     "gridLabel": { "type": "string", "translatable": true },
-    "rowsLabel": { "type": "string", "translatable": true }
+    "rowsLabel": { "type": "string", "translatable": true },
+    "groupCountLabel": { "type": "string", "translatable": true },
+    "groupMissingLabel": { "type": "string", "translatable": true },
+    "groupMoreLabel": { "type": "string", "translatable": true }
   },
   "settings": {
     "source": { "type": "string", "enum": ["posts", "component", "terms"], "default": "posts" },
@@ -52,6 +55,8 @@
           "field": { "type": "string" },
           "param": { "type": "string" },
           "multiple": { "type": "boolean" },
+          "placeholder": { "type": "string", "maxLength": 100, "translatable": true, "description": "Only for type search: placeholder text of the search input." },
+          "hideLabel": { "type": "boolean", "description": "Only for type search: the label stays for screen readers but is hidden on screen." },
           "presets": { "type": "array", "items": { "type": "string", "enum": ["upcoming", "past", "month", "year"] } }
         }
       }
@@ -90,7 +95,11 @@
     "views": { "type": "array", "items": { "type": "string", "enum": ["grid", "rows"] }, "default": ["grid"] },
     "paging": { "type": "string", "enum": ["pages", "more", "none"], "default": "pages" },
     "counts": { "type": "boolean", "default": true },
-    "mobileFilters": { "type": "string", "enum": ["drawer", "inline"], "default": "drawer" }
+    "mobileFilters": { "type": "string", "enum": ["drawer", "inline"], "default": "drawer" },
+    "group": {
+      "type": "object",
+      "description": "Posts only: results in groups by the value of a field (by: field:<key>, relation, select or boolean) or of a public taxonomy (by: tax:<taxonomy>). Keys: orderby (natural or count), order (asc or desc), groups (1 to 50, default 10), limit (cards per group, 1 to 48, default perPage), missing (true to show the results without a value in a last group), tag (h2 to h6, default h3), link (true to link the group title to its results), counts (true to show the number of results of each group)."
+    }
   },
   "supports": {
     "style": ["spacing", "layout", "typography", "color", "position", "motion", "controls", "buttons", "choices", "border", "results"],
@@ -101,7 +110,9 @@
   "parts": {
     "filter": " .nc-collection__filter",
     "search": " .nc-collection__search",
-    "header": " .nc-collection__header"
+    "header": " .nc-collection__header",
+    "group": " .nc-collection__group",
+    "groupTitle": " .nc-collection__group-title"
   },
   "children": ["nc/collection-count", "nc/collection-reset", "nc/collection-card", "nc/collection-empty", "nc/collection-header"],
   "parents": null,

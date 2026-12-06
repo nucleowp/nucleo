@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Content\FieldValues;
 use Nucleo\Content\ModelRepository;
+use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Loop;
 use WC_Product;
 use WP_Post;
@@ -74,6 +75,9 @@ final class BindingResolver
         }
 
         return match ($field) {
+            // id e slug servono a comporre link, per esempio ?<prefisso>_<filtro>=<id> verso una collection filtrata.
+            'id' => get_post($postId) instanceof \WP_Post ? (string) $postId : null,
+            'slug' => self::scalar(get_post_field('post_name', $postId)),
             'title' => self::scalar(get_the_title($postId)),
             'excerpt' => self::scalar(get_the_excerpt($postId)),
             'date' => self::scalar(get_the_date('', $postId)),
@@ -339,6 +343,16 @@ final class BindingResolver
      */
     private static function nucleo(string $field, int $postId): ?string
     {
+        // refs:<tipo>.<campo>: quanti contenuti del tipo citano il contenuto corrente (docs/21, sezione 2).
+        if (str_starts_with($field, RefCounts::PREFIX)) {
+            $ref = RefCounts::parse($field);
+            if ($ref === null || !CollectionQuery::postTypeAllowed($ref[0])) {
+                return null;
+            }
+
+            return (string) RefCounts::count($ref[0], $ref[1], $postId);
+        }
+
         // <chiave>.count: righe del ripetitore o elementi pubblicati della relation.
         if (str_ends_with($field, '.count')) {
             $base = substr($field, 0, -6);

@@ -17,6 +17,15 @@ final class FormView
         'strong' => [],
         'em' => [],
     ];
+    /** Tag ammessi nell'aiuto di un campo: come il consenso, con a capo. Niente target: il link resta nella scheda. */
+    private const HELP_TAGS = [
+        'a' => ['href' => true, 'rel' => true],
+        'strong' => [],
+        'em' => [],
+        'br' => [],
+    ];
+    /** Valori del checkbox prefill che significano spuntato. */
+    private const TRUTHY = [1, '1', true, 'true', 'yes', 'on'];
 
     /**
      * @param array<string,mixed> $data
@@ -54,6 +63,26 @@ final class FormView
             $otpState => $labels['sent'],
             default => '',
         };
+        // Tipo di esito del messaggio: classe modificatrice e titolo (solo per done ed error).
+        $kind = match (true) {
+            $status === 'done' => 'done',
+            $status === 'error' => 'error',
+            $otpState => 'sent',
+            default => '',
+        };
+        $title = match ($kind) {
+            'done' => $labels['successTitle'],
+            'error' => $labels['errorTitle'],
+            default => '',
+        };
+        $messageClass = $message !== '' && $kind !== '' ? ' nc-native-form__message--' . $kind : '';
+        $titleHtml = $message !== '' && $title !== ''
+            ? '<strong class="nc-native-form__message-title">' . esc_html($title) . '</strong> '
+            : '';
+        // Titoli per lo script: li usa quando mostra un esito senza ricaricare la pagina.
+        $titleAttrs = ($labels['successTitle'] !== '' ? ' data-success-title="' . esc_attr($labels['successTitle']) . '"' : '')
+            . ($labels['errorTitle'] !== '' ? ' data-error-title="' . esc_attr($labels['errorTitle']) . '"' : '');
+        $anchor = $config->anchor !== '' ? ' id="' . esc_attr($config->anchor) . '"' : '';
 
         // Con verifica a metà modulo lo script chiede il codice al passo indicato e riempie il campo della prova.
         $otpAttrs = $otpStep !== null && $otp !== null
@@ -70,14 +99,17 @@ final class FormView
 
         // Il controllo del browser non sostituisce quello dello script: i messaggi sono nel modulo.
         $html = '<form class="' . esc_attr(trim('nc-native-form ' . $class)) . '" method="post" novalidate'
+            . $anchor
             . ' action="' . esc_url($action) . '"'
             . ' data-nonce-url="' . esc_url($action . '/nonce') . '"'
             . ' data-steps="' . $count . '"'
             . ' data-error-label="' . esc_attr($labels['error']) . '"'
             . ' data-nc-messages="' . esc_attr((string) wp_json_encode(FormMessages::all())) . '"'
+            . $titleAttrs
             . $numbering
             . $otpAttrs . '>';
-        $html .= '<p class="nc-native-form__message" role="status" aria-live="polite">' . esc_html($message) . '</p>';
+        $html .= '<p class="nc-native-form__message' . $messageClass . '" role="status" aria-live="polite">'
+            . $titleHtml . esc_html($message) . '</p>';
 
         if ($status === 'done') {
             return $html . '</form>';
@@ -131,6 +163,10 @@ final class FormView
                 continue;
             }
             $value = \Nucleo\Bindings\BindingResolver::value('user', substr($prefill, 5), 0);
+            // Il checkbox è spuntato con un valore vero (1, true, 'yes'...): il valore inviato è '1'.
+            if ($field['type'] === 'checkbox') {
+                $value = in_array($value, self::TRUTHY, true) ? '1' : '';
+            }
             if ($value !== null && $value !== '') {
                 $fill['values'][(string) $field['name']] = $value;
             }
@@ -259,21 +295,29 @@ final class FormView
         $html = '';
         $open = '';
         $inner = '';
+        // groupAnchor: id del fieldset dato dal primo campo del gruppo che lo ha.
+        $anchor = '';
         foreach ($fields as $field) {
             if ($field['group'] !== $open) {
-                $html .= $open === '' ? $inner : self::fieldGroup($open, $inner);
+                $html .= $open === '' ? $inner : self::fieldGroup($open, $inner, $anchor);
                 $inner = '';
                 $open = $field['group'];
+                $anchor = '';
+            }
+            if ($anchor === '' && is_string($field['groupAnchor'] ?? null)) {
+                $anchor = $field['groupAnchor'];
             }
             $inner .= self::field($field, $node, $labels, $fill);
         }
 
-        return $html . ($open === '' ? $inner : self::fieldGroup($open, $inner));
+        return $html . ($open === '' ? $inner : self::fieldGroup($open, $inner, $anchor));
     }
 
-    private static function fieldGroup(string $group, string $fields): string
+    private static function fieldGroup(string $group, string $fields, string $anchor): string
     {
-        return '<fieldset class="nc-native-form__group"><legend>' . esc_html($group) . '</legend>' . $fields . '</fieldset>';
+        $id = $anchor !== '' ? ' id="' . esc_attr($anchor) . '"' : '';
+
+        return '<fieldset class="nc-native-form__group"' . $id . '><legend>' . esc_html($group) . '</legend>' . $fields . '</fieldset>';
     }
 
     /**
@@ -301,7 +345,7 @@ final class FormView
         $describedBy = $errorId;
         if ($field['help'] !== '') {
             $helpId = $id . '-help';
-            $help = '<p class="nc-native-form__help" id="' . esc_attr($helpId) . '">' . esc_html($field['help']) . '</p>';
+            $help = '<p class="nc-native-form__help" id="' . esc_attr($helpId) . '">' . wp_kses($field['help'], self::HELP_TAGS) . '</p>';
             $describedBy = $helpId . ' ' . $errorId;
         }
         $error = '<p class="nc-native-form__error" id="' . esc_attr($errorId) . '"'

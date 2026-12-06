@@ -102,6 +102,15 @@
 	}
 
 	// Con più passaggi il browser non valida: lo script valida il passaggio corrente all'invio.
+	// Modificatore e titolo del messaggio per il tipo di esito: done, error o sent. titles è {success, error}.
+	function messageStatus(kind, titles) {
+		const t = titles || {};
+		if (kind === 'done') return { modifier: 'done', title: t.success || '' };
+		if (kind === 'error') return { modifier: 'error', title: t.error || '' };
+		if (kind === 'sent') return { modifier: 'sent', title: '' };
+		return { modifier: '', title: '' };
+	}
+
 	function shouldNovalidate(steps) {
 		return Number(steps) > 1;
 	}
@@ -169,6 +178,7 @@
 		errorEntries,
 		mergeNonce,
 		messageFor,
+		messageStatus,
 		otpPhase,
 		nextLabel,
 		restartsOtp,
@@ -204,6 +214,10 @@
 		const proofInput = form.querySelector('input[name="_nc_proof"]');
 		const ctxInput = form.querySelector('input[name="_nc_ctx"]');
 		const message = form.querySelector('.nc-native-form__message');
+		const titles = {
+			success: form.getAttribute('data-success-title') || '',
+			error: form.getAttribute('data-error-title') || '',
+		};
 		const captcha = form.querySelector('.nc-native-form__captcha');
 		const provider = captcha ? captcha.getAttribute('data-captcha') || '' : '';
 		const sitekey = captcha ? captcha.getAttribute('data-sitekey') || '' : '';
@@ -214,8 +228,21 @@
 		let codeShown = false;
 		let verified = false;
 
-		const say = (text) => {
-			if (message) message.textContent = text;
+		// Messaggio dell'esito: il titolo sta in un elemento strong (mai innerHTML), la classe dice il tipo.
+		const say = (text, kind) => {
+			if (!message) return;
+			const status = api.messageStatus(kind, { success: titles.success, error: titles.error });
+			const shown = text || '';
+			message.className = 'nc-native-form__message' + (status.modifier && shown ? ' nc-native-form__message--' + status.modifier : '');
+			if (!status.title || !shown) {
+				message.textContent = shown;
+				return;
+			}
+			const strong = document.createElement('strong');
+			strong.className = 'nc-native-form__message-title';
+			strong.textContent = status.title;
+			message.textContent = '';
+			message.append(strong, ' ' + shown);
 		};
 		const stepEl = (index) => steps.find((s) => Number(s.getAttribute('data-step')) === index) || null;
 		const firstControl = (scope) => (scope ? scope.querySelector(CONTROL) : null);
@@ -371,7 +398,7 @@
 				otpInput.disabled = false;
 				otpInput.focus();
 			}
-			if (text) say(text);
+			if (text) say(text, 'sent');
 		}
 
 		// Codice inviato con la verifica a metà modulo: nasconde il passo, abilita il codice, Avanti diventa Verifica.
@@ -390,7 +417,7 @@
 				otpInput.focus();
 			}
 			syncNext();
-			if (text) say(text);
+			if (text) say(text, 'sent');
 		}
 
 		// Indietro dal codice: torna al passo della verifica e azzera ticket e prova.
@@ -435,7 +462,7 @@
 			const email = otpControl();
 			if (email) email.readOnly = false;
 			leaveCode();
-			say(text);
+			say(text, 'error');
 		}
 
 		// Esito finale: resetta e nasconde i campi, lascia il messaggio.
@@ -450,7 +477,7 @@
 			if (nav) nav.hidden = true;
 			if (otp) otp.hidden = true;
 			if (otpInput) otpInput.disabled = true;
-			say(text);
+			say(text, 'done');
 		}
 
 		function otpPayload() {
@@ -523,9 +550,9 @@
 			}
 			const shown = showErrors(api.errorEntries(response && response.ok === false ? response.errors : null));
 			// Con 422 il messaggio generale è sempre quello del server, anche se gli errori stanno sui campi.
-			if (response && response.httpStatus === 422) say(api.messageFor(response, labels));
-			else if (shown.orphans.length) say(shown.orphans.join(' '));
-			else if (!shown.first) say(api.messageFor(response, labels));
+			if (response && response.httpStatus === 422) say(api.messageFor(response, labels), 'error');
+			else if (shown.orphans.length) say(shown.orphans.join(' '), 'error');
+			else if (!shown.first) say(api.messageFor(response, labels), 'error');
 		}
 
 		// Invio: valida il passaggio corrente (o il codice OTP) con i messaggi nel modulo, poi nonce fresco e POST.

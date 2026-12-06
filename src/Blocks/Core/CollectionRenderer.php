@@ -15,6 +15,7 @@ use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\Components;
 use Nucleo\Runtime\Collection\CollectionConfig;
 use Nucleo\Runtime\Collection\CollectionQuery;
+use Nucleo\Runtime\Collection\GroupSpec;
 use Nucleo\Runtime\Collection\CollectionState;
 use Nucleo\Runtime\Collection\CollectionView;
 use Nucleo\Runtime\Collection\Where;
@@ -45,7 +46,8 @@ final class CollectionRenderer implements Renderer, NodeValidator
         'filters' => 'filtersLabel', 'apply' => 'applyLabel', 'more' => 'moreLabel', 'sort' => 'sortLabel',
         'close' => 'closeLabel', 'results' => 'resultsLabel', 'all' => 'allLabel', 'upcoming' => 'upcomingLabel',
         'past' => 'pastLabel', 'month' => 'monthLabel', 'from' => 'fromLabel', 'to' => 'toLabel',
-        'grid' => 'gridLabel', 'rows' => 'rowsLabel',
+        'grid' => 'gridLabel', 'rows' => 'rowsLabel', 'groupCountLabel' => 'groupCountLabel',
+        'groupMissingLabel' => 'groupMissingLabel', 'groupMoreLabel' => 'groupMoreLabel',
     ];
 
     public function render(Node $node, RenderContext $ctx): string
@@ -67,10 +69,12 @@ final class CollectionRenderer implements Renderer, NodeValidator
 
         $emptyNode = $this->child($node, self::EMPTY);
         $empty = $emptyNode === null ? '' : $ctx->renderChildren($emptyNode);
+        $emptyClass = $emptyNode === null ? '' : $ctx->classes($emptyNode);
 
         // L'intestazione è resa una volta sola e non si aggiorna con il REST.
         $headerNode = $this->child($node, self::HEADER);
         $header = $headerNode === null ? '' : $ctx->renderChildren($headerNode);
+        $headerClass = $headerNode === null ? '' : $ctx->classes($headerNode);
 
         // Solo i testi del documento: i predefiniti si traducono a ogni richiesta in CollectionView.
         $labels = [];
@@ -101,7 +105,9 @@ final class CollectionRenderer implements Renderer, NodeValidator
             'config' => $config->toArray(),
             'template' => $template,
             'empty' => $empty,
+            'emptyClass' => $emptyClass,
             'header' => $header,
+            'headerClass' => $headerClass,
             'count' => $count,
             'reset' => $reset,
             'countClass' => $countClass,
@@ -177,6 +183,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
                     $errors,
                     $this->filterErrors(self::items($settings['filters'] ?? null), $postType, $fieldTypes, $path),
                     $this->sortErrors(self::items($settings['sorts'] ?? null), $fieldTypes, $path),
+                    GroupSpec::errors($settings['group'] ?? null, $postType, 48, "$path/settings/group"),
                 );
             }
         }
@@ -188,6 +195,16 @@ final class CollectionRenderer implements Renderer, NodeValidator
                 $settings['params'],
                 __('remove params, or use source component', 'nucleo'),
                 'params_not_allowed',
+            );
+        }
+
+        if (in_array($source, ['terms', 'component'], true) && ($settings['group'] ?? null) !== null) {
+            $errors[] = $this->error(
+                "$path/settings/group",
+                __('groups are only allowed with source posts', 'nucleo'),
+                $settings['group'],
+                __('remove group, or use source posts', 'nucleo'),
+                'group_not_allowed',
             );
         }
 

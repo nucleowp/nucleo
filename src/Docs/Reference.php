@@ -258,13 +258,13 @@ final class Reference
             'rules' => [
                 'breakpoints: {"base": false, "lg": true} hides the node from base up to lg (CSS, the HTML stays in the page).',
                 'when: list of conditions, all must hold (AND). The node is printed on the server only if they hold.',
-                'Visitor conditions: {"is": "logged_in"}, {"is": "logged_out"}, {"is": "role:<slug>"}. Not allowed in cards (nc/query, nc/collection) and repeater rows.',
+                'Visitor conditions: {"is": "logged_in"}, {"is": "logged_out"}, {"is": "role:<slug>"}, {"is": "not_role:<slug>"} (true when the visitor lacks the role; anonymous visitors pass). Not allowed in cards (nc/query, nc/collection) and repeater rows.',
                 'Field conditions: {"is": "filled"|"empty", "source": "<source>", "field": "<field>"}. Sources: post, nucleo, item, acf, metabox, jetengine, author, site, term (term reads the archive term of the request). Fields as in bind (topic bindings). filled = the value is not empty; for a repeater (source nucleo, field = repeater key) filled = at least one row. Allowed everywhere, also in cards and repeater rows (source item).',
                 'Examples: hide the PDF button when there is no file: {"is": "filled", "source": "nucleo", "field": "pdf"}. Hide a block of the composition when the repeater is empty: {"is": "filled", "source": "nucleo", "field": "composizione"}.',
                 'A reusable section can also remove a node with bind "visible" and a boolean parameter.',
             ],
             'data' => [
-                'conditions' => ['logged_in', 'logged_out', 'role:<slug>', 'filled', 'empty'],
+                'conditions' => ['logged_in', 'logged_out', 'role:<slug>', 'not_role:<slug>', 'filled', 'empty'],
             ],
         ];
     }

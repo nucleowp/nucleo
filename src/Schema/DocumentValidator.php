@@ -27,7 +27,7 @@ final class DocumentValidator
     /** Tipi JSON Schema veri. Gli altri tipi dei manifest (es. "inline-rich-text") si validano come stringa. */
     private const JSON_TYPES = ['string', 'integer', 'number', 'boolean', 'array', 'object'];
 
-    private const ROLE_CONDITION = '/^role:[a-z0-9_-]+$/D';
+    private const ROLE_CONDITION = '/^(?:not_)?role:[a-z0-9_-]+$/D';
 
     /** Regola dell'id di un nodo: stessa di document.schema.json $defs.nodeId. */
     private const NODE_ID = '/^[a-z0-9]{1,12}$/D';
@@ -854,8 +854,8 @@ final class DocumentValidator
                 "$path/visibility/when/$i/is",
                 sprintf(/* translators: %s: condition found, or "missing" when absent */ __('visibility condition not allowed: %s', 'nucleo'), is_string($is) ? $is : __('missing', 'nucleo')),
                 is_string($is) ? $is : null,
-                ['logged_in', 'logged_out', 'role:<slug>', 'filled', 'empty', 'equals', 'not_equals', 'in'],
-                __('use logged_in, logged_out, role: followed by a slug [a-z0-9_-]+, or filled, empty, equals, not_equals and in with a source and a field (equals, not_equals and in also with a value)', 'nucleo'),
+                ['logged_in', 'logged_out', 'role:<slug>', 'not_role:<slug>', 'filled', 'empty', 'equals', 'not_equals', 'in'],
+                __('use logged_in, logged_out, role: or not_role: followed by a slug [a-z0-9_-]+, or filled, empty, equals, not_equals and in with a source and a field (equals, not_equals and in also with a value)', 'nucleo'),
             );
         }
     }

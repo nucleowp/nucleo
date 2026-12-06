@@ -10,6 +10,7 @@ use Nucleo\Quality\Rules\AnchorDuplicate;
 use Nucleo\Quality\Rules\ButtonInert;
 use Nucleo\Quality\Rules\ContrastRule;
 use Nucleo\Quality\Rules\FormConsequential;
+use Nucleo\Quality\Rules\FormPrefillMeta;
 use Nucleo\Quality\Rules\FormRecipient;
 use Nucleo\Quality\Rules\H1Missing;
 use Nucleo\Quality\Rules\H1Multiple;
@@ -41,5 +42,6 @@ return [
     new ButtonInert(),
     new FormConsequential(),
     new FormRecipient(),
+    new FormPrefillMeta(),
     new LayoutConflict(),
 ];

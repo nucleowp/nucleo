@@ -5,7 +5,10 @@
   "category": "dynamic",
   "description": "Post list. Without children: card with image, linked title and excerpt. With one child: the child is the card, repeated for each post. Static: updates when posts change. With relatedTo (a taxonomy slug): lists the other posts of the same type that share a term of that taxonomy with the current post, computed at request time and cached per post. With relatedTo \"field:<key>\" (a relation field of the post): lists the posts chosen in that field, in saved order. With where ([{field, op, value}], AND): filters on the fields of the content model; value \"today\" is the site date.",
   "aiHints": "Use it for lists of news or articles. Keep the number of cards low (1-24). For a custom card add one child (nc/container or a ref to a section): inside it, bind and nc/post-title, nc/post-image, nc/post-meta read each post. For filters use nc/collection. For related posts (for example more articles on the same topic) set relatedTo to the taxonomy slug: the list excludes the current post and is empty when it has no terms in that taxonomy; empty \"\" hides the text. For filters on the content model (for example future events: where [{\"field\":\"date\",\"op\":\"gte\",\"value\":\"today\"}]) set where; for a list chosen by the editor set relatedTo to \"field:<key>\" of a relation field.",
-  "content": {},
+  "content": {
+    "groupCountLabel": { "type": "string", "translatable": true },
+    "groupMissingLabel": { "type": "string", "translatable": true }
+  },
   "settings": {
     "postType": { "type": "string", "default": "post" },
     "perPage": { "type": "integer", "minimum": 1, "maximum": 24, "default": 6 },
@@ -33,7 +36,11 @@
     "order": { "type": "string", "enum": ["asc", "desc"], "description": "Direction of orderby. Without it: date and field: descending, title and menu_order ascending." },
     "then": { "type": "string", "default": "", "description": "Second sort key, applied after orderby and before date: date, title, menu_order or field:<key> of a number, date, text or select field. Empty: none. Without effect with orderby date. With field: contents without the field stay in the list." },
     "thenOrder": { "type": "string", "enum": ["asc", "desc"], "default": "asc", "description": "Direction of then." },
-    "empty": { "type": "string", "translatable": true, "default": "No content", "description": "Text shown when there are no posts. Ignored when the node has a nc/collection-empty child." }
+    "empty": { "type": "string", "translatable": true, "default": "No content", "description": "Text shown when there are no posts. Ignored when the node has a nc/collection-empty child." },
+    "group": {
+      "type": "object",
+      "description": "Posts only, not with relatedTo: results in groups by the value of a field (by: field:<key>, relation, select or boolean) or of a public taxonomy (by: tax:<taxonomy>). Keys: orderby (natural or count), order (asc or desc), groups (1 to 50, default 10), limit (cards per group, 1 to 24, default perPage), missing (true to show the results without a value in a last group), tag (h2 to h6, default h3), link (true to link the group title to its results), counts (true to show the number of results of each group)."
+    }
   },
   "supports": {
     "style": ["spacing", "layout", "typography", "color", "position", "motion"],

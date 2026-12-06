@@ -473,6 +473,8 @@ final class FormRest
             );
         }
 
+        \Nucleo\Forms\FormTested::record((int) $submission->doc, $submission->config->node);
+
         return self::answer($request, $params, $submission->config->node, 200, self::done($submission->config));
     }
 

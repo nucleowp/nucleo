@@ -19,6 +19,8 @@ final class VisibilitySlot implements DynamicRenderer
 {
     private const ROLE_PATTERN = '/^role:([a-z0-9_-]+)$/D';
 
+    private const NOT_ROLE_PATTERN = '/^not_role:([a-z0-9_-]+)$/D';
+
     public function renderSlot(array $data): string
     {
         $html = $data['html'] ?? null;
@@ -58,6 +60,10 @@ final class VisibilitySlot implements DynamicRenderer
         }
         if (preg_match(self::ROLE_PATTERN, $is, $m) === 1) {
             return in_array($m[1], wp_get_current_user()->roles, true);
+        }
+        if (preg_match(self::NOT_ROLE_PATTERN, $is, $m) === 1) {
+            // Anonimo: nessun ruolo, quindi la condizione vale.
+            return !in_array($m[1], wp_get_current_user()->roles, true);
         }
 
         return false;

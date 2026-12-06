@@ -6,7 +6,9 @@ namespace Nucleo\Schema;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Bindings\RefCounts;
 use Nucleo\Content\ModelRepository;
+use Nucleo\Runtime\Collection\CollectionQuery;
 
 /**
  * Campi ammessi per sorgente nei bind e nelle condizioni di visibility. Controlla solo ciò che si può verificare:
@@ -16,7 +18,7 @@ final class FieldCatalog
 {
     /** Campi fissi di ogni sorgente. meta:<chiave>, tax:<taxonomy> e i campi del modello si aggiungono a parte. */
     private const FIXED = [
-        'post' => ['title', 'excerpt', 'date', 'date.raw', 'url', 'image', 'image.alt'],
+        'post' => ['id', 'slug', 'title', 'excerpt', 'date', 'date.raw', 'url', 'image', 'image.alt'],
         'site' => ['name', 'description', 'url'],
         'author' => ['name', 'bio', 'url'],
         'user' => ['name', 'firstName', 'lastName', 'email', 'avatar', 'role', 'logoutUrl', 'loginUrl', 'registerUrl', 'lostPasswordUrl'],
@@ -85,12 +87,46 @@ final class FieldCatalog
 
     private static function nucleo(string $field): ?string
     {
+        if (str_starts_with($field, RefCounts::PREFIX)) {
+            return self::refs($field);
+        }
         if (ModelRepository::model()['fieldGroups'] === []) {
             return null;
         }
         $fields = self::fieldsOf('postType');
 
         return self::inFields($fields, $field, 'nucleo', self::keys($fields));
+    }
+
+    /**
+     * refs:<tipo>.<campo>: il tipo deve essere ammesso e il campo una relation del suo modello, anche senza gruppi
+     * di campi nel modello corrente. Il tipo della scheda non si conosce in validazione: non si controlla qui.
+     */
+    private static function refs(string $field): ?string
+    {
+        $ref = RefCounts::parse($field);
+        if ($ref !== null && CollectionQuery::postTypeAllowed($ref[0]) && self::isRelation($ref[0], $ref[1])) {
+            return null;
+        }
+
+        return self::unknown('nucleo', $field, [...self::keys(self::fieldsOf('postType')), 'refs:<type>.<field>']);
+    }
+
+    /** Il campo è una relation di un gruppo di campi con location sul tipo $postType. */
+    private static function isRelation(string $postType, string $field): bool
+    {
+        foreach (ModelRepository::model()['fieldGroups'] as $group) {
+            if (($group['location']['postType'] ?? null) !== $postType) {
+                continue;
+            }
+            foreach ($group['fields'] ?? [] as $candidate) {
+                if (is_array($candidate) && ($candidate['key'] ?? null) === $field && ($candidate['type'] ?? null) === 'relation') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**

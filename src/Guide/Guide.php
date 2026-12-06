@@ -326,7 +326,7 @@ final class Guide
             FormActions::SUBMISSION_TYPE,
         ));
         $tested = [];
-        foreach (is_array($keys) ? $keys : [] as $key) {
+        foreach ([...(is_array($keys) ? $keys : []), ...\Nucleo\Forms\FormTested::keys()] as $key) {
             [$doc, $node] = array_pad(explode(':', (string) $key, 2), 2, '');
             $post = get_post((int) $doc);
             if ($node === '' || !$post instanceof \WP_Post) {

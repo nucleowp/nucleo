@@ -23,6 +23,10 @@ final class WpBindingSource implements BindingSource
 
     public function staticValue(string $source, string $field): ?string
     {
+        // Il conteggio cambia con altri contenuti: non si congela in compilazione.
+        if ($source === 'nucleo' && str_starts_with($field, RefCounts::PREFIX)) {
+            return null;
+        }
         if ($this->kind !== 'page' || in_array($source, self::RUNTIME_SOURCES, true)) {
             return null;
         }

@@ -13,6 +13,8 @@ final class CollectionPage
      * @param list<string> $items HTML di una scheda per elemento
      * @param array<string,array<string,int>> $counts filtro → valore → numero di risultati
      * @param array<string,list<array{value:string,label:string}>> $options filtro → opzioni mostrate
+     * @param list<array{value:string,label:string,url:string,count:int,items:list<string>,more:bool}> $groups
+     *   gruppi della pagina (settings.group); con i gruppi $items resta vuoto. more: il gruppo ha più schede di quelle mostrate
      */
     public function __construct(
         public readonly array $items,
@@ -21,6 +23,7 @@ final class CollectionPage
         public readonly int $pages,
         public readonly array $counts,
         public readonly array $options,
+        public readonly array $groups = [],
     ) {
     }
 
@@ -34,6 +37,7 @@ final class CollectionPage
             'pages' => $this->pages,
             'counts' => $this->counts,
             'options' => $this->options,
+            'groups' => $this->groups,
         ];
     }
 
@@ -89,6 +93,23 @@ final class CollectionPage
             }
         }
 
-        return new self($items, $data['total'], $data['page'], $data['pages'], $counts, $options);
+        // Voci in cache scritte prima dei gruppi: nessun gruppo.
+        $groups = $data['groups'] ?? [];
+        if (!is_array($groups) || !array_is_list($groups)) {
+            return null;
+        }
+        foreach ($groups as $group) {
+            if (
+                !is_array($group)
+                || !is_string($group['value'] ?? null) || !is_string($group['label'] ?? null) || !is_string($group['url'] ?? null)
+                || !is_int($group['count'] ?? null) || !is_bool($group['more'] ?? null)
+                || !is_array($group['items'] ?? null) || !array_is_list($group['items'])
+                || array_filter($group['items'], static fn (mixed $item): bool => !is_string($item)) !== []
+            ) {
+                return null;
+            }
+        }
+
+        return new self($items, $data['total'], $data['page'], $data['pages'], $counts, $options, $groups);
     }
 }

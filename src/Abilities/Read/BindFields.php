@@ -7,7 +7,9 @@ namespace Nucleo\Abilities\Read;
 defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\AbilityDefinition;
+use Nucleo\Bindings\RefCounts;
 use Nucleo\Content\ModelRepository;
+use Nucleo\Runtime\Collection\CollectionQuery;
 
 /**
  * nucleo/bind-fields: campi a cui un nodo può collegarsi per un tipo di contenuto.
@@ -90,6 +92,10 @@ final class BindFields implements AbilityDefinition
             $fields[] = $field;
         }
 
+        foreach (self::refFields($postType) as $field) {
+            $fields[] = $field;
+        }
+
         if (function_exists('acf_get_field_groups') && function_exists('acf_get_fields')) {
             foreach (acf_get_field_groups(['post_type' => $postType]) as $group) {
                 foreach (acf_get_fields($group) ?: [] as $field) {
@@ -151,6 +157,35 @@ final class BindFields implements AbilityDefinition
                 continue;
             }
             $fields = array_merge($fields, self::repeaterFields($field, $field['key'], $field['label']));
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Conteggi inversi refs:<tipo>.<campo> per ogni relation del modello che può citare il tipo: i suoi postTypes
+     * comprendono $postType, oppure sono vuoti.
+     *
+     * @return list<array{source: string, key: string, label: string}>
+     */
+    private static function refFields(string $postType): array
+    {
+        $fields = [];
+        foreach (ModelRepository::model()['fieldGroups'] as $group) {
+            $owner = $group['location']['postType'] ?? null;
+            if (!is_string($owner) || !CollectionQuery::postTypeAllowed($owner)) {
+                continue;
+            }
+            foreach ($group['fields'] ?? [] as $field) {
+                if (!is_array($field) || ($field['type'] ?? null) !== 'relation' || !is_string($field['key'] ?? null)) {
+                    continue;
+                }
+                $targets = is_array($field['postTypes'] ?? null) ? $field['postTypes'] : [];
+                if ($targets !== [] && !in_array($postType, $targets, true)) {
+                    continue;
+                }
+                $fields[] = ['source' => 'nucleo', 'key' => RefCounts::PREFIX . $owner . '.' . $field['key'], 'label' => self::label($field['label'] ?? null, $field['key']) . ' (' . $owner . ')'];
+            }
         }
 
         return $fields;
@@ -230,10 +265,11 @@ final class BindFields implements AbilityDefinition
      */
     private static function access(array $field): array
     {
-        if ($field['source'] === 'nucleo') {
+        $isRef = str_starts_with($field['key'], RefCounts::PREFIX);
+        if ($field['source'] === 'nucleo' && !$isRef) {
             return $field + ['writable' => true];
         }
-        $owner = match ($field['source']) {
+        $owner = $isRef ? 'reverse count of a relation field of another content type' : match ($field['source']) {
             'post' => 'WordPress meta registered by another plugin or the theme',
             'acf' => 'ACF field',
             'metabox' => 'Meta Box field',

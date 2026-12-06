@@ -26,6 +26,8 @@ final class NativeFormRenderer implements Renderer, NodeValidator
     private const OPTION_TYPES = ['select', 'radio', 'checkboxes'];
     private const STATUSES = ['draft', 'pending'];
     private const PLACEHOLDER = '/\{field:([^}]*)\}/';
+    /** Ancora (settings.anchor e groupAnchor) come id HTML: minuscole, cifre e trattini. */
+    private const ANCHOR = '/^[a-z][a-z0-9-]{0,63}$/D';
 
     public function render(Node $node, RenderContext $ctx): string
     {
@@ -52,6 +54,15 @@ final class NativeFormRenderer implements Renderer, NodeValidator
         $steps = self::items($settings['steps'] ?? null);
         $actions = self::items($settings['actions'] ?? null);
         $errors = [];
+        if (array_key_exists('anchor', $settings) && !self::isAnchor($settings['anchor'])) {
+            $errors[] = $this->error(
+                "$path/settings/anchor",
+                __('anchor not valid', 'nucleo'),
+                $settings['anchor'],
+                __('use lowercase letters, digits and hyphens, starting with a letter', 'nucleo'),
+                'bad_anchor',
+            );
+        }
 
         /** nome campo => tipo, dei campi già letti */
         $types = [];
@@ -104,6 +115,15 @@ final class NativeFormRenderer implements Renderer, NodeValidator
                 } elseif (is_string($name)) {
                     $conditions[] = ["$base/when", $name, $when];
                 }
+            }
+            if (array_key_exists('groupAnchor', $field) && !self::isAnchor($field['groupAnchor'])) {
+                $errors[] = $this->error(
+                    "$base/groupAnchor",
+                    __('anchor not valid', 'nucleo'),
+                    $field['groupAnchor'],
+                    __('use lowercase letters, digits and hyphens, starting with a letter', 'nucleo'),
+                    'bad_anchor',
+                );
             }
         }
 
@@ -293,6 +313,12 @@ final class NativeFormRenderer implements Renderer, NodeValidator
         }
 
         return $slugs;
+    }
+
+    /** Ancora valida se è una stringa che rispetta ANCHOR. */
+    private static function isAnchor(mixed $value): bool
+    {
+        return is_string($value) && preg_match(self::ANCHOR, $value) === 1;
     }
 
     /**

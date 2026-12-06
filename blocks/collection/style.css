@@ -49,6 +49,19 @@
   width: 100%;
 }
 
+/* Etichetta del filtro di ricerca nascosta visivamente, ancora letta. */
+.nc-collection__filter legend.screen-reader-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .nc-collection__header {
   margin-bottom: 1rem;
 }
@@ -71,8 +84,7 @@
 }
 
 /* Campi di testo, numero, data e select: raggio md. */
-.nc-collection__form select,
-.nc-collection__form input:not([type="checkbox"]):not([type="radio"]) {
+.nc-collection__form :where(input:not([type="checkbox"]):not([type="radio"]), select) {
   font: inherit;
   color: var(--nc-control-color, inherit);
   background: var(--nc-control-bg, var(--nc-color-background));
@@ -262,6 +274,38 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   margin-top: 1.5rem;
+}
+
+/* Gruppi (settings.group): ogni gruppo ha il titolo, il numero e le proprie schede. */
+.nc-collection__groups {
+  display: grid;
+  gap: 2.5rem;
+}
+
+.nc-collection__group {
+  min-width: 0;
+}
+
+.nc-collection__group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+.nc-collection__group-count {
+  font-size: 0.875em;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.nc-collection__group-more {
+  margin: 1rem 0 0;
+}
+
+.nc-collection__group-more a {
+  text-decoration: none;
 }
 
 /* Annuncio per lettori di schermo: nascosto visivamente, ancora letto. */

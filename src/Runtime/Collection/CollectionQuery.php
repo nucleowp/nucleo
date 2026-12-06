@@ -18,7 +18,7 @@ use WP_Term;
 /** Esegue la collezione: query, schede disegnate con CardRenderer, faccette e opzioni dei filtri. */
 final class CollectionQuery
 {
-    private const COUNT_LIMIT = 1000;
+    public const COUNT_LIMIT = 1000;
     private const TERM_LIMIT = 100;
     private const MAX_PAGES = 100;
     /** Tipi di contenuto di sistema, mai in una collezione anche se pubblici. */
@@ -42,6 +42,10 @@ final class CollectionQuery
             return new CollectionPage([], 0, 1, 1, [], []);
         }
 
+        if ($config->group !== null) {
+            return self::groupPage($config, $config->group, $state, $template, $context);
+        }
+
         $page = max(1, $state->page);
         $query = new WP_Query(self::args($config, $state, $page, $context));
         $items = [];
@@ -62,6 +66,153 @@ final class CollectionQuery
             $config->counts ? self::counts($config, $state, $options, $context) : [],
             $options,
         );
+    }
+
+    /**
+     * Pagina a gruppi (settings.group, docs/21-gruppi-e-citazioni.md, "Algoritmo"): più gruppi paginati per gruppi,
+     * un solo gruppo paginato per schede. Le schede sono disegnate una volta per id, anche se stanno in due gruppi.
+     *
+     * @param array<string,mixed> $template
+     * @param array{taxonomy: string, term: int}|null $context
+     */
+    private static function groupPage(CollectionConfig $config, GroupSpec $spec, CollectionState $state, array $template, ?array $context): CollectionPage
+    {
+        $scan = new WP_Query(array_merge(self::args($config, $state, 1, $context), [
+            'fields' => 'ids',
+            'posts_per_page' => self::COUNT_LIMIT,
+            'paged' => 1,
+        ]));
+        $ids = [];
+        foreach ($scan->posts ?? [] as $id) {
+            $ids[] = is_int($id) ? $id : $id->ID;
+        }
+        $groups = GroupIndex::build($spec, $config->postType, $ids, self::chosenValues($config, $state, $spec));
+
+        $page = max(1, $state->page);
+        $pages = 1;
+        $shown = [];
+        if (count($groups) === 1) {
+            $all = $groups[0]['ids'];
+            $pages = min(self::MAX_PAGES, max(1, (int) ceil(count($all) / $config->perPage)));
+            $slice = array_slice($all, ($page - 1) * $config->perPage, $config->perPage);
+            $shown = [[
+                'value' => $groups[0]['value'],
+                'label' => $groups[0]['label'],
+                'url' => $groups[0]['url'],
+                'count' => $groups[0]['count'],
+                'ids' => $slice,
+                'more' => false,
+            ]];
+        } elseif ($groups !== []) {
+            $pages = min(self::MAX_PAGES, max(1, (int) ceil(count($groups) / $spec->groups)));
+            foreach (array_slice($groups, ($page - 1) * $spec->groups, $spec->groups) as $group) {
+                $shown[] = [
+                    'value' => $group['value'],
+                    'label' => $group['label'],
+                    'url' => $group['url'],
+                    'count' => $group['count'],
+                    'ids' => array_slice($group['ids'], 0, $spec->limit),
+                    'more' => $group['count'] > $spec->limit,
+                ];
+            }
+        }
+
+        $cards = self::groupCards($config, $template, array_merge(...array_column($shown, 'ids')));
+        $pageGroups = [];
+        foreach ($shown as $group) {
+            $items = [];
+            foreach ($group['ids'] as $id) {
+                if (isset($cards[$id])) {
+                    $items[] = $cards[$id];
+                }
+            }
+            $pageGroups[] = [
+                'value' => $group['value'],
+                'label' => $group['label'],
+                'url' => $group['url'],
+                'count' => $group['count'],
+                'items' => $items,
+                'more' => $group['more'],
+            ];
+        }
+
+        // Con missing false il totale conta le schede dei gruppi, non quelle senza valore.
+        $total = $spec->missing && self::chosenValues($config, $state, $spec) === []
+            ? (int) $scan->found_posts
+            : count(array_unique(array_merge([], ...array_column($groups, 'ids'))));
+        $options = self::options($config);
+
+        return new CollectionPage(
+            [],
+            $total,
+            $page,
+            $pages,
+            $config->counts ? self::counts($config, $state, $options, $context) : [],
+            $options,
+            $pageGroups,
+        );
+    }
+
+    /**
+     * Schede degli id mostrati nella pagina a gruppi, con una sola query: id => html.
+     *
+     * @param list<int> $ids
+     * @param array<string,mixed> $template
+     * @return array<int,string>
+     */
+    private static function groupCards(CollectionConfig $config, array $template, array $ids): array
+    {
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            return [];
+        }
+        $query = new WP_Query([
+            'post_type' => $config->postType,
+            'post_status' => 'publish',
+            'post__in' => $ids,
+            'posts_per_page' => count($ids),
+            'orderby' => 'post__in',
+            'no_found_rows' => true,
+            'ignore_sticky_posts' => true,
+            'has_password' => false,
+        ]);
+        $cards = [];
+        foreach (is_array($query->posts) ? $query->posts : [] as $post) {
+            if ($post instanceof \WP_Post) {
+                $cards[$post->ID] = CardRenderer::render($template, $post);
+            }
+        }
+
+        return $cards;
+    }
+
+    /**
+     * Valori scelti nel filtro sullo stesso campo (o tassonomia) del gruppo; [] senza un filtro scelto.
+     *
+     * @return list<string>
+     */
+    private static function chosenValues(CollectionConfig $config, CollectionState $state, GroupSpec $spec): array
+    {
+        $chosen = [];
+        foreach ($state->values as $name => $value) {
+            $filter = $config->filter((string) $name);
+            if ($filter === null || isset($value['min'], $value['max'])) {
+                continue;
+            }
+            $same = $spec->kind === 'field'
+                ? $filter['type'] === 'field' && ($filter['field'] ?? null) === $spec->key
+                : $filter['type'] === 'taxonomy' && ($filter['taxonomy'] ?? null) === $spec->key;
+            if (!$same) {
+                continue;
+            }
+            foreach ($value as $item) {
+                if (is_string($item)) {
+                    $chosen[] = $item;
+                }
+            }
+        }
+
+        return array_values(array_unique($chosen));
     }
 
     /**
@@ -500,8 +651,24 @@ final class CollectionQuery
             if ($filter['type'] === 'taxonomy') {
                 $tax[] = ['taxonomy' => $filter['taxonomy'], 'field' => 'slug', 'terms' => $value, 'operator' => 'IN'];
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'relation') {
-                // Solo id interi positivi.
-                $ids = array_values(array_filter($value, static fn (string $id): bool => preg_match('/\A[1-9]\d{0,18}\z/', $id) === 1));
+                // Id interi positivi; uno slug (post_name) si risolve tra le destinazioni del campo, gli sconosciuti non contano.
+                $ids = [];
+                $slugs = [];
+                foreach ($value as $item) {
+                    if (preg_match('/\A[1-9]\d{0,18}\z/', $item) === 1) {
+                        $ids[] = $item;
+                    } elseif (preg_match('/\A[a-z0-9-]{1,200}\z/', $item) === 1) {
+                        $slugs[] = $item;
+                    }
+                }
+                // Gli slug si risolvono con una sola query.
+                foreach (self::relationSlugIds($config->postType, $filter['field'], $slugs) as $id) {
+                    $ids[] = (string) $id;
+                }
+                // Solo slug sconosciuti: nessun id valido, il filtro non trova nulla (id 0 non esiste).
+                if ($ids === [] && $slugs !== []) {
+                    $ids = ['0'];
+                }
                 if ($ids !== []) {
                     $meta[] = self::relationClause($config->postType, $filter, $ids);
                 }
@@ -809,12 +976,38 @@ final class CollectionQuery
      * Tipi di contenuto a cui punta un campo relation del modello; tutti i tipi registrati se il modello non li indica.
      * @return list<string>
      */
-    private static function relationTargets(string $postType, string $field): array
+    public static function relationTargets(string $postType, string $field): array
     {
         $types = self::modelField($postType, $field)['postTypes'] ?? null;
         $types = is_array($types) ? array_values(array_filter($types, 'is_string')) : [];
 
         return $types !== [] ? $types : array_values(get_post_types());
+    }
+
+    /**
+     * Id dei contenuti pubblicati, senza password, con quegli slug tra le destinazioni del campo.
+     * @param list<string> $slugs
+     * @return list<int>
+     */
+    private static function relationSlugIds(string $postType, string $field, array $slugs): array
+    {
+        if ($slugs === []) {
+            return [];
+        }
+        $posts = get_posts([
+            'post_name__in' => array_values(array_unique($slugs)),
+            'post_type' => self::relationTargets($postType, $field),
+            'post_status' => 'publish',
+            'has_password' => false,
+            'posts_per_page' => count($slugs),
+            'fields' => 'ids',
+            'orderby' => 'ID',
+            'order' => 'ASC',
+            'no_found_rows' => true,
+            'ignore_sticky_posts' => true,
+        ]);
+
+        return array_values(array_filter(array_map('intval', $posts), static fn (int $id): bool => $id > 0));
     }
 
     /** @return list<array{value:string,label:string}> */
@@ -957,7 +1150,7 @@ final class CollectionQuery
      * @param array<string,mixed>|null $field
      * @return list<array{value:string,label:string}>
      */
-    private static function fieldOptions(?array $field): array
+    public static function fieldOptions(?array $field): array
     {
         $options = [];
         foreach ($field['options'] ?? [] as $option) {

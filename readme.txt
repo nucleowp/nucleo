@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.31
+Stable tag: 0.5.32
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,20 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.32 =
+
+* New: settings.group of nc/collection and nc/query puts the results under a heading for each value of a field, for example a bibliography split by cited product.
+* New: The nucleo bind refs:<type>.<field> counts the published posts that cite the current post in a relation field.
+* New: The visibility condition not_role:<slug>; seo.h1.multiple treats role:x and not_role:x as exclusive branches.
+* New: The binds post.id and post.slug, and the relation filter of nc/collection also accepts the slug: a card can link to the already filtered list.
+* New: The search filter of nc/collection has placeholder and hideLabel.
+* New: nc/tabs has the list and tabActive parts.
+* New: nc/native-form has settings.anchor and groupAnchor, checkbox prefill, the successTitle and errorTitle titles and a status class on the message; field help accepts links.
+* New: The form.prefill.meta rule warns when a prefill reads a user meta not registered with show_in_rest.
+* Improved: The guide counts a form as tested after a successful submission, also without a save action.
+* Fixed: The search and filter parts of nc/collection win over the base control rule.
+* Fixed: nc/collection-header and nc/collection-empty receive the node class, so their style rules apply.
 
 = 0.5.31 =
 

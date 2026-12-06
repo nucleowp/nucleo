@@ -43,7 +43,8 @@ final class H1Multiple implements Rule
             }
         }
 
-        // Due h1 non coesistono se uno è solo per ospiti e l'altro è solo per utenti collegati (logged_in o role:*).
+        // Due h1 non coesistono se uno è solo per ospiti e l'altro è solo per utenti collegati (logged_in o role:*),
+        // o se uno richiede un ruolo (role:x) e l'altro esclude lo stesso ruolo (not_role:x).
         // Greedy: l'h1 tenuto resta; un h1 in conflitto con uno già tenuto va a h2, altrimenti resta.
         $kept = [$keep];
         $demoted = [];
@@ -110,7 +111,24 @@ final class H1Multiple implements Rule
     private static function exclusive(array $a, array $b): bool
     {
         return (in_array('logged_out', $a, true) && self::loggedIn($b))
-            || (in_array('logged_out', $b, true) && self::loggedIn($a));
+            || (in_array('logged_out', $b, true) && self::loggedIn($a))
+            || self::negatesRole($a, $b)
+            || self::negatesRole($b, $a);
+    }
+
+    /**
+     * @param list<string> $a
+     * @param list<string> $b
+     */
+    private static function negatesRole(array $a, array $b): bool
+    {
+        foreach ($a as $condition) {
+            if (str_starts_with($condition, 'role:') && in_array('not_' . $condition, $b, true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param list<string> $when */

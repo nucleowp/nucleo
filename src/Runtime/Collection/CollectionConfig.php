@@ -39,7 +39,7 @@ final class CollectionConfig
     private const TERM_ORDERBY = ['name', 'slug', 'count'];
 
     /**
-     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>}> $filters
+     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}> $filters
      * @param list<array{key:string,label:string,orderby:string,order:string}> $sorts
      * @param list<string> $views
      * @param array<string,scalar|list<scalar>> $params
@@ -71,6 +71,8 @@ final class CollectionConfig
         public readonly string $thenOrder = 'asc',
         /** Valori fissi dei parametri della sorgente component: nome → scalare o lista di scalari. */
         public readonly array $params = [],
+        /** settings.group (solo source posts): risultati raggruppati, null senza */
+        public readonly ?GroupSpec $group = null,
     ) {
     }
 
@@ -124,6 +126,9 @@ final class CollectionConfig
             then: !$terms && self::validOrderby($settings['then'] ?? null, $fieldTypes) ? (string) $settings['then'] : '',
             thenOrder: self::enum($settings['thenOrder'] ?? null, ['asc', 'desc'], 'asc'),
             params: $source === 'component' ? self::fixedParams($settings['params'] ?? null) : [],
+            group: $source === 'posts' && isset($settings['group'])
+                ? GroupSpec::fromSettings($settings['group'], $postType, self::intIn($settings['perPage'] ?? null, 1, 48, 12), 48)
+                : null,
         );
     }
 
@@ -163,12 +168,17 @@ final class CollectionConfig
         if ($data['source'] === 'terms' && $data['taxonomy'] === '') {
             return null;
         }
-        foreach ($data['filters'] as $filter) {
+        foreach ($data['filters'] as $key => $filter) {
+            // Filtri salvati prima di placeholder e hideLabel: il default.
+            if (is_array($filter)) {
+                $filter += ['placeholder' => '', 'hideLabel' => false];
+                $data['filters'][$key] = $filter;
+            }
             if (
                 !is_array($filter) || !self::hasTypes($filter, [
                 'key' => 'string', 'label' => 'string', 'type' => 'string', 'ui' => 'string',
                 'multiple' => 'bool', 'taxonomy' => 'string', 'field' => 'string', 'fieldType' => 'string',
-                'param' => 'string', 'presets' => 'list',
+                'param' => 'string', 'presets' => 'list', 'placeholder' => 'string', 'hideLabel' => 'bool',
                 ])
             ) {
                 return null;
@@ -226,6 +236,7 @@ final class CollectionConfig
             then: $data['then'],
             thenOrder: $data['thenOrder'],
             params: $data['params'],
+            group: is_array($data['group'] ?? null) ? GroupSpec::fromArray($data['group']) : null,
         );
     }
 
@@ -256,6 +267,7 @@ final class CollectionConfig
             'then' => $this->then,
             'thenOrder' => $this->thenOrder,
             'params' => $this->params,
+            'group' => $this->group?->toArray(),
         ];
     }
 
@@ -281,7 +293,7 @@ final class CollectionConfig
         return $this->prefix . '_' . $name;
     }
 
-    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>}|null */
+    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}|null */
     public function filter(string $key): ?array
     {
         foreach ($this->filters as $filter) {
@@ -296,7 +308,7 @@ final class CollectionConfig
     /**
      * @param list<mixed> $raws
      * @param array<string,string> $fieldTypes
-     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>}>
+     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}>
      */
     private static function parseFilters(array $raws, array $fieldTypes): array
     {
@@ -317,7 +329,7 @@ final class CollectionConfig
 
     /**
      * @param array<string,string> $fieldTypes
-     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>}|null
+     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}|null
      */
     private static function parseFilter(mixed $raw, array $fieldTypes): ?array
     {
@@ -332,6 +344,8 @@ final class CollectionConfig
         $fieldType = '';
         $param = '';
         $presets = [];
+        $placeholder = '';
+        $hideLabel = false;
 
         if ($type === 'taxonomy') {
             $taxonomy = self::matching($raw['taxonomy'] ?? null, self::TAXONOMY_RE);
@@ -364,6 +378,9 @@ final class CollectionConfig
             if ($ui !== 'text') {
                 return null;
             }
+            // Testo del segnaposto: al più 100 caratteri; il controllo resta senza segnaposto se vuoto.
+            $placeholder = is_string($raw['placeholder'] ?? null) ? mb_substr(trim($raw['placeholder']), 0, 100) : '';
+            $hideLabel = ($raw['hideLabel'] ?? false) === true;
         } elseif ($type === 'param') {
             $param = self::matching($raw['param'] ?? null, self::NAME_RE);
             if ($param === '' || !in_array($ui, self::PARAM_UI, true)) {
@@ -384,6 +401,8 @@ final class CollectionConfig
             'fieldType' => $fieldType,
             'param' => $param,
             'presets' => $presets,
+            'placeholder' => $placeholder,
+            'hideLabel' => $hideLabel,
         ];
     }
 

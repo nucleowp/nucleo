@@ -152,19 +152,22 @@
 			}
 		}
 
-		// Aggiunge gli <li> della risposta e sostituisce il pager.
+		// Aggiunge gli <li> e i gruppi (section) della risposta e sostituisce il pager. Restituisce i nodi nuovi da mettere a fuoco.
 		function appendItems(html) {
 			const items = root.querySelector('.nc-collection__items');
+			const groups = root.querySelector('.nc-collection__groups');
 			const wrap = document.createElement('div');
 			wrap.innerHTML = html;
 			const added = Array.from(wrap.children).filter((el) => el.tagName === 'LI');
 			if (items) for (const li of added) items.appendChild(li);
+			const sections = Array.from(wrap.querySelectorAll('.nc-collection__group'));
+			if (groups) for (const section of sections) groups.appendChild(section);
 			const oldPager = root.querySelector('.nc-collection__pager');
 			const newPager = wrap.querySelector('.nc-collection__pager');
 			if (oldPager && newPager) oldPager.replaceWith(newPager);
 			else if (oldPager) oldPager.remove();
 			else if (newPager) results.appendChild(newPager);
-			return added;
+			return sections.length ? sections : added;
 		}
 
 		function focusFirst(added) {
@@ -176,6 +179,20 @@
 			} else {
 				first.tabIndex = -1;
 				first.focus();
+			}
+		}
+
+		// Imposta il controllo del filtro (select, radio o checkbox) sul valore indicato.
+		function setFilterValue(filter, value) {
+			const fieldset = Array.from(form.querySelectorAll('[data-filter]')).find((el) => el.getAttribute('data-filter') === filter);
+			if (!fieldset) return;
+			const select = fieldset.tagName === 'SELECT' ? fieldset : fieldset.querySelector('select');
+			if (select) {
+				select.value = value;
+				return;
+			}
+			for (const input of fieldset.querySelectorAll('input[type="radio"], input[type="checkbox"]')) {
+				input.checked = input.value === value;
 			}
 		}
 
@@ -319,6 +336,15 @@
 			if (pagerLink) {
 				event.preventDefault();
 				goToPage(pagerLink, pagerLink.classList.contains('nc-collection__more'));
+				return;
+			}
+			const groupMore = hit(event.target, '.nc-collection__group-more a');
+			if (groupMore) {
+				event.preventDefault();
+				clearTimeout(timer);
+				// «Tutti» del gruppo: il filtro passa al valore del gruppo, poi si aggiornano i risultati.
+				setFilterValue(groupMore.getAttribute('data-filter'), groupMore.getAttribute('data-value'));
+				refresh();
 				return;
 			}
 			const view = hit(event.target, '.nc-collection__views [data-view]');

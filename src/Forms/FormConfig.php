@@ -14,6 +14,8 @@ defined('ABSPATH') || exit;
 final class FormConfig
 {
     private const NAME_RE = '/^[a-z][a-z0-9_]{0,31}$/D';
+    /** Ancora per i link interni (settings.anchor e groupAnchor): come nel contenitore. */
+    private const ANCHOR_RE = '/^[a-z][a-z0-9-]{0,63}$/D';
     private const MAX_FIELDS = 40;
     private const TYPES = [
         'text', 'email', 'tel', 'url', 'textarea', 'number', 'date',
@@ -22,7 +24,7 @@ final class FormConfig
     /** Chi può inviare il modulo: '' tutti, 'loggedIn' solo gli utenti collegati. */
     public const AUDIENCES = ['', 'loggedIn'];
     /** Tipi visibili che accettano prefill (user.<campo>). */
-    private const PREFILL_TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'number', 'date', 'select', 'radio'];
+    private const PREFILL_TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'number', 'date', 'select', 'radio', 'checkbox'];
     private const CONTEXT_FROM = ['post.id', 'post.title', 'post.url'];
     private const ACTION_TYPES = ['otp', 'save', 'email', 'webhook', 'create-post', 'component'];
     private const NUMBERINGS = ['none', 'letters', 'numbers', 'letters-box', 'numbers-box'];
@@ -42,6 +44,8 @@ final class FormConfig
         'requiredMark' => 'requiredMark',
         'optionalMark' => 'optionalMark',
         'captchaMessage' => 'captcha',
+        'successTitle' => 'successTitle',
+        'errorTitle' => 'errorTitle',
     ];
 
     /**
@@ -52,6 +56,7 @@ final class FormConfig
      * @param string $redirect settings.redirect: home, page:<slug>, URL; '' se assente
      * @param string $groupNumbering settings.groupNumbering: none, letters, numbers, letters-box, numbers-box
      * @param bool $captcha settings.captcha: false toglie il captcha del sito da questo modulo
+     * @param string $anchor settings.anchor: id del modulo per i link interni; '' se assente o non valido
      */
     public function __construct(
         public readonly string $node,
@@ -64,6 +69,7 @@ final class FormConfig
         public readonly bool $captcha = true,
         public readonly bool $progress = false,
         public readonly string $audience = '',
+        public readonly string $anchor = '',
     ) {
     }
 
@@ -84,6 +90,7 @@ final class FormConfig
             ($settings['captcha'] ?? true) !== false,
             ($settings['progress'] ?? false) === true,
             self::audience($settings['audience'] ?? null),
+            self::anchor($settings['anchor'] ?? null),
         );
     }
 
@@ -108,6 +115,7 @@ final class FormConfig
             ($data['captcha'] ?? true) !== false,
             ($data['progress'] ?? false) === true,
             self::audience($data['audience'] ?? null),
+            self::anchor($data['anchor'] ?? null),
         );
     }
 
@@ -135,6 +143,9 @@ final class FormConfig
         }
         if ($this->progress) {
             $data['progress'] = true;
+        }
+        if ($this->anchor !== '') {
+            $data['anchor'] = $this->anchor;
         }
 
         return $data;
@@ -240,6 +251,10 @@ final class FormConfig
             if ($when !== null) {
                 $field['when'] = $when;
             }
+            $groupAnchor = self::anchor($item['groupAnchor'] ?? null);
+            if ($groupAnchor !== '') {
+                $field['groupAnchor'] = $groupAnchor;
+            }
             $fields[] = $field;
         }
         // match: il nome di un altro campo del modulo; altrimenti nessun confronto.
@@ -341,6 +356,8 @@ final class FormConfig
             'otpFailed' => __('We could not send the code by email. Try again later.', 'nucleo'),
             'expired' => __('The code has expired. Request a new code: your answers stay in the form.', 'nucleo'),
             'captcha' => __('Complete the anti-spam check and try again.', 'nucleo'),
+            'successTitle' => '',
+            'errorTitle' => '',
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));
@@ -380,6 +397,12 @@ final class FormConfig
     private static function audience(mixed $raw): string
     {
         return is_string($raw) && in_array($raw, self::AUDIENCES, true) ? $raw : '';
+    }
+
+    /** Ancora valida (minuscole, cifre, trattini) o '' se assente o non valida. */
+    private static function anchor(mixed $raw): string
+    {
+        return is_string($raw) && preg_match(self::ANCHOR_RE, $raw) === 1 ? $raw : '';
     }
 
     /** Origine di un campo context: post.id, post.title, post.url o user.<campo> della sorgente user (letto all'invio). */

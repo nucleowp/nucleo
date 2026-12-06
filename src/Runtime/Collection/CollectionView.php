@@ -77,7 +77,7 @@ final class CollectionView
             . self::viewControl($data, $config)
             . '</div>'
             . '</form>'
-            . (is_string($data['header'] ?? null) && $data['header'] !== '' ? '<div class="nc-collection__header">' . $data['header'] . '</div>' : '')
+            . (is_string($data['header'] ?? null) && $data['header'] !== '' ? '<div class="' . self::e(trim('nc-collection__header ' . self::className($data, 'headerClass', ''))) . '">' . $data['header'] . '</div>' : '')
             . '<div class="nc-collection__results" tabindex="-1">'
             . self::results($data, $config, $state, $page)
             . '</div>'
@@ -92,10 +92,12 @@ final class CollectionView
     public static function results(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, bool $append = false): string
     {
         $html = '';
-        if ($page->items === []) {
+        if ($config->group !== null && $page->groups !== []) {
+            $html .= '<div class="nc-collection__groups">' . self::groups($data, $config, $state, $page, $config->group) . '</div>';
+        } elseif ($page->items === []) {
             if (!$append) {
                 $empty = is_string($data['empty'] ?? null) ? $data['empty'] : '';
-                $html .= '<div class="nc-collection__empty">' . ($empty !== '' ? $empty : '<p>' . esc_html__('No results', 'nucleo') . '</p>') . '</div>';
+                $html .= '<div class="' . self::e(trim('nc-collection__empty ' . self::className($data, 'emptyClass', ''))) . '">' . ($empty !== '' ? $empty : '<p>' . esc_html__('No results', 'nucleo') . '</p>') . '</div>';
             }
         } else {
             $items = '';
@@ -114,6 +116,63 @@ final class CollectionView
         }
 
         return $html;
+    }
+
+    /**
+     * Sezioni dei gruppi della pagina: schede, numero del gruppo e link «tutti» se il gruppo ha altre schede.
+     * @param array<string,mixed> $data
+     */
+    private static function groups(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, GroupSpec $spec): string
+    {
+        $html = '';
+        foreach ($page->groups as $index => $group) {
+            $cards = '';
+            foreach ($group['items'] as $item) {
+                $cards .= '<li class="nc-collection__item">' . $item . '</li>';
+            }
+            $label = $group['value'] === '' ? self::label($data, 'groupMissingLabel') : $group['label'];
+            $countText = $spec->counts ? self::fill(self::label($data, 'groupCountLabel'), $group['count']) : '';
+            $more = $group['more'] ? self::groupMore($data, $config, $state, $spec, $group['value']) : '';
+
+            $html .= GroupView::section(
+                'nc-collection',
+                $config->node . '-' . $index,
+                $spec,
+                ['value' => $group['value'], 'label' => $label, 'url' => $group['url'], 'count' => $group['count']],
+                '<ul class="nc-collection__items" role="list">' . $cards . '</ul>',
+                $countText,
+                $more,
+            );
+        }
+
+        return $html;
+    }
+
+    /**
+     * Link «tutti» del gruppo: il filtro sul campo (o tassonomia) del gruppo impostato sul valore, pagina 1.
+     * Vuoto senza un filtro su quel campo o per il gruppo senza valore.
+     * @param array<string,mixed> $data
+     */
+    private static function groupMore(array $data, CollectionConfig $config, CollectionState $state, GroupSpec $spec, string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+        foreach ($config->filters as $filter) {
+            $matches = ($filter['type'] === 'field' && $filter['field'] === $spec->key)
+                || ($filter['type'] === 'taxonomy' && $filter['taxonomy'] === $spec->key);
+            if (!$matches) {
+                continue;
+            }
+            $values = $state->values;
+            $values[$filter['key']] = [$value];
+            $next = new CollectionState($values, $state->sort, 1);
+
+            return '<a href="' . self::href($config, $next, 1) . '" data-filter="' . self::e($filter['key']) . '" data-value="' . self::e($value) . '">'
+                . self::e(self::label($data, 'groupMoreLabel')) . '</a>';
+        }
+
+        return '';
     }
 
     /**
@@ -214,6 +273,10 @@ final class CollectionView
             'to' => __('To', 'nucleo'),
             'grid' => __('Grid', 'nucleo'),
             'rows' => __('Rows', 'nucleo'),
+            /* translators: number next to a group heading: singular|plural, %d is the number of results. */
+            'groupCountLabel' => __('1 result|%d results', 'nucleo'),
+            'groupMissingLabel' => __('Other', 'nucleo'),
+            'groupMoreLabel' => __('See all', 'nucleo'),
             default => '',
         };
     }
@@ -259,7 +322,7 @@ final class CollectionView
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
      */
     private static function filterControl(array $data, array $filter, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
     {
@@ -275,9 +338,11 @@ final class CollectionView
         if ($filter['type'] === 'search' || $filter['ui'] === 'text') {
             $type = $filter['type'] === 'search' ? 'search' : 'text';
             $maxlength = $type === 'search' ? ' maxlength="100"' : '';
+            $placeholder = $filter['placeholder'] !== '' ? ' placeholder="' . self::e($filter['placeholder']) . '"' : '';
+            $legendClass = $filter['hideLabel'] ? ' class="screen-reader-text"' : '';
 
-            return '<fieldset class="nc-collection__filter nc-collection__filter--search" data-filter="' . self::e($key) . '"><legend>' . $label . '</legend>'
-                . '<input class="nc-collection__search" type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . '>'
+            return '<fieldset class="nc-collection__filter nc-collection__filter--search" data-filter="' . self::e($key) . '"><legend' . $legendClass . '>' . $label . '</legend>'
+                . '<input class="nc-collection__search" type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . $placeholder . '>'
                 . '</fieldset>';
         }
 
@@ -326,7 +391,7 @@ final class CollectionView
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
      */
     private static function rangeControl(array $data, array $filter, CollectionConfig $config, CollectionState $state): string
     {

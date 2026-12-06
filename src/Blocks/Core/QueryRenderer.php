@@ -15,7 +15,11 @@ use Nucleo\Blocks\RenderContext;
 use Nucleo\Content\FieldValues;
 use Nucleo\Runtime\CardRenderer;
 use Nucleo\Runtime\Collection\CollectionQuery;
+use Nucleo\Runtime\Collection\CollectionView;
 use Nucleo\Runtime\Collection\ContentVersion;
+use Nucleo\Runtime\Collection\GroupIndex;
+use Nucleo\Runtime\Collection\GroupSpec;
+use Nucleo\Runtime\Collection\GroupView;
 use Nucleo\Runtime\Collection\Where;
 use Nucleo\Runtime\Loop;
 use Nucleo\Runtime\Slots;
@@ -52,13 +56,14 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $empty = $this->str($node->settings['empty'] ?? null, __('No content', 'nucleo'));
 
         $where = is_array($node->settings['where'] ?? null) ? $node->settings['where'] : [];
-        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where) || $this->currentUserList($node->settings)) {
+        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where) || $this->currentUserList($node->settings) || $this->groupOf($node->settings) !== null) {
             return $ctx->slot('nc/query', [
                 'node' => $node->id,
                 'class' => trim($ctx->classes($node)),
                 'empty' => $this->emptyHtml($node, $ctx, $empty),
                 'query' => $node->settings,
                 'template' => $this->template($node, $ctx),
+                'labels' => $this->groupLabels($node),
             ], '');
         }
 
@@ -85,6 +90,8 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $empty = $this->str($data['empty'] ?? null, '');
         $query = is_array($data['query'] ?? null) ? $data['query'] : [];
         $template = is_array($data['template'] ?? null) ? $data['template'] : null;
+        $node = $this->str($data['node'] ?? null, '');
+        $labels = is_array($data['labels'] ?? null) ? $data['labels'] : [];
 
         // Elenco dell'utente collegato: la pagina non va nella cache di pagina condivisa.
         if ($this->currentUserList($query) && is_user_logged_in() && !defined('DONOTCACHEPAGE')) {
@@ -96,26 +103,141 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         // Senza post corrente la voce va sulla chiave '0', solo con object cache: la meta serve un post.
         $postId = $current !== null ? $current->ID : 0;
         if ($postId === 0 && !wp_using_ext_object_cache()) {
-            return $this->relatedHtml($this->slotPosts($query, null), $template, $class, $empty);
+            return $this->slotHtml($query, null, $node, $template, $class, $empty, $labels);
         }
 
-        $key = Slots::document() . ':' . $this->str($data['node'] ?? null, '');
+        $key = Slots::document() . ':' . $node;
         $where = is_array($query['where'] ?? null) ? $query['where'] : [];
         // La lingua entra nella firma: l'HTML contiene date ed etichette tradotte. Con "today" entra la data del sito.
         // Con l'elenco dell'utente collegato entra il suo ID: la cache non passa da un utente all'altro.
+        // Le etichette dei gruppi entrano nella firma: cambiano l'HTML.
         $stamp = [
             'v' => ContentVersion::get(),
-            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, determine_locale(), Where::usesToday($where) ? current_time('Y-m-d') : '', $this->currentUserList($query) ? get_current_user_id() : 0])),
+            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, $labels, determine_locale(), Where::usesToday($where) ? current_time('Y-m-d') : '', $this->currentUserList($query) ? get_current_user_id() : 0])),
         ];
         $cached = $this->cacheGet($postId, $key);
         if ($cached !== null && ($cached['v'] ?? null) === $stamp['v'] && ($cached['t'] ?? null) === $stamp['t'] && is_string($cached['html'] ?? null)) {
             return $cached['html'];
         }
 
-        $html = $this->relatedHtml($this->slotPosts($query, $current), $template, $class, $empty);
+        $html = $this->slotHtml($query, $current, $node, $template, $class, $empty, $labels);
         $this->cacheSet($postId, $key, $stamp + ['html' => $html]);
 
         return $html;
+    }
+
+    /**
+     * HTML dello slot: a gruppi con settings.group (senza relatedTo), altrimenti elenco o post correlati.
+     *
+     * @param array<string,mixed> $query
+     * @param array<string,mixed>|null $template
+     * @param array<string,mixed> $labels
+     */
+    private function slotHtml(array $query, ?WP_Post $current, string $node, ?array $template, string $class, string $empty, array $labels): string
+    {
+        $spec = $this->groupOf($query);
+        if ($spec === null) {
+            return $this->relatedHtml($this->slotPosts($query, $current), $template, $class, $empty);
+        }
+
+        return $this->groupedHtml($query, $spec, $node, $template, $class, $empty, $labels);
+    }
+
+    /**
+     * Post raggruppati per settings.group: gruppi nell'ordine di GroupIndex, al più settings.group.groups,
+     * ciascuno con al più limit schede. Il conteggio e il gruppo senza valore hanno le etichette del nodo.
+     *
+     * @param array<string,mixed> $query
+     * @param array<string,mixed>|null $template
+     * @param array<string,mixed> $labels
+     */
+    private function groupedHtml(array $query, GroupSpec $spec, string $node, ?array $template, string $class, string $empty, array $labels): string
+    {
+        $postType = sanitize_key($this->str($query['postType'] ?? null, 'post'));
+        $args = $this->args($query);
+        if ($args === null) {
+            return $empty;
+        }
+        // Tutti i risultati, solo id: i gruppi si formano su tutto l'elenco, poi si tagliano.
+        $args['fields'] = 'ids';
+        $args['posts_per_page'] = CollectionQuery::COUNT_LIMIT;
+        $fixed = $this->fixedClause($query);
+        if ($fixed !== null) {
+            $args['tax_query'] = ['relation' => 'AND', $fixed, ...(isset($args['tax_query']) ? [$args['tax_query']] : [])];
+        }
+        $ids = [];
+        foreach ((new WP_Query($args))->posts ?? [] as $id) {
+            $ids[] = is_int($id) ? $id : $id->ID;
+        }
+        $groups = array_slice(GroupIndex::build($spec, $postType, $ids), 0, $spec->groups);
+        // Una sola query per i post mostrati, non una per scheda.
+        _prime_post_caches(array_merge(...array_map(static fn (array $g): array => array_slice($g['ids'], 0, $spec->limit), $groups ?: [['ids' => []]])));
+
+        $countLabel = $this->str($labels['count'] ?? null, '');
+        $missingLabel = $this->str($labels['missing'] ?? null, '');
+        $sections = '';
+        foreach ($groups as $group) {
+            $cards = '';
+            foreach (array_slice($group['ids'], 0, $spec->limit) as $id) {
+                $post = get_post($id);
+                if (!$post instanceof WP_Post) {
+                    continue;
+                }
+                $cards .= $template === null
+                    ? $this->card($post)
+                    : '<div class="nc-query__item">' . CardRenderer::render($template, $post) . '</div>';
+            }
+            if ($cards === '') {
+                continue;
+            }
+            if ($group['value'] === '') {
+                $group['label'] = $missingLabel;
+            }
+            $countText = $spec->counts ? CollectionView::fill($countLabel, $group['count']) : '';
+            $sections .= GroupView::section('nc-query', $node, $spec, $group, $cards, $countText);
+        }
+        if ($sections === '') {
+            return $empty;
+        }
+
+        return '<div class="' . $class . '"><div class="nc-query__groups">' . $sections . '</div></div>';
+    }
+
+    /**
+     * settings.group del nodo, se vale senza relatedTo; null se manca, non è valido o c'è relatedTo.
+     *
+     * @param array<string,mixed> $settings
+     */
+    private function groupOf(array $settings): ?GroupSpec
+    {
+        if ($this->relationOf($settings) !== '') {
+            return null;
+        }
+        $perPage = is_int($settings['perPage'] ?? null) ? $settings['perPage'] : self::DEFAULT_PER_PAGE;
+
+        return GroupSpec::fromSettings(
+            $settings['group'] ?? null,
+            sanitize_key($this->str($settings['postType'] ?? null, 'post')),
+            max(1, min(24, $perPage)),
+            24,
+        );
+    }
+
+    /**
+     * Etichette di settings.group dal contenuto del nodo, con il testo di default se vuote.
+     *
+     * @return array{count:string,missing:string}
+     */
+    private function groupLabels(Node $node): array
+    {
+        $count = $this->str($node->content['groupCountLabel'] ?? null, '');
+        $missing = $this->str($node->content['groupMissingLabel'] ?? null, '');
+
+        return [
+            /* translators: number next to a group heading: singular|plural, %d is the number of results. */
+            'count' => $count !== '' ? $count : __('1 result|%d results', 'nucleo'),
+            'missing' => $missing !== '' ? $missing : __('Other', 'nucleo'),
+        ];
     }
 
     /** @return array<string,mixed>|null */
@@ -677,6 +799,18 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
                 );
             }
         }
+
+        if (isset($settings['group']) && $relation !== '') {
+            $errors[] = new ValidationError(
+                "$path/settings/group",
+                __('group cannot be used with relatedTo', 'nucleo'),
+                $settings['group'],
+                [],
+                __('remove group or relatedTo', 'nucleo'),
+                'group_not_allowed',
+            );
+        }
+        array_push($errors, ...GroupSpec::errors($settings['group'] ?? null, $postType, 24, "$path/settings/group"));
 
         return $errors;
     }

@@ -22,7 +22,9 @@
     "visibility": true
   },
   "parts": {
+    "list": " .nc-tabs__list",
     "tab": " .nc-tabs__tab",
+    "tabActive": " .nc-tabs__tab[aria-selected=\"true\"]",
     "panel": " .nc-tabs__panel"
   },
   "children": ["nc/tab-item"],
