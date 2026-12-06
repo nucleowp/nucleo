@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.26
+Stable tag: 0.5.27
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,14 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.27 =
+
+* New: The {field:x.value} placeholder writes the saved value of a field; {field:x} and {fields} write the option label for select, radio and checkboxes, and "Yes" for accepted checkbox and consent fields.
+* Fixed: nc/native-form errors in the browser use the same texts as the server, in the site language, instead of the browser messages.
+* Fixed: A submission made before the form script has loaded is held and repeated once when the script is ready.
+* Fixed: Without JavaScript, a submission with errors returns to the page with the submitted values and the error under each field. The data stays on the server for 10 minutes and is read only once.
+* Fixed: In the {fields} email the consent field label arrives without HTML.
 
 = 0.5.26 =
 

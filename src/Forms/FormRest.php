@@ -186,7 +186,7 @@ final class FormRest
                 'code' => 'invalid',
                 'errors' => $checked['errors'],
                 'message' => $config->labels['error'],
-            ]);
+            ], self::stashFallback($request, $doc, $config, $params, $checked['errors']));
         }
 
         $values = $checked['values'];
@@ -274,7 +274,7 @@ final class FormRest
                 'code' => 'invalid',
                 'errors' => $checked['errors'],
                 'message' => $config->labels['error'],
-            ]);
+            ], self::stashFallback($request, $doc, $config, $params, $checked['errors']));
         }
 
         $address = is_string($checked['values'][$field] ?? null) ? $checked['values'][$field] : '';
@@ -482,11 +482,18 @@ final class FormRest
 
     /**
      * Risposta JSON, oppure con l'header X-Nucleo-Form: 1 assente un redirect 303 a _nc_back con l'esito in query.
+     * Con $backToken (errori senza JS) il redirect porta anche nc_back=<token>.
      * @param array<string,mixed> $params
      * @param array<string,mixed> $body
      */
-    private static function answer(\WP_REST_Request $request, array $params, string $node, int $status, array $body): \WP_REST_Response
-    {
+    private static function answer(
+        \WP_REST_Request $request,
+        array $params,
+        string $node,
+        int $status,
+        array $body,
+        string $backToken = '',
+    ): \WP_REST_Response {
         if ($request->get_header('X-Nucleo-Form') === '1') {
             return new \WP_REST_Response($body, $status);
         }
@@ -496,12 +503,74 @@ final class FormRest
         if ($ncStatus === 'otp') {
             $query['nc_ticket'] = (string) ($body['ticket'] ?? '');
         }
+        if ($ncStatus === 'error' && $backToken !== '') {
+            $query['nc_back'] = $backToken;
+        }
         $back = wp_validate_redirect(self::str($params, '_nc_back'), home_url('/'));
 
         $response = new \WP_REST_Response(null, 303);
         $response->header('Location', add_query_arg($query, $back));
 
         return $response;
+    }
+
+    /** Vita del transient con errori e valori per il ritorno senza JS. */
+    private const FALLBACK_TTL = 600;
+
+    /**
+     * Errori e valori inviati di un invio non valido senza JS, nel transient legato a documento e nodo. Restituisce il
+     * token per nc_back, o '' se la risposta è JSON. I valori di hidden, context e consent non tornano nel modulo.
+     * @param array<string,mixed> $params
+     * @param array<string,string> $errors
+     */
+    private static function stashFallback(\WP_REST_Request $request, int $doc, FormConfig $config, array $params, array $errors): string
+    {
+        if ($request->get_header('X-Nucleo-Form') === '1') {
+            return '';
+        }
+        $values = [];
+        foreach ($config->fields as $field) {
+            $name = (string) $field['name'];
+            $value = $params[$name] ?? null;
+            if (in_array($field['type'], ['hidden', 'context', 'consent'], true) || $value === null) {
+                continue;
+            }
+            if (is_string($value)) {
+                $values[$name] = sanitize_text_field($value);
+            } elseif (is_array($value)) {
+                $values[$name] = array_values(array_map(static fn ($item): string => sanitize_text_field(is_string($item) ? $item : ''), $value));
+            }
+        }
+        $token = wp_generate_password(32, false);
+        set_transient(self::fallbackKey($doc, $config->node, $token), ['errors' => $errors, 'values' => $values], self::FALLBACK_TTL);
+
+        return $token;
+    }
+
+    /** Chiave del transient: legata al documento, al nodo e al token, così un token di un altro modulo non si legge. */
+    private static function fallbackKey(int $doc, string $node, string $token): string
+    {
+        // Hash: il nome dell'opzione resta corto (limite di 172 caratteri dei transient) con qualsiasi id di nodo.
+        return 'nucleo_back_' . md5($doc . '|' . $node . '|' . $token);
+    }
+
+    /**
+     * Legge e cancella errori e valori del ritorno senza JS. Null se il token manca, non è valido, è scaduto
+     * o è di un altro documento o modulo. Il transient si legge una volta sola.
+     * @return array{errors: array<string,string>, values: array<string,string|list<string>>}|null
+     */
+    public static function takeFallback(int $doc, string $node, string $token): ?array
+    {
+        if (preg_match('/\A[A-Za-z0-9]{32}\z/', $token) !== 1) {
+            return null;
+        }
+        $key = self::fallbackKey($doc, $node, $token);
+        $data = get_transient($key);
+        delete_transient($key);
+
+        return is_array($data) && is_array($data['errors'] ?? null) && is_array($data['values'] ?? null)
+            ? ['errors' => $data['errors'], 'values' => $data['values']]
+            : null;
     }
 
     /** Configurazione del nc/native-form nel documento pubblicato e senza password; null se non c'è. */
@@ -585,7 +654,6 @@ final class FormRest
         return $local . substr($address, $at);
     }
 
-    /** @param array<string,mixed> $params */
     /** Chiavi di controllo del modulo, testo semplice; _nc_back è l'indirizzo della pagina, quindi un URL. */
     private const CONTROL_KEYS = ['_nc_hp', '_nc_nonce', '_nc_otp', '_nc_ctx', '_nc_ticket', '_nc_proof', '_nc_code'];
     private const CAPTCHA_KEYS = ['g-recaptcha-response', 'h-captcha-response', 'cf-turnstile-response', 'frc-captcha-response'];

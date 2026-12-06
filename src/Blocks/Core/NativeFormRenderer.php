@@ -305,7 +305,8 @@ final class NativeFormRenderer implements Renderer, NodeValidator
             return [];
         }
 
-        return $matches[1];
+        // {field:x.value} cita il campo x: il suffisso chiede il valore salvato al posto dell'etichetta dell'opzione.
+        return array_map(static fn (string $name): string => str_ends_with($name, '.value') ? substr($name, 0, -6) : $name, $matches[1]);
     }
 
     /**

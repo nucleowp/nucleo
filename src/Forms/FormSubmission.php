@@ -26,8 +26,8 @@ final class FormSubmission
     }
 
     /**
-     * Sostituisce i segnaposto {field:x}, {post.title}, {post.url}, {post.id}, {site.name}, {fields} e le chiavi di $extra ({code}).
-     * Restituisce testo semplice.
+     * Sostituisce i segnaposto {field:x} (etichetta della scelta), {field:x.value} (valore grezzo), {post.title}, {post.url},
+     * {post.id}, {site.name}, {fields} e le chiavi di $extra ({code}). Restituisce testo semplice.
      * @param array<string,string> $extra
      */
     public function fill(string $template, array $extra = []): string
@@ -51,6 +51,9 @@ final class FormSubmission
                 if (array_key_exists($key, $tokens)) {
                     return $tokens[$key];
                 }
+                if (str_starts_with($key, 'field:') && str_ends_with($key, '.value')) {
+                    return $this->rawText(substr($key, 6, -6));
+                }
                 if (str_starts_with($key, 'field:')) {
                     return $this->valueText(substr($key, 6));
                 }
@@ -63,12 +66,51 @@ final class FormSubmission
         return (string) $text;
     }
 
-    /** Valore di un campo come testo: liste unite con ", ", campo assente = stringa vuota. */
-    private function valueText(string $name): string
+    /** Valore grezzo di un campo come testo: liste unite con ", ", campo assente = stringa vuota. */
+    private function rawText(string $name): string
     {
         $value = $this->values[$name] ?? '';
 
         return is_array($value) ? implode(', ', $value) : $value;
+    }
+
+    /**
+     * Testo mostrato di un campo: etichetta della scelta per select, radio e checkboxes, "Yes" per checkbox
+     * e consenso accettati, altrimenti il valore grezzo.
+     */
+    private function valueText(string $name): string
+    {
+        $field = $this->config->field($name);
+        if ($field === null) {
+            return $this->rawText($name);
+        }
+
+        return match ($field['type']) {
+            'select', 'radio', 'checkboxes' => $this->optionLabels($field),
+            'checkbox', 'consent' => ($this->values[$name] ?? '') === '1' ? __('Yes', 'nucleo') : '',
+            default => $this->rawText($name),
+        };
+    }
+
+    /**
+     * Etichette delle opzioni scelte, unite con ", "; un valore senza opzione corrispondente resta com'è.
+     * @param array<string,mixed> $field
+     */
+    private function optionLabels(array $field): string
+    {
+        $labels = [];
+        foreach ((array) ($this->values[(string) $field['name']] ?? []) as $chosen) {
+            $label = $chosen;
+            foreach ($field['options'] as $option) {
+                if ($option['value'] === $chosen) {
+                    $label = $option['label'];
+                    break;
+                }
+            }
+            $labels[] = $label;
+        }
+
+        return implode(', ', $labels);
     }
 
     /** Righe "etichetta: valore" dei campi non context che hanno un valore. */
@@ -84,7 +126,7 @@ final class FormSubmission
                 continue;
             }
             $label = $field['label'] !== '' ? $field['label'] : $field['name'];
-            $lines[] = $label . ': ' . $text;
+            $lines[] = wp_strip_all_tags($label) . ': ' . $text;
         }
 
         return implode("\n", $lines);

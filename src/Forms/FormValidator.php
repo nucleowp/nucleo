@@ -24,6 +24,7 @@ final class FormValidator
         $values = [];
         /** @var array<string,string> $errors */
         $errors = [];
+        $messages = FormMessages::all();
         foreach ($config->fields as $field) {
             $name = (string) $field['name'];
             $type = (string) $field['type'];
@@ -40,11 +41,11 @@ final class FormValidator
                 $list = self::choices($raw);
                 if ($list === []) {
                     if ($field['required'] === true) {
-                        $errors[$name] = __('This field is required.', 'nucleo');
+                        $errors[$name] = $messages['required'];
                     }
                     continue;
                 }
-                $error = self::checkChoices($field, $list);
+                $error = self::checkChoices($field, $list, $messages);
                 if ($error === null) {
                     $values[$name] = $list;
                 } else {
@@ -60,11 +61,11 @@ final class FormValidator
             }
             if ($text === '') {
                 if ($field['required'] === true) {
-                    $errors[$name] = __('This field is required.', 'nucleo');
+                    $errors[$name] = $messages['required'];
                 }
                 continue;
             }
-            $error = self::checkText($field, $text);
+            $error = self::checkText($field, $text, $messages);
             if ($error === null) {
                 $values[$name] = $text;
             } else {
@@ -79,80 +80,91 @@ final class FormValidator
      * Primo errore di un campo a scelta multipla, o null.
      * @param array<string,mixed> $field
      * @param list<string> $list
+     * @param array<string,string> $messages
      */
-    private static function checkChoices(array $field, array $list): ?string
+    private static function checkChoices(array $field, array $list, array $messages): ?string
     {
         return array_diff($list, self::optionValues($field)) === []
             ? null
-            : __('Choose one or more of the options.', 'nucleo');
+            : $messages['choices'];
     }
 
     /**
      * Primo errore di un campo testuale, o null se il valore è valido.
      * @param array<string,mixed> $field
+     * @param array<string,string> $messages
      */
-    private static function checkText(array $field, string $value): ?string
+    private static function checkText(array $field, string $value, array $messages): ?string
     {
         return match ($field['type']) {
             'email' => filter_var($value, FILTER_VALIDATE_EMAIL) === false
-                ? __('Enter a valid email address.', 'nucleo')
-                : self::length($field, $value),
+                ? $messages['email']
+                : self::length($field, $value, $messages),
             'url' => self::isHttpUrl($value)
-                ? self::length($field, $value)
-                : __('Enter a valid web address starting with http or https.', 'nucleo'),
+                ? self::length($field, $value, $messages)
+                : $messages['url'],
             'tel' => preg_match(self::TEL_RE, $value) === 1
-                ? self::length($field, $value)
-                : __('Enter a valid phone number.', 'nucleo'),
-            'text', 'textarea' => self::length($field, $value),
-            'number' => self::number($field, $value),
-            'date' => self::date($field, $value),
+                ? self::length($field, $value, $messages)
+                : $messages['tel'],
+            'text', 'textarea' => self::length($field, $value, $messages),
+            'number' => self::number($field, $value, $messages),
+            'date' => self::date($field, $value, $messages),
             'select', 'radio' => in_array($value, self::optionValues($field), true)
                 ? null
-                : __('Choose one of the options.', 'nucleo'),
-            'checkbox', 'consent' => $value === '1' ? null : __('Invalid value.', 'nucleo'),
+                : $messages['choice'],
+            'checkbox', 'consent' => $value === '1' ? null : $messages['invalid'],
             default => null,
         };
     }
 
-    /** @param array<string,mixed> $field */
-    private static function length(array $field, string $value): ?string
+    /**
+     * @param array<string,mixed> $field
+     * @param array<string,string> $messages
+     */
+    private static function length(array $field, string $value, array $messages): ?string
     {
-        return mb_strlen($value) > $field['maxLength'] ? __('The text is too long.', 'nucleo') : null;
+        return mb_strlen($value) > $field['maxLength'] ? $messages['length'] : null;
     }
 
-    /** @param array<string,mixed> $field */
-    private static function number(array $field, string $value): ?string
+    /**
+     * @param array<string,mixed> $field
+     * @param array<string,string> $messages
+     */
+    private static function number(array $field, string $value, array $messages): ?string
     {
         if (preg_match(self::NUMBER_RE, $value) !== 1) {
-            return __('Enter a valid number.', 'nucleo');
+            return $messages['number'];
         }
         $dot = strpos($value, '.');
         $decimals = $dot === false ? 0 : strlen($value) - $dot - 1;
         if ($decimals > $field['decimals']) {
-            return __('Too many decimal places.', 'nucleo');
+            return $messages['decimals'];
         }
         $number = (float) $value;
         if (
             (is_numeric($field['min']) && $number < (float) $field['min'])
             || (is_numeric($field['max']) && $number > (float) $field['max'])
         ) {
-            return __('Enter a value within the allowed range.', 'nucleo');
+            return $messages['range'];
         }
 
         return null;
     }
 
-    /** @param array<string,mixed> $field */
-    private static function date(array $field, string $value): ?string
+    /**
+     * @param array<string,mixed> $field
+     * @param array<string,string> $messages
+     */
+    private static function date(array $field, string $value, array $messages): ?string
     {
         $date = preg_match(self::DATE_RE, $value) === 1
             ? \DateTimeImmutable::createFromFormat('!Y-m-d', $value)
             : false;
         if ($date === false || $date->format('Y-m-d') !== $value) {
-            return __('Enter a valid date.', 'nucleo');
+            return $messages['date'];
         }
         if (($field['min'] !== '' && $value < $field['min']) || ($field['max'] !== '' && $value > $field['max'])) {
-            return __('Enter a date within the allowed range.', 'nucleo');
+            return $messages['dateRange'];
         }
 
         return null;

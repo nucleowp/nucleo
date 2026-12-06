@@ -91,10 +91,16 @@
     var els = targets(entry);
     if (!els.length) return;
     var events = ['pointerdown', 'focusin', 'keydown'];
+    // Form del blocco (il blocco stesso o quelli che contiene): un invio prima dello script si trattiene e si ripete a script pronto.
+    var forms = [];
+    var held = null;
+    var started = false;
     // Ripete il clic sull'elemento toccato (il pulsante), non sul contenitore, solo se il clic vero è arrivato
     // prima dello script ed è andato perso. Se lo script arriva prima del rilascio, il clic vero lo raggiunge:
     // ripeterlo aprirebbe e richiuderebbe subito il pannello (mini-cart, menu).
     function go(ev) {
+      if (started) return;
+      started = true;
       els.forEach(function (el) {
         events.forEach(function (t) { el.removeEventListener(t, go); });
       });
@@ -112,11 +118,37 @@
       }
       load(entry, function () {
         ready = true;
-        if (replay && lost) replay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        // Con un invio trattenuto il clic perso non si ripete: il secondo invio sarebbe doppio.
+        if (replay && lost && !held) replay.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        // Al ciclo successivo: con lo script già in pagina load chiama done subito, dentro il gestore di submit.
+        setTimeout(release, 0);
       });
+    }
+    // Il primo invio si trattiene; gli altri, fino allo script, sono annullati e non si ripetono.
+    function hold(ev) {
+      ev.preventDefault();
+      // L'invio trattenuto non raggiunge altri gestori (view.js già caricato): si ripete una sola volta in release.
+      ev.stopImmediatePropagation();
+      if (!held) held = { form: ev.currentTarget, submitter: ev.submitter || null };
+      go(ev);
+    }
+    // Script pronto: si tolgono i listener e l'invio trattenuto si ripete una volta, con il pulsante se è ancora nel form.
+    function release() {
+      forms.forEach(function (form) { form.removeEventListener('submit', hold, true); });
+      if (!held) return;
+      var form = held.form;
+      var submitter = held.submitter;
+      held = null;
+      if (submitter && form.contains(submitter)) form.requestSubmit(submitter);
+      else form.requestSubmit();
     }
     els.forEach(function (el) {
       events.forEach(function (t) { el.addEventListener(t, go); });
+      var list = el.tagName === 'FORM' ? [el] : (el.querySelectorAll ? Array.prototype.slice.call(el.querySelectorAll('form')) : []);
+      list.forEach(function (form) {
+        form.addEventListener('submit', hold, true);
+        forms.push(form);
+      });
     });
   }
 

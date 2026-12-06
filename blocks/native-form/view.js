@@ -40,7 +40,41 @@
 	// Messaggio di un controllo non valido, '' se è valido. Non usa reportValidity: il messaggio va nel modulo.
 	function validationMessage(control) {
 		if (!control || control.checkValidity()) return '';
+		const table = messageTable(control);
+		const text = table ? table[messageKey(control)] : '';
+		if (typeof text === 'string' && text !== '') return text;
 		return control.validationMessage || FALLBACK_INVALID;
+	}
+
+	// Testi di @msg stampati dal server in data-nc-messages (JSON {chiave: testo}); null se mancano o non sono validi.
+	function messageTable(control) {
+		const raw = control.form && control.form.dataset ? control.form.dataset.ncMessages : '';
+		if (!raw) return null;
+		try {
+			const table = JSON.parse(raw);
+			return table && typeof table === 'object' ? table : null;
+		} catch (err) {
+			return null;
+		}
+	}
+
+	// Il controllo è un gruppo di checkbox se altri checkbox condividono il suo name nello stesso modulo.
+	function isCheckboxGroup(control) {
+		if (control.type !== 'checkbox' || !control.form) return false;
+		return Array.from(control.form.elements).filter((el) => el.type === 'checkbox' && el.name === control.name).length > 1;
+	}
+
+	// Chiave di @msg per il primo errore di validità del controllo, dalla ValidityState.
+	function messageKey(control) {
+		const v = control.validity || {};
+		if (v.valueMissing) return isCheckboxGroup(control) ? 'choices' : 'required';
+		if (v.typeMismatch) return control.type === 'url' ? 'url' : 'email';
+		if (v.patternMismatch) return 'tel';
+		if (v.tooLong) return 'length';
+		if (v.rangeUnderflow || v.rangeOverflow) return control.type === 'date' ? 'dateRange' : 'range';
+		if (v.stepMismatch) return 'decimals';
+		if (v.badInput) return control.type === 'date' ? 'date' : 'number';
+		return 'invalid';
 	}
 
 	// Errori {campo: messaggio} del server in lista {name, message}, nell'ordine ricevuto.

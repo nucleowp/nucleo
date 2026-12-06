@@ -34,6 +34,8 @@ final class FormView
         $labels = $config->labels;
         $count = max(1, count($config->steps));
         $class = is_string($data['class'] ?? null) ? $data['class'] : '';
+        // Ritorno senza JS con errori: valori inviati ed errori per campo, letti una volta sola.
+        $fill = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => []];
 
         $message = match (true) {
             $status === 'done' => $labels['success'],
@@ -61,6 +63,7 @@ final class FormView
             . ' data-nonce-url="' . esc_url($action . '/nonce') . '"'
             . ' data-steps="' . $count . '"'
             . ' data-error-label="' . esc_attr($labels['error']) . '"'
+            . ' data-nc-messages="' . esc_attr((string) wp_json_encode(FormMessages::all())) . '"'
             . $numbering
             . $otpAttrs . '>';
         $html .= '<p class="nc-native-form__message" role="status" aria-live="polite">' . esc_html($message) . '</p>';
@@ -80,7 +83,7 @@ final class FormView
         // Nello stato otp né campi né passaggi: solo il blocco del codice, il messaggio e l'invio.
         if (!$otpState) {
             $html .= self::progress($config, $count);
-            $html .= self::steps($config, $count, false, $contextId);
+            $html .= self::steps($config, $count, false, $contextId, $fill);
             if ($config->captcha) {
                 $html .= Captcha::widget($node);
             }
@@ -100,6 +103,29 @@ final class FormView
         return $html . '</form>';
     }
 
+    /**
+     * Valori e errori del ritorno senza JS: nc_back in query, letto e cancellato da FormRest. Vuoti se il token
+     * manca, non è valido, è scaduto o è di un altro modulo. Con dati letti il documento non va in cache.
+     * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
+     */
+    private static function fallback(int $doc, string $node): array
+    {
+        // phpcs:disable WordPress.Security.NonceVerification.Recommended -- il token è legato a documento e nodo in FormRest.
+        $token = isset($_GET['nc_back']) ? sanitize_text_field(wp_unslash((string) $_GET['nc_back'])) : '';
+        // phpcs:enable
+
+        $data = FormRest::takeFallback($doc, $node, $token);
+        if ($data === null) {
+            return ['values' => [], 'errors' => []];
+        }
+        if (!defined('DONOTCACHEPAGE')) {
+            // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
+            define('DONOTCACHEPAGE', true);
+        }
+
+        return $data;
+    }
+
     /** Campo di trappola per i bot: fuori schermo via CSS, non nascosto con display:none. */
     private static function honeypot(string $node): string
     {
@@ -115,8 +141,9 @@ final class FormView
      * Passaggi: un fieldset per passo. Senza passaggi, un solo fieldset senza legend.
      * Un campo con passo oltre il numero dei passaggi va all'ultimo. Un campo con condizione sul contenuto
      * della pagina falsa non si stampa.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
      */
-    private static function steps(FormConfig $config, int $count, bool $hidden, int $contextId = 0): string
+    private static function steps(FormConfig $config, int $count, bool $hidden, int $contextId = 0, array $fill = ['values' => [], 'errors' => []]): string
     {
         $groups = array_fill(0, $count, []);
         foreach ($config->fields as $field) {
@@ -128,13 +155,13 @@ final class FormView
         }
 
         if ($config->steps === []) {
-            return self::step(0, null, '', $hidden, self::fields($groups[0], $config->node, $config->labels));
+            return self::step(0, null, '', $hidden, self::fields($groups[0], $config->node, $config->labels, $fill));
         }
 
         $html = '';
         foreach ($config->steps as $index => $step) {
             $text = is_string($step['description'] ?? null) ? $step['description'] : '';
-            $html .= self::step($index, $step['title'], $text, $hidden, self::fields($groups[$index], $config->node, $config->labels));
+            $html .= self::step($index, $step['title'], $text, $hidden, self::fields($groups[$index], $config->node, $config->labels, $fill));
         }
 
         return $html;
@@ -151,7 +178,6 @@ final class FormView
         return $when !== null && FieldCondition::onPost($when) && !FieldCondition::holds($when, [], $contextId);
     }
 
-    /** Testo del passaggio dopo la legend; vuoto se non c'è. */
     /** Lista dei passaggi sopra il modulo (settings.progress): lo script segna il corrente e i completati. */
     private static function progress(FormConfig $config, int $count): string
     {
@@ -181,8 +207,9 @@ final class FormView
      * senza group nessun fieldset.
      * @param list<array<string,mixed>> $fields
      * @param array<string,string> $labels
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
      */
-    private static function fields(array $fields, string $node, array $labels): string
+    private static function fields(array $fields, string $node, array $labels, array $fill): string
     {
         $html = '';
         $open = '';
@@ -193,7 +220,7 @@ final class FormView
                 $inner = '';
                 $open = $field['group'];
             }
-            $inner .= self::field($field, $node, $labels);
+            $inner .= self::field($field, $node, $labels, $fill);
         }
 
         return $html . ($open === '' ? $inner : self::fieldGroup($open, $inner));
@@ -207,8 +234,9 @@ final class FormView
     /**
      * @param array<string,mixed> $field
      * @param array<string,string> $labels
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
      */
-    private static function field(array $field, string $node, array $labels): string
+    private static function field(array $field, string $node, array $labels, array $fill): string
     {
         $name = $field['name'];
         $type = $field['type'];
@@ -223,6 +251,7 @@ final class FormView
 
         $id = 'nc-' . $node . '-' . $name;
         $errorId = $id . '-error';
+        $message = self::errorText($fill, $name);
         $help = '';
         $describedBy = $errorId;
         if ($field['help'] !== '') {
@@ -230,28 +259,33 @@ final class FormView
             $help = '<p class="nc-native-form__help" id="' . esc_attr($helpId) . '">' . esc_html($field['help']) . '</p>';
             $describedBy = $helpId . ' ' . $errorId;
         }
-        $error = '<p class="nc-native-form__error" id="' . esc_attr($errorId) . '" hidden></p>';
+        $error = '<p class="nc-native-form__error" id="' . esc_attr($errorId) . '"'
+            . ($message === '' ? ' hidden></p>' : '>' . esc_html($message) . '</p>');
         $attrs = ' id="' . esc_attr($id) . '" name="' . esc_attr($name) . '"'
             . ' aria-describedby="' . esc_attr($describedBy) . '"'
-            . ($field['required'] ? ' required' : '');
+            . ($field['required'] ? ' required' : '')
+            . ($message === '' ? '' : ' aria-invalid="true"');
         // Il consenso può contenere un link alla privacy: il resto dell'etichetta è testo.
         $text = $type === 'consent' ? wp_kses($field['label'], self::CONSENT_TAGS) : esc_html($field['label']);
         $label = '<label for="' . esc_attr($id) . '">' . $text . self::mark($field, $labels) . '</label>';
         $placeholder = $field['placeholder'] !== '' ? ' placeholder="' . esc_attr($field['placeholder']) . '"' : '';
+        $value = self::valueOf($fill, $name);
+        $valueAttr = $value === '' ? '' : ' value="' . esc_attr($value) . '"';
+        $chosen = self::chosen($fill, $name);
 
         $control = match ($type) {
             'text', 'email', 'tel', 'url' => $label . '<input type="' . $type . '"' . $attrs
-                . ' maxlength="' . $field['maxLength'] . '"' . $placeholder . '>',
+                . ' maxlength="' . $field['maxLength'] . '"' . $placeholder . $valueAttr . '>',
             'textarea' => $label . '<textarea' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
-                . $placeholder . '></textarea>',
+                . $placeholder . '>' . esc_textarea($value) . '</textarea>',
             'number' => $label . '<input type="number"' . $attrs . self::range($field)
-                . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '">',
-            'date' => $label . '<input type="date"' . $attrs . self::range($field) . '>',
+                . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '"' . $valueAttr . '>',
+            'date' => $label . '<input type="date"' . $attrs . self::range($field) . $valueAttr . '>',
             'select' => $label . '<select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
-                . self::options($field['options']) . '</select>',
-            'radio', 'checkboxes' => self::group($field, $node, $describedBy, $labels),
+                . self::options($field['options'], $chosen) . '</select>',
+            'radio', 'checkboxes' => self::group($field, $node, $describedBy, $labels, $fill),
             'checkbox', 'consent' => '<div class="nc-native-form__check"><input type="checkbox"' . $attrs
-                . ' value="1">' . $label . '</div>',
+                . ' value="1"' . (in_array('1', $chosen, true) ? ' checked' : '') . '>' . $label . '</div>',
             default => '',
         };
 
@@ -304,13 +338,16 @@ final class FormView
      * Gruppo di scelte in fieldset con legend. Il nome dei checkboxes è una lista (name[]).
      * @param array<string,mixed> $field
      * @param array<string,string> $labels
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
      */
-    private static function group(array $field, string $node, string $describedBy, array $labels): string
+    private static function group(array $field, string $node, string $describedBy, array $labels, array $fill): string
     {
         $isRadio = $field['type'] === 'radio';
         $name = $field['name'] . ($isRadio ? '' : '[]');
         $base = 'nc-' . $node . '-' . $field['name'];
-        $html = '<fieldset class="nc-native-form__choice" aria-describedby="' . esc_attr($describedBy) . '">'
+        $invalid = self::errorText($fill, (string) $field['name']) === '' ? '' : ' aria-invalid="true"';
+        $chosen = self::chosen($fill, (string) $field['name']);
+        $html = '<fieldset class="nc-native-form__choice" aria-describedby="' . esc_attr($describedBy) . '"' . $invalid . '>'
             . '<legend>' . esc_html($field['label']) . self::mark($field, $labels) . '</legend>';
         foreach ($field['options'] as $i => $option) {
             $html .= '<label><input type="' . ($isRadio ? 'radio' : 'checkbox') . '"'
@@ -318,21 +355,60 @@ final class FormView
                 . ' name="' . esc_attr($name) . '"'
                 . ' value="' . esc_attr($option['value']) . '"'
                 . ($isRadio && $field['required'] ? ' required' : '')
+                . (in_array($option['value'], $chosen, true) ? ' checked' : '')
                 . '> ' . esc_html($option['label']) . '</label>';
         }
 
         return $html . '</fieldset>';
     }
 
-    /** @param list<array{value:string,label:string}> $options */
-    private static function options(array $options): string
+    /**
+     * @param list<array{value:string,label:string}> $options
+     * @param list<string> $chosen valori selezionati da riportare
+     */
+    private static function options(array $options, array $chosen): string
     {
         $html = '';
         foreach ($options as $option) {
-            $html .= '<option value="' . esc_attr($option['value']) . '">' . esc_html($option['label']) . '</option>';
+            $html .= '<option value="' . esc_attr($option['value']) . '"'
+                . (in_array($option['value'], $chosen, true) ? ' selected' : '') . '>' . esc_html($option['label']) . '</option>';
         }
 
         return $html;
+    }
+
+    /**
+     * Messaggio di errore del campo dal ritorno senza JS; '' se non c'è.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
+     */
+    private static function errorText(array $fill, string $name): string
+    {
+        $message = $fill['errors'][$name] ?? '';
+
+        return is_string($message) ? $message : '';
+    }
+
+    /**
+     * Valore testuale del campo dal ritorno senza JS; '' se non c'è o è una lista.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
+     */
+    private static function valueOf(array $fill, string $name): string
+    {
+        $value = $fill['values'][$name] ?? '';
+
+        return is_string($value) ? $value : '';
+    }
+
+    /**
+     * Valori scelti del campo dal ritorno senza JS: lista per checkboxes, valore singolo per radio e select.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
+     * @return list<string>
+     */
+    private static function chosen(array $fill, string $name): array
+    {
+        $value = $fill['values'][$name] ?? [];
+
+        return is_array($value) ? $value : ($value === '' ? [] : [$value]);
     }
 
     /** @param array<string,mixed> $field */
@@ -373,6 +449,6 @@ final class FormView
         $home = wp_parse_url(home_url('/'));
         $origin = ($home['scheme'] ?? 'http') . '://' . ($home['host'] ?? '') . (isset($home['port']) ? ':' . $home['port'] : '');
 
-        return esc_url_raw(remove_query_arg(['nc_form', 'nc_status', 'nc_ticket'], $origin . '/' . ltrim($uri, '/')));
+        return esc_url_raw(remove_query_arg(['nc_form', 'nc_status', 'nc_ticket', 'nc_back'], $origin . '/' . ltrim($uri, '/')));
     }
 }
