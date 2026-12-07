@@ -8,6 +8,8 @@
 	const CONTROL = 'input:not([type="hidden"]), select, textarea';
 	const CAPTCHA_ACTION = 'nucleo_form';
 
+	const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+
 	// Pulsanti di navigazione per il passaggio corrente (current parte da 0).
 	function visibleSteps(count, current) {
 		const last = count - 1;
@@ -17,6 +19,47 @@
 	// Stato della barra dei passaggi: done per i precedenti, current per quello attuale.
 	function progressStates(count, index) {
 		return Array.from({ length: count }, (_, i) => ({ done: i < index, current: i === index }));
+	}
+
+	// Stato di ogni voce della barra: kinds elenca 'step', 'code' o 'done' in ordine; codeAfter è il passaggio dopo cui sta il codice.
+	// phase è {kind:'step', index}, {kind:'code'} o {kind:'done'}.
+	function progressMarks(kinds, phase, codeAfter) {
+		const list = Array.isArray(kinds) ? kinds : [];
+		const now = phase || {};
+		let stepNo = -1;
+		return list.map((kind) => {
+			if (kind === 'step') {
+				stepNo += 1;
+				if (now.kind === 'step') return { done: stepNo < now.index, current: stepNo === now.index };
+				if (now.kind === 'code') return { done: stepNo <= codeAfter, current: false };
+				return { done: true, current: false };
+			}
+			if (kind === 'code') {
+				if (now.kind === 'step') return { done: now.index > codeAfter, current: false };
+				if (now.kind === 'code') return { done: false, current: true };
+				return { done: true, current: false };
+			}
+			if (kind === 'done') return { done: now.kind === 'done', current: now.kind === 'done' };
+			return { done: false, current: false };
+		});
+	}
+
+	// Valori di un campo 'var:x' di una condizione: la variabile x, [] se manca.
+	function varValues(vars, field) {
+		if (typeof field !== 'string' || field.indexOf('var:') !== 0) return [];
+		const map = vars || {};
+		const name = field.slice(4);
+		if (!hasOwn(map, name) || map[name] === null || map[name] === undefined) return [];
+		return [String(map[name])];
+	}
+
+	// Sostituisce {var:x} nel modello con il valore della variabile; le variabili mancanti diventano ''.
+	function fillVars(template, vars) {
+		const map = vars || {};
+		return String(template || '').replace(/\{var:([^{}]+)\}/g, (_, name) => {
+			if (!hasOwn(map, name) || map[name] === null || map[name] === undefined) return '';
+			return String(map[name]);
+		});
 	}
 
 	// Condizione when di un campo rispetto ai valori dei campi: come FieldCondition::holds. values è {campo: [valori]}.
@@ -172,6 +215,9 @@
 	const api = {
 		visibleSteps,
 		progressStates,
+		progressMarks,
+		varValues,
+		fillVars,
 		conditionHolds,
 		validationMessage,
 		shouldNovalidate,
@@ -194,9 +240,12 @@
 		const multi = count > 1;
 		const otpAttr = form.getAttribute('data-otp-step');
 		const otpStep = otpAttr !== null && /^\d+$/.test(otpAttr) && Number(otpAttr) < count - 1 ? Number(otpAttr) : null;
+		// Il codice segue il passaggio otpStep, o l'ultimo passaggio se la verifica è all'invio.
+		const codeAfter = otpStep !== null ? otpStep : count - 1;
 		const otpField = form.getAttribute('data-otp-field') || '';
 		const steps = Array.from(form.querySelectorAll('.nc-native-form__step'));
 		const progress = Array.from(form.querySelectorAll('.nc-native-form__progress-item'));
+		const kinds = progress.map((item) => item.getAttribute('data-progress') || '');
 		const conditional = Array.from(form.querySelectorAll('[data-nc-when]'));
 		const nav = form.querySelector('.nc-native-form__nav');
 		const back = form.querySelector('[data-action="back"]');
@@ -214,6 +263,11 @@
 		const proofInput = form.querySelector('input[name="_nc_proof"]');
 		const ctxInput = form.querySelector('input[name="_nc_ctx"]');
 		const message = form.querySelector('.nc-native-form__message');
+		const success = form.querySelector('.nc-native-form__success');
+		const resendBtn = form.querySelector('.nc-native-form__resend');
+		const resendLabel = resendBtn ? resendBtn.textContent : '';
+		const resendWait = resendBtn ? resendBtn.getAttribute('data-wait-label') || '' : '';
+		const resendAfter = resendBtn ? parseInt(resendBtn.getAttribute('data-after') || '0', 10) || 0 : 0;
 		const titles = {
 			success: form.getAttribute('data-success-title') || '',
 			error: form.getAttribute('data-error-title') || '',
@@ -227,6 +281,8 @@
 		let otpMode = false;
 		let codeShown = false;
 		let verified = false;
+		let vars = {};
+		let resendTimer = null;
 
 		// Messaggio dell'esito: il titolo sta in un elemento strong (mai innerHTML), la classe dice il tipo.
 		const say = (text, kind) => {
@@ -259,6 +315,9 @@
 			.filter((el) => !((el.type === 'checkbox' || el.type === 'radio') && !el.checked))
 			.map((el) => el.value);
 
+		// Valori di una condizione: 'var:x' legge le variabili della verifica, gli altri campi i valori inviati.
+		const valuesFor = (name) => (typeof name === 'string' && name.indexOf('var:') === 0 ? api.varValues(vars, name) : valuesOf(name));
+
 		// Campi con condizione su un altro campo: mostra o nasconde il campo e ne disabilita i controlli quando la condizione è falsa.
 		function applyConditions() {
 			for (const wrap of conditional) {
@@ -268,15 +327,55 @@
 				} catch (err) {
 					when = null;
 				}
-				const holds = when ? api.conditionHolds(when, { [when.field]: valuesOf(when.field) }) : true;
+				const holds = when ? api.conditionHolds(when, { [when.field]: valuesFor(when.field) }) : true;
 				wrap.hidden = !holds;
 				for (const c of wrap.querySelectorAll('input, select, textarea')) c.disabled = !holds;
+			}
+		}
+
+		// Precompila i campi vuoti e abilitati con i valori della verifica; mai password né il campo del codice.
+		function applyPrefill(prefill) {
+			const map = prefill && typeof prefill === 'object' ? prefill : {};
+			for (const field of fields()) {
+				const name = field.getAttribute('data-field') || '';
+				if (!hasOwn(map, name) || name === otpField) continue;
+				const wanted = Array.isArray(map[name]) ? map[name].map(String) : [String(map[name])];
+				const controls = Array.from(field.querySelectorAll(CONTROL))
+					.filter((c) => !c.disabled && c.type !== 'password' && c.type !== 'file');
+				const choices = controls.filter((c) => c.type === 'radio' || c.type === 'checkbox');
+				if (choices.length > 0 && !choices.some((c) => c.checked)) {
+					for (const c of choices) c.checked = wanted.includes(c.value);
+				}
+				for (const c of controls) {
+					if (choices.includes(c)) continue;
+					if (c.value === '' && wanted.length > 0) c.value = wanted[0];
+				}
+			}
+		}
+
+		// Testi con segnaposto {var:x}: il testo è sempre textContent, mai HTML.
+		function renderNotes() {
+			for (const note of form.querySelectorAll('.nc-native-form__note-text')) {
+				const template = note.getAttribute('data-nc-template');
+				if (template === null) continue;
+				note.textContent = api.fillVars(template, vars);
 			}
 		}
 
 		// Etichetta di Avanti secondo l'azione del passo corrente.
 		function syncNext() {
 			if (next) next.textContent = api.nextLabel(phaseNow(), labels);
+		}
+
+		// Barra dei passaggi per la fase: il passaggio, il codice o la fine.
+		function paintProgress(phase) {
+			const marks = api.progressMarks(kinds, phase, codeAfter);
+			progress.forEach((item, i) => {
+				const s = marks[i] || { done: false, current: false };
+				item.classList.toggle('is-done', s.done);
+				if (s.current) item.setAttribute('aria-current', 'step');
+				else item.removeAttribute('aria-current');
+			});
 		}
 
 		function showStep(index) {
@@ -286,13 +385,7 @@
 			if (back) back.hidden = !state.back;
 			if (next) next.hidden = !state.next;
 			if (submit) submit.hidden = !state.submit;
-			const states = api.progressStates(count, index);
-			progress.forEach((item, i) => {
-				const s = states[i] || { done: false, current: false };
-				item.classList.toggle('is-done', s.done);
-				if (s.current) item.setAttribute('aria-current', 'step');
-				else item.removeAttribute('aria-current');
-			});
+			paintProgress({ kind: 'step', index });
 			syncNext();
 		}
 
@@ -315,6 +408,19 @@
 			}
 			if (first) first.focus();
 			return !first;
+		}
+
+		// Ricontrolla un controllo con errore: aggiorna il suo messaggio o lo toglie.
+		function revalidate(control) {
+			const field = control.closest('.nc-native-form__field');
+			const p = field ? field.querySelector('.nc-native-form__error') : null;
+			const text = api.validationMessage(control);
+			if (p) {
+				p.textContent = text;
+				p.hidden = text === '';
+			}
+			if (text) control.setAttribute('aria-invalid', 'true');
+			else control.removeAttribute('aria-invalid');
 		}
 
 		// Valida i campi del passaggio corrente.
@@ -383,6 +489,41 @@
 			if (next) next.disabled = on;
 		}
 
+		// Timer del pulsante di reinvio: ferma il conteggio e nasconde il pulsante.
+		function stopTimer() {
+			if (resendTimer !== null) {
+				clearInterval(resendTimer);
+				resendTimer = null;
+			}
+		}
+
+		function stopResend() {
+			stopTimer();
+			if (resendBtn) {
+				resendBtn.hidden = true;
+				resendBtn.disabled = false;
+				resendBtn.textContent = resendLabel;
+			}
+		}
+
+		// Ogni codice mostrato fa ripartire il conteggio: il pulsante è disabilitato fino a zero.
+		function startResend() {
+			stopResend();
+			if (!resendBtn || resendAfter <= 0) return;
+			let left = resendAfter;
+			const paint = () => {
+				resendBtn.hidden = false;
+				resendBtn.disabled = left > 0;
+				resendBtn.textContent = left > 0 && resendWait !== '' ? resendWait.split('{seconds}').join(String(left)) : resendLabel;
+			};
+			paint();
+			resendTimer = setInterval(() => {
+				left -= 1;
+				paint();
+				if (left <= 0) stopTimer();
+			}, 1000);
+		}
+
 		// Passa al codice OTP: nasconde i passaggi e abilita il campo del codice.
 		function enterOtp(ticket, text) {
 			otpMode = true;
@@ -398,6 +539,8 @@
 				otpInput.disabled = false;
 				otpInput.focus();
 			}
+			paintProgress({ kind: 'code' });
+			startResend();
 			if (text) say(text, 'sent');
 		}
 
@@ -416,6 +559,8 @@
 				otpInput.disabled = false;
 				otpInput.focus();
 			}
+			paintProgress({ kind: 'code' });
+			startResend();
 			syncNext();
 			if (text) say(text, 'sent');
 		}
@@ -424,6 +569,7 @@
 		function leaveCode() {
 			codeShown = false;
 			otpMode = false;
+			stopResend();
 			if (ticketInput) ticketInput.value = '';
 			if (proofInput) proofInput.value = '';
 			if (otpInput) {
@@ -436,11 +582,13 @@
 			showStep(otpStep);
 		}
 
-		// Codice verificato: il ticket diventa la prova, l'email si blocca e si passa al passo successivo.
-		function markVerified() {
+		// Codice verificato: il ticket diventa la prova, l'email si blocca, si precompila e si passa al passo successivo.
+		function markVerified(response) {
 			codeShown = false;
 			verified = true;
 			otpMode = false;
+			stopResend();
+			vars = response && response.vars && typeof response.vars === 'object' ? response.vars : {};
 			if (proofInput && ticketInput) proofInput.value = ticketInput.value;
 			// L'invio finale porta solo la prova: con _nc_ticket il server userebbe il flusso classico.
 			if (ticketInput) ticketInput.value = '';
@@ -451,6 +599,9 @@
 				otpInput.disabled = true;
 			}
 			if (otp) otp.hidden = true;
+			applyPrefill(response && response.prefill);
+			applyConditions();
+			renderNotes();
 			showStep(otpStep + 1);
 			const control = firstControl(stepEl(current));
 			if (control) control.focus();
@@ -465,18 +616,26 @@
 			say(text, 'error');
 		}
 
-		// Esito finale: resetta e nasconde i campi, lascia il messaggio.
+		// Esito finale: resetta e nasconde i campi. Con il blocco di successo lo mostra al posto del testo.
 		function finish(text) {
 			form.reset();
 			otpMode = false;
 			codeShown = false;
 			verified = false;
+			stopResend();
 			const email = otpControl();
 			if (email) email.readOnly = false;
 			for (const step of steps) step.hidden = true;
 			if (nav) nav.hidden = true;
 			if (otp) otp.hidden = true;
 			if (otpInput) otpInput.disabled = true;
+			paintProgress({ kind: 'done' });
+			if (success) {
+				success.hidden = false;
+				success.focus();
+				say('');
+				return;
+			}
 			say(text, 'done');
 		}
 
@@ -488,12 +647,14 @@
 			return data;
 		}
 
-		// Verifica del codice a metà modulo: ticket, codice, contesto e honeypot.
+		// Verifica del codice a metà modulo: ticket, codice, contesto, honeypot e valore del campo email.
 		function verifyPayload() {
 			const data = otpPayload();
 			data.append('_nc_otp', 'verify');
 			const hp = form.querySelector('input[name="_nc_hp"]');
 			data.append('_nc_hp', hp ? hp.value : '');
+			const email = otpControl();
+			if (email && email.name) data.append(email.name, email.value);
 			return data;
 		}
 
@@ -529,7 +690,7 @@
 				return;
 			}
 			if (ok && response.status === 'verified') {
-				markVerified();
+				markVerified(response);
 				return;
 			}
 			if (ok && response.status === 'otp' && typeof response.ticket === 'string') {
@@ -600,14 +761,49 @@
 			handle(await request(verifyPayload()));
 		}
 
+		// Reinvio con la verifica all'invio: si svuota il ticket e si rimanda tutto il modulo, con il captcha.
+		async function resendWhole() {
+			otpMode = false;
+			stopResend();
+			if (ticketInput) ticketInput.value = '';
+			if (otpInput) {
+				otpInput.value = '';
+				otpInput.disabled = true;
+			}
+			if (otp) otp.hidden = true;
+			if (multi) showStep(current);
+			else for (const step of steps) step.hidden = false;
+			await send();
+		}
+
 		form.classList.add('is-enhanced');
 		if (back) back.type = 'button';
 		if (next) next.type = 'button';
+		if (resendBtn) resendBtn.type = 'button';
 		if (multi) showStep(0);
 		if (api.shouldNovalidate(count)) form.setAttribute('novalidate', '');
 		applyConditions();
+		renderNotes();
 		form.addEventListener('input', applyConditions);
 		form.addEventListener('change', applyConditions);
+		// Controlli con errore: si ricontrollano a ogni modifica; con validate-on=blur anche all'uscita dal campo digitato.
+		form.addEventListener('input', (event) => {
+			const target = event.target;
+			if (target && target.hasAttribute && target.hasAttribute('aria-invalid')) revalidate(target);
+		});
+		form.addEventListener('change', (event) => {
+			const target = event.target;
+			if (target && target.hasAttribute && target.hasAttribute('aria-invalid')) revalidate(target);
+		});
+		if (form.getAttribute('data-validate-on') === 'blur') {
+			const typed = new WeakSet();
+			form.addEventListener('input', (event) => {
+				if (event.target) typed.add(event.target);
+			});
+			form.addEventListener('focusout', (event) => {
+				if (event.target && typed.has(event.target)) revalidate(event.target);
+			});
+		}
 		if (otp && !otp.hidden) enterOtp(ticketInput ? ticketInput.value : '', '');
 		else if (otpInput) otpInput.disabled = true;
 
@@ -635,6 +831,14 @@
 		if (next) {
 			next.addEventListener('click', () => {
 				if (!busy) advance();
+			});
+		}
+		if (resendBtn) {
+			resendBtn.addEventListener('click', () => {
+				if (busy || resendBtn.disabled) return;
+				// Codice a metà modulo: si rimanda il solo invio del codice. Codice all'invio: si rimanda tutto il modulo.
+				if (codeShown && otpStep !== null) sendCode();
+				else if (otpMode && otpStep === null) resendWhole();
 			});
 		}
 	}

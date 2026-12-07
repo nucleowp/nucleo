@@ -57,6 +57,7 @@ final class Preview
      */
     private static function build(array $doc, bool $markIds, int $postId, int $slotPostId, bool $fillWithoutPost = false): array
     {
+        self::$lastScripts = [];
         $expansion = Services::documents()->prepare($doc, $postId);
         $doc = $expansion->doc;
 
@@ -86,6 +87,7 @@ final class Preview
 
         // Come la pagina salvata: etichette nella lingua del sito, non in quella di chi modifica.
         $compiled = ContentLocale::runForPost($postId, static fn () => Services::compiler()->compile($doc, $bindings, $markIds));
+        self::$lastScripts = $compiled->assets['scripts'];
         $html = $compiled->html;
         if (($slotPostId > 0 || $fillWithoutPost) && $compiled->slots !== []) {
             $fill = static fn (): string => (new SlotRenderer())->fill(
@@ -224,10 +226,25 @@ final class Preview
         return add_query_arg(self::QUERY_VAR, $token, $base);
     }
 
-    /** Salva html e css di un'anteprima senza post, legata al token, per $ttl secondi. */
-    public static function store(string $token, string $html, string $css, int $ttl): void
+    /**
+     * Script dei blocchi dell'ultimo render riuscito (percorsi assoluti e strategia), per la pagina dell'anteprima.
+     * @var list<array{type:string,src:string,strategy:string}>
+     */
+    private static array $lastScripts = [];
+
+    /** @return list<array{type:string,src:string,strategy:string}> */
+    public static function lastScripts(): array
     {
-        set_transient(self::transientKey($token), ['html' => $html, 'css' => $css], $ttl);
+        return self::$lastScripts;
+    }
+
+    /**
+     * Salva html, css e script dei blocchi di un'anteprima senza post, legata al token, per $ttl secondi.
+     * @param list<array{type:string,src:string,strategy:string}> $scripts
+     */
+    public static function store(string $token, string $html, string $css, int $ttl, array $scripts = []): void
+    {
+        set_transient(self::transientKey($token), ['html' => $html, 'css' => $css, 'scripts' => $scripts], $ttl);
     }
 
     /** Aggancia la gestione dell'anteprima firmata al frontend. */
@@ -291,6 +308,7 @@ final class Preview
             }
             $html = $compiled['html'];
             $css = $compiled['css'];
+            $scripts = self::$lastScripts;
         } else {
             if (!user_can($claims['userId'], 'edit_posts')) {
                 wp_die(esc_html__('Preview is invalid or has expired.', 'nucleo'), esc_html__('Preview', 'nucleo'), ['response' => 403]);
@@ -302,6 +320,7 @@ final class Preview
             }
             $html = $stored['html'];
             $css = $stored['css'];
+            $scripts = is_array($stored['scripts'] ?? null) ? $stored['scripts'] : [];
         }
 
         status_header(200);
@@ -309,6 +328,7 @@ final class Preview
         wp_register_style(self::STYLE_HANDLE, false, [], NUCLEO_VERSION);
         wp_enqueue_style(self::STYLE_HANDLE);
         wp_add_inline_style(self::STYLE_HANDLE, str_replace('</', '<\/', $css));
+        self::enqueueScripts($scripts);
         get_header();
         // L'anteprima non serve ai motori di ricerca: i dati strutturati (script ld+json) restano fuori.
         $html = (string) preg_replace('#<script type="application/ld\+json">.*?</script>#s', '', $html);
@@ -318,6 +338,30 @@ final class Preview
     }
 
     private const STYLE_HANDLE = 'nucleo-preview';
+
+    /**
+     * Script dei blocchi come nella pagina pubblicata (view.js dei moduli a passi, menu, slider): eager in coda, gli altri
+     * al loader. L'URL viene dal file, quindi vale anche per i blocchi dei componenti.
+     * @param array<mixed> $scripts
+     */
+    private static function enqueueScripts(array $scripts): void
+    {
+        $lazy = [];
+        foreach ($scripts as $script) {
+            $src = is_array($script) ? ($script['src'] ?? null) : null;
+            if (!is_string($src) || !is_file($src)) {
+                continue;
+            }
+            $url = plugins_url(basename($src), $src);
+            $strategy = $script['strategy'] ?? null;
+            if ($strategy === 'eager') {
+                wp_enqueue_script('nucleo-preview-' . md5($url), $url, [], NUCLEO_VERSION, ['strategy' => 'defer', 'in_footer' => true]);
+                continue;
+            }
+            $lazy[] = ['type' => is_string($script['type'] ?? null) ? $script['type'] : '', 'src' => $url, 'strategy' => $strategy];
+        }
+        \Nucleo\Runtime\Frontend::queueLazy(\Nucleo\Runtime\Frontend::lazyEntries($lazy));
+    }
 
     private static function secret(): string
     {

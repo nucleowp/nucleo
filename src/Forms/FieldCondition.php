@@ -20,6 +20,8 @@ final class FieldCondition
 
     /** Sorgenti dei bind ammesse come prefisso: si risolvono sul contenuto della pagina con BindingResolver. */
     public const SOURCES = ['post', 'nucleo', 'acf', 'metabox', 'jetengine', 'term', 'author', 'woo', 'site', 'user'];
+    /** Nome della variabile dopo il prefisso var: (valore dato dal server, per esempio dopo la verifica del codice). */
+    private const VAR_RE = '/^[a-z][A-Za-z0-9_]{0,31}$/D';
 
     /**
      * Condizione normalizzata, o null se non valida.
@@ -32,7 +34,10 @@ final class FieldCondition
             return null;
         }
         $field = trim($when['field']);
-        if ($field === '' || (str_contains($field, ':') && self::split($field) === null)) {
+        $valid = str_starts_with($field, 'var:')
+            ? preg_match(self::VAR_RE, substr($field, 4)) === 1
+            : !(str_contains($field, ':') && self::split($field) === null);
+        if ($field === '' || !$valid) {
             return null;
         }
         $raw = $when['value'] ?? '';
@@ -51,6 +56,16 @@ final class FieldCondition
     public static function onPost(array $when): bool
     {
         return self::split($when['field']) !== null;
+    }
+
+    /**
+     * Vero se la condizione legge una variabile del server (var:<nome>), non un campo né un dato della pagina.
+     *
+     * @param array{field:string,is:string,value:string|list<string>} $when
+     */
+    public static function onVar(array $when): bool
+    {
+        return str_starts_with($when['field'], 'var:');
     }
 
     /** @return array{0:string,1:string}|null sorgente e campo, o null se il prefisso non è una sorgente ammessa */

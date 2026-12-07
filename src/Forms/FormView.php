@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Blocks\Core\IconRenderer;
 use Nucleo\Runtime\Viewer;
 
-/** Markup del modulo nativo. Dati dello slot: {node, config: FormConfig::toArray(), class}. */
+/** Markup del modulo nativo. Dati dello slot: {node, config: FormConfig::toArray(), class, success, successClass}. */
 final class FormView
 {
     /** Lunghezza massima della parte decimale per il passo dei campi number. */
@@ -54,6 +54,9 @@ final class FormView
         $labels = $config->labels;
         $count = max(1, count($config->steps));
         $class = is_string($data['class'] ?? null) ? $data['class'] : '';
+        // Esito del figlio nc/form-success (slot): testo e classi, già resi.
+        $success = is_string($data['success'] ?? null) ? $data['success'] : '';
+        $successClass = is_string($data['successClass'] ?? null) ? $data['successClass'] : '';
         // Ritorno senza JS con errori: valori inviati ed errori per campo, letti una volta sola.
         $back = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => [], 'message' => ''];
         $fill = ['values' => $back['values'], 'errors' => $back['errors']];
@@ -90,6 +93,8 @@ final class FormView
         $titleAttrs = ($labels['successTitle'] !== '' ? ' data-success-title="' . esc_attr($labels['successTitle']) . '"' : '')
             . ($labels['errorTitle'] !== '' ? ' data-error-title="' . esc_attr($labels['errorTitle']) . '"' : '');
         $anchor = $config->anchor !== '' ? ' id="' . esc_attr($config->anchor) . '"' : '';
+        // Con validateOn blur lo script valida ogni campo all'uscita; con submit (default) solo all'invio.
+        $validate = $config->validateOn === 'blur' ? ' data-validate-on="blur"' : '';
 
         // Con verifica a metà modulo lo script chiede il codice al passo indicato e riempie il campo della prova.
         $otpAttrs = $otpStep !== null && $otp !== null
@@ -115,11 +120,11 @@ final class FormView
         }
         if ($errorSvg !== '') {
             $rootClass .= ' nc-native-form--error-icon';
-            $rootStyle .= '--nc-form-error-icon:url("data:image/svg+xml,' . rawurlencode($errorSvg) . '");';
+            $rootStyle .= '--nc-form-error-icon:url("data:image/svg+xml,' . rawurlencode(self::standaloneSvg($errorSvg)) . '");';
         }
         if ($selectSvg !== '') {
             $rootClass .= ' nc-native-form--select-icon';
-            $rootStyle .= '--nc-form-select-icon:url("data:image/svg+xml,' . rawurlencode($selectSvg) . '");';
+            $rootStyle .= '--nc-form-select-icon:url("data:image/svg+xml,' . rawurlencode(self::standaloneSvg($selectSvg)) . '");';
         }
         $styleAttr = $rootStyle === '' ? '' : ' style="' . esc_attr($rootStyle) . '"';
         $submitIcon = $submitSvg === '' ? '' : '<span class="nc-native-form__submit-icon" aria-hidden="true">' . $submitSvg . '</span>';
@@ -137,10 +142,12 @@ final class FormView
             . ' data-error-label="' . esc_attr($labels['error']) . '"'
             . ' data-nc-messages="' . esc_attr((string) wp_json_encode(FormMessages::all())) . '"'
             . $titleAttrs
+            . $validate
             . $numbering
             . $otpAttrs . '>';
         $html .= '<p class="nc-native-form__message' . $messageClass . '" role="status" aria-live="polite">'
             . $titleHtml . esc_html($message) . '</p>';
+        $html .= self::success($success, $successClass);
 
         if ($status === 'done') {
             return $html . '</form>';
@@ -176,7 +183,7 @@ final class FormView
         }
 
         if ($otp !== null) {
-            $html .= self::otp($node, $labels['code'], $otpState, $otpState ? $ticket : '');
+            $html .= self::otp($node, $labels, $otpState, $otpState ? $ticket : '', $config->resendAfter);
         }
 
         return $html . '</form>';
@@ -252,6 +259,20 @@ final class FormView
     }
 
     /**
+     * Esito del figlio nc/form-success: nascosto, lo script lo mostra dopo l'invio riuscito. Vuoto senza figlio.
+     * Il testo è già reso dal renderer dei figli: va stampato così com'è.
+     */
+    private static function success(string $html, string $class): string
+    {
+        if ($html === '') {
+            return '';
+        }
+        $classes = trim('nc-native-form__success ' . $class);
+
+        return '<div class="' . esc_attr($classes) . '" hidden tabindex="-1">' . $html . '</div>';
+    }
+
+    /**
      * Passaggi: un fieldset per passo. Senza passaggi, un solo fieldset senza legend.
      * Un campo con passo oltre il numero dei passaggi va all'ultimo. Un campo con condizione sul contenuto
      * della pagina falsa non si stampa.
@@ -292,19 +313,38 @@ final class FormView
         return $when !== null && FieldCondition::onPost($when) && !FieldCondition::holds($when, [], $contextId);
     }
 
-    /** Lista dei passaggi sopra il modulo (settings.progress): lo script segna il corrente e i completati. */
+    /**
+     * Lista dei passaggi sopra il modulo (settings.progress): lo script segna il corrente e i completati.
+     * Il codice (progressCode) va dopo il passo della verifica, o dopo l'ultimo con il codice all'invio;
+     * il completato (progressDone) va in fondo. Ogni voce dice il suo tipo in data-progress.
+     */
     private static function progress(FormConfig $config, int $count): string
     {
         if (!$config->progress || $count < 2) {
             return '';
         }
+        $labels = $config->labels;
+        // Indice del passo dopo il quale si mostra la voce del codice: -1 senza OTP.
+        $codeAfter = $config->otp() === null ? -1 : ($config->otpStep() ?? $count - 1);
         $items = '';
         foreach (array_slice($config->steps, 0, $count) as $i => $step) {
             $current = $i === 0 ? ' aria-current="step"' : '';
-            $items .= '<li class="nc-native-form__progress-item"' . $current . '>' . esc_html((string) ($step['title'] ?? '')) . '</li>';
+            $items .= self::progressItem('step', (string) ($step['title'] ?? ''), $current);
+            if ($i === $codeAfter && ($labels['progressCode'] ?? '') !== '') {
+                $items .= self::progressItem('code', $labels['progressCode'], '');
+            }
+        }
+        if (($labels['progressDone'] ?? '') !== '') {
+            $items .= self::progressItem('done', $labels['progressDone'], '');
         }
 
         return '<ol class="nc-native-form__progress">' . $items . '</ol>';
+    }
+
+    private static function progressItem(string $kind, string $title, string $current): string
+    {
+        return '<li class="nc-native-form__progress-item" data-progress="' . $kind . '"' . $current . '>'
+            . esc_html($title) . '</li>';
     }
 
     private static function step(int $index, ?string $title, string $text, bool $hidden, string $fields): string
@@ -370,6 +410,13 @@ final class FormView
                 . '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr($field['value']) . '">'
                 . '</div>';
         }
+        // Testo solo da mostrare: niente controllo né valore inviato. Il modello {var:x} lo sostituisce lo script.
+        if ($type === 'note') {
+            return '<div class="nc-native-form__field nc-native-form__note" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
+                . '<p class="nc-native-form__note-text" data-nc-template="' . esc_attr($field['label']) . '">'
+                . esc_html($field['label']) . '</p>'
+                . '</div>';
+        }
 
         $id = 'nc-' . $node . '-' . $name;
         $errorId = $id . '-error';
@@ -396,18 +443,18 @@ final class FormView
         $chosen = self::chosen($fill, $name);
 
         $control = match ($type) {
-            'text', 'email', 'tel', 'url' => $label . '<input type="' . $type . '"' . $attrs
-                . ' maxlength="' . $field['maxLength'] . '"' . $placeholder . $valueAttr . '>',
+            'text', 'email', 'tel', 'url' => $label . self::control($field, '<input type="' . $type . '"' . $attrs
+                . ' maxlength="' . $field['maxLength'] . '"' . $placeholder . $valueAttr . '>'),
             'textarea' => $label . '<textarea' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
                 . $placeholder . '>' . esc_textarea($value) . '</textarea>',
-            'number' => $label . '<input type="number"' . $attrs . self::range($field)
-                . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '"' . $placeholder . $valueAttr . '>',
-            'date' => $label . '<input type="date"' . $attrs . self::range($field) . $valueAttr . '>',
-            'select' => $label . '<span class="nc-native-form__select"><select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
-                . self::options($field['options'], $chosen) . '</select></span>',
+            'number' => $label . self::control($field, '<input type="number"' . $attrs . self::range($field)
+                . ' step="' . esc_attr(self::numberStep($field['decimals'])) . '"' . $placeholder . $valueAttr . '>'),
+            'date' => $label . self::control($field, '<input type="date"' . $attrs . self::range($field) . $valueAttr . '>'),
+            'select' => $label . self::control($field, '<span class="nc-native-form__select"><select' . $attrs . '><option value="">' . esc_html($field['placeholder']) . '</option>'
+                . self::options($field['options'], $chosen) . '</select></span>'),
             // La password non stampa mai il valore; l'autocomplete segue la regola di scelta della password.
-            'password' => $label . '<input type="password"' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
-                . $placeholder . ' autocomplete="' . ($field['minLength'] > 0 || $field['match'] !== '' ? 'new-password' : 'current-password') . '">',
+            'password' => $label . self::control($field, '<input type="password"' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
+                . $placeholder . ' autocomplete="' . ($field['minLength'] > 0 || $field['match'] !== '' ? 'new-password' : 'current-password') . '">'),
             'radio', 'checkboxes' => self::group($field, $node, $describedBy, $labels, $fill),
             'checkbox', 'consent' => '<div class="nc-native-form__check"><input type="checkbox"' . $attrs
                 . ' value="1"' . (in_array('1', $chosen, true) ? ' checked' : '') . '>' . $label . '</div>',
@@ -415,9 +462,26 @@ final class FormView
         };
 
         $width = $field['width'] === 'half' ? ' nc-native-form__field--half' : '';
+        $boxed = $field['boxed'] ? ' nc-native-form__field--boxed' : '';
 
-        return '<div class="nc-native-form__field' . $width . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
+        return '<div class="nc-native-form__field' . $width . $boxed . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
             . $control . $help . $error . '</div>';
+    }
+
+    /**
+     * Icona prima del controllo (settings icon del campo): dentro un involucro, con l'icona assoluta a sinistra.
+     * Senza SVG (nome sconosciuto) il controllo esce com'è.
+     * @param array<string,mixed> $field
+     */
+    private static function control(array $field, string $html): string
+    {
+        $svg = $field['icon'] !== '' ? IconRenderer::svg($field['icon']) : '';
+        if ($svg === '') {
+            return $html;
+        }
+
+        return '<span class="nc-native-form__control-wrap"><span class="nc-native-form__prefix" aria-hidden="true">'
+            . $svg . '</span>' . $html . '</span>';
     }
 
     /**
@@ -437,13 +501,13 @@ final class FormView
 
     /**
      * Marchio dopo l'etichetta: obbligatorio o facoltativo, dalle etichette. Vuoto se la marca non è impostata,
-     * per i tipi hidden e context, e per checkbox e consent che non sono obbligatori.
+     * per i tipi hidden, note e context, e per checkbox e consent che non sono obbligatori.
      * @param array<string,mixed> $field
      * @param array<string,string> $labels
      */
     private static function mark(array $field, array $labels): string
     {
-        if (in_array($field['type'], ['hidden', 'context'], true)) {
+        if (in_array($field['type'], ['hidden', 'context', 'note'], true)) {
             return '';
         }
         if ($field['required']) {
@@ -461,6 +525,7 @@ final class FormView
 
     /**
      * Gruppo di scelte in fieldset con legend. Il nome dei checkboxes è una lista (name[]).
+     * Con display segmented le scelte sono pulsanti affiancati (classe modificatrice sul fieldset).
      * @param array<string,mixed> $field
      * @param array<string,string> $labels
      * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
@@ -472,7 +537,8 @@ final class FormView
         $base = 'nc-' . $node . '-' . $field['name'];
         $invalid = self::errorText($fill, (string) $field['name']) === '' ? '' : ' aria-invalid="true"';
         $chosen = self::chosen($fill, (string) $field['name']);
-        $html = '<fieldset class="nc-native-form__choice" aria-describedby="' . esc_attr($describedBy) . '"' . $invalid . '>'
+        $segmented = $field['display'] === 'segmented' ? ' nc-native-form__choice--segmented' : '';
+        $html = '<fieldset class="nc-native-form__choice' . $segmented . '" aria-describedby="' . esc_attr($describedBy) . '"' . $invalid . '>'
             . '<legend>' . esc_html($field['label']) . self::mark($field, $labels) . '</legend>';
         foreach ($field['options'] as $i => $option) {
             $html .= '<label><input type="' . ($isRadio ? 'radio' : 'checkbox') . '"'
@@ -551,17 +617,26 @@ final class FormView
         return $decimals <= 0 ? '1' : '0.' . str_repeat('0', $decimals - 1) . '1';
     }
 
-    /** Blocco del codice OTP: nascosto se non è lo stato otp, disabilitato per non inviare un codice vuoto. */
-    private static function otp(string $node, string $label, bool $visible, string $ticket): string
+    /**
+     * Blocco del codice OTP: nascosto se non è lo stato otp, disabilitato per non inviare un codice vuoto.
+     * Con resendAfter c'è il pulsante per inviare di nuovo il codice: nascosto, lo script lo mostra allo scadere dell'attesa.
+     * @param array<string,string> $labels code, resend, resendWait
+     */
+    private static function otp(string $node, array $labels, bool $visible, string $ticket, int $resendAfter): string
     {
         $id = 'nc-' . $node . '-_nc_code';
+        $resend = $resendAfter > 0
+            ? '<button type="button" class="nc-native-form__resend" data-action="resend" data-after="' . $resendAfter . '"'
+                . ' data-wait-label="' . esc_attr($labels['resendWait']) . '" hidden>' . esc_html($labels['resend']) . '</button>'
+            : '';
 
         return '<div class="nc-native-form__otp"' . ($visible ? '' : ' hidden') . '>'
-            . '<label for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'
+            . '<label for="' . esc_attr($id) . '">' . esc_html($labels['code']) . '</label>'
             . '<input type="text" name="_nc_code" id="' . esc_attr($id) . '"'
             . ' inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required'
             . ($visible ? '' : ' disabled') . '>'
             . '<input type="hidden" name="_nc_ticket" value="' . esc_attr($ticket) . '">'
+            . $resend
             . '</div>';
     }
 
@@ -575,5 +650,15 @@ final class FormView
         $origin = ($home['scheme'] ?? 'http') . '://' . ($home['host'] ?? '') . (isset($home['port']) ? ':' . $home['port'] : '');
 
         return esc_url_raw(remove_query_arg(['nc_form', 'nc_status', 'nc_ticket', 'nc_back'], $origin . '/' . ltrim($uri, '/')));
+    }
+
+    /** Un SVG usato come file (data URI della maschera) va mostrato solo con il namespace: in linea il browser lo deduce. */
+    private static function standaloneSvg(string $svg): string
+    {
+        if (preg_match('/^<svg\b[^>]*\sxmlns=/', $svg) === 1) {
+            return $svg;
+        }
+
+        return (string) preg_replace('/^<svg\b/', '<svg xmlns="http://www.w3.org/2000/svg"', $svg, 1);
     }
 }

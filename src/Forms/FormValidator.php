@@ -6,7 +6,7 @@ namespace Nucleo\Forms;
 
 defined('ABSPATH') || exit;
 
-/** Validazione lato server dei valori inviati. Ignora i campi non dichiarati e i campi context. */
+/** Validazione lato server dei valori inviati. Ignora i campi non dichiarati, i campi context e le note. */
 final class FormValidator
 {
     private const TEL_RE = '/^[0-9 +().-]{5,30}$/D';
@@ -28,7 +28,7 @@ final class FormValidator
         foreach ($config->fields as $field) {
             $name = (string) $field['name'];
             $type = (string) $field['type'];
-            if ($type === 'context') {
+            if ($type === 'context' || $type === 'note') {
                 continue;
             }
             // Campo con condizione falsa: nascosto, non obbligatorio, non validato e non salvato.

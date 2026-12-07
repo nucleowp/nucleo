@@ -468,3 +468,104 @@
 .nc-native-form__next {
   cursor: pointer;
 }
+
+/* Esito del figlio nc/form-success: resta nascosto finché lo script non lo mostra. */
+.nc-native-form__success[hidden] {
+	display: none;
+}
+
+/* Campo con riquadro: padding e bordo arrotondato. */
+.nc-native-form__field--boxed {
+	padding: var(--nc-form-boxed-padding, 0.75rem);
+	border: var(--nc-form-boxed-border, 1px solid currentColor);
+	border-radius: var(--nc-form-boxed-radius, 6px);
+}
+
+/* Scelte affiancate come pulsanti: il radio è nascosto ma resta focalizzabile; la scelta attiva è piena. */
+.nc-native-form__choice--segmented {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.nc-native-form__choice--segmented > label {
+	position: relative;
+	padding: var(--nc-control-button-padding, 0.5rem 1rem);
+	border: var(--nc-form-segment-border, 1px solid currentColor);
+	border-radius: var(--nc-control-button-radius, 4px);
+	cursor: pointer;
+}
+
+.nc-native-form__choice--segmented > label:has(input:checked) {
+	background: var(--nc-control-button-bg, var(--nc-color-primary, #2563eb));
+	color: var(--nc-control-button-color, var(--nc-color-background, #fff));
+}
+
+.nc-native-form__choice--segmented input[type="radio"] {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.nc-native-form__choice--segmented > label:has(input:focus-visible) {
+	outline: 2px solid var(--nc-color-primary, #2563eb);
+	outline-offset: 2px;
+}
+
+/* Icona di prefisso assoluta dentro il controllo; il controllo rientra per lasciarle spazio. */
+.nc-native-form__control-wrap {
+	position: relative;
+	display: block;
+}
+
+.nc-native-form__prefix {
+	position: absolute;
+	top: 50%;
+	left: 0.6rem;
+	transform: translateY(-50%);
+	display: inline-flex;
+	width: 1.1rem;
+	height: 1.1rem;
+	pointer-events: none;
+	color: var(--nc-color-muted, currentColor);
+}
+
+.nc-native-form__prefix svg {
+	width: 100%;
+	height: 100%;
+}
+
+.nc-native-form__control-wrap > input,
+.nc-native-form__control-wrap > textarea {
+	padding-inline-start: 2.2rem;
+}
+
+/* Testo di sola lettura: più piccolo e attenuato. */
+.nc-native-form__note {
+	margin: 0;
+}
+
+.nc-native-form__note-text {
+	margin: 0;
+	font-size: 0.875em;
+	color: var(--nc-color-muted, inherit);
+	opacity: 0.85;
+}
+
+/* Reinvio del codice: pulsante con l'aspetto di un link. */
+.nc-native-form .nc-native-form__resend {
+	align-self: flex-start;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--nc-color-primary, #2563eb);
+	text-decoration: underline;
+}
+
+.nc-native-form .nc-native-form__resend:disabled {
+	color: var(--nc-color-muted, inherit);
+	text-decoration: none;
+}

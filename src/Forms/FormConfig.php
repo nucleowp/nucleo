@@ -20,11 +20,17 @@ final class FormConfig
     private const ICON_RE = '/^[a-z0-9-]{1,40}$/D';
     /** Modalità delle spunte: native (default) o custom (stile del modulo). */
     public const CHECKS = ['native', 'custom'];
+    /** Quando si valida un campo: all'invio (submit) o all'uscita dal campo (blur). */
+    public const VALIDATE_ON = ['submit', 'blur'];
+    /** Secondi massimi di attesa prima di un nuovo invio del codice (settings.resendAfter). */
+    private const MAX_RESEND = 600;
     private const MAX_FIELDS = 40;
     private const TYPES = [
         'text', 'email', 'tel', 'url', 'textarea', 'number', 'date',
-        'select', 'radio', 'checkboxes', 'checkbox', 'consent', 'hidden', 'context', 'password',
+        'select', 'radio', 'checkboxes', 'checkbox', 'consent', 'hidden', 'context', 'password', 'note',
     ];
+    /** Tipi con icona (campo icon). */
+    private const ICON_TYPES = ['text', 'email', 'tel', 'url', 'number', 'date', 'password', 'select'];
     /** Chi può inviare il modulo: '' tutti, 'loggedIn' solo gli utenti collegati. */
     public const AUDIENCES = ['', 'loggedIn'];
     /** Tipi visibili che accettano prefill (user.<campo>). */
@@ -50,6 +56,10 @@ final class FormConfig
         'captchaMessage' => 'captcha',
         'successTitle' => 'successTitle',
         'errorTitle' => 'errorTitle',
+        'resendLabel' => 'resend',
+        'resendWaitLabel' => 'resendWait',
+        'progressCodeLabel' => 'progressCode',
+        'progressDoneLabel' => 'progressDone',
     ];
 
     /**
@@ -65,6 +75,8 @@ final class FormConfig
      * @param string $errorIcon settings.errorIcon: nome di un'icona per i messaggi di errore; '' se assente
      * @param string $selectIcon settings.selectIcon: nome di un'icona per la freccia dei select; '' se assente
      * @param string $checks settings.checks: native o custom
+     * @param int $resendAfter settings.resendAfter: secondi prima di un nuovo invio del codice, 0..600
+     * @param string $validateOn settings.validateOn: submit o blur
      */
     public function __construct(
         public readonly string $node,
@@ -82,6 +94,8 @@ final class FormConfig
         public readonly string $errorIcon = '',
         public readonly string $selectIcon = '',
         public readonly string $checks = 'native',
+        public readonly int $resendAfter = 0,
+        public readonly string $validateOn = 'submit',
     ) {
     }
 
@@ -107,6 +121,8 @@ final class FormConfig
             self::iconName($settings['errorIcon'] ?? null),
             self::iconName($settings['selectIcon'] ?? null),
             self::checks($settings['checks'] ?? null),
+            self::resendAfter($settings['resendAfter'] ?? null),
+            self::validateOn($settings['validateOn'] ?? null),
         );
     }
 
@@ -136,6 +152,8 @@ final class FormConfig
             self::iconName($data['errorIcon'] ?? null),
             self::iconName($data['selectIcon'] ?? null),
             self::checks($data['checks'] ?? null),
+            self::resendAfter($data['resendAfter'] ?? null),
+            self::validateOn($data['validateOn'] ?? null),
         );
     }
 
@@ -178,6 +196,12 @@ final class FormConfig
         }
         if ($this->checks !== 'native') {
             $data['checks'] = $this->checks;
+        }
+        if ($this->resendAfter > 0) {
+            $data['resendAfter'] = $this->resendAfter;
+        }
+        if ($this->validateOn !== 'submit') {
+            $data['validateOn'] = $this->validateOn;
         }
 
         return $data;
@@ -253,7 +277,7 @@ final class FormConfig
                 'name' => $name,
                 'type' => $type,
                 'label' => self::str($item['label'] ?? null),
-                'required' => ($item['required'] ?? false) === true,
+                'required' => $type !== 'note' && ($item['required'] ?? false) === true,
                 'help' => self::str($item['help'] ?? null),
                 'step' => self::intMin($item['step'] ?? null, 0, 0),
                 'maxLength' => self::intMin($item['maxLength'] ?? null, 1, $type === 'textarea' ? 2000 : 200),
@@ -266,6 +290,9 @@ final class FormConfig
                 'from' => $type === 'context' ? $from : '',
                 'width' => ($item['width'] ?? null) === 'half' ? 'half' : 'full',
                 'group' => trim(self::str($item['group'] ?? null)),
+                'boxed' => ($item['boxed'] ?? false) === true,
+                'display' => self::display($item['display'] ?? null, $type),
+                'icon' => in_array($type, self::ICON_TYPES, true) ? self::iconName($item['icon'] ?? null) : '',
             ];
             if ($type === 'password') {
                 $field['minLength'] = self::intMin($item['minLength'] ?? null, 0, 0);
@@ -311,6 +338,24 @@ final class FormConfig
     private static function checks(mixed $raw): string
     {
         return $raw === 'custom' ? 'custom' : 'native';
+    }
+
+    /** Secondi di attesa per un nuovo invio del codice, da 0 a MAX_RESEND (intero limitato, 0 se assente). */
+    private static function resendAfter(mixed $raw): int
+    {
+        return is_int($raw) ? min(max($raw, 0), self::MAX_RESEND) : 0;
+    }
+
+    /** Validazione: blur solo se dichiarato, altrimenti submit. */
+    private static function validateOn(mixed $raw): string
+    {
+        return $raw === 'blur' ? 'blur' : 'submit';
+    }
+
+    /** Segmentato solo per radio e checkboxes, altrimenti ''. */
+    private static function display(mixed $raw, string $type): string
+    {
+        return $raw === 'segmented' && in_array($type, ['radio', 'checkboxes'], true) ? 'segmented' : '';
     }
 
     /**
@@ -404,6 +449,10 @@ final class FormConfig
             'captcha' => __('Complete the anti-spam check and try again.', 'nucleo'),
             'successTitle' => '',
             'errorTitle' => '',
+            'resend' => __('Send the code again', 'nucleo'),
+            'resendWait' => __('You can send the code again in {seconds} seconds.', 'nucleo'),
+            'progressCode' => '',
+            'progressDone' => '',
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

@@ -23,6 +23,7 @@ use Nucleo\Schema\ValidationError;
 final class NativeFormRenderer implements Renderer, NodeValidator
 {
     private const TYPE = 'nc/native-form';
+    private const SUCCESS = 'nc/form-success';
     private const OPTION_TYPES = ['select', 'radio', 'checkboxes'];
     private const STATUSES = ['draft', 'pending'];
     private const PLACEHOLDER = '/\{field:([^}]*)\}/';
@@ -39,10 +40,21 @@ final class NativeFormRenderer implements Renderer, NodeValidator
             static fn (string $c): bool => $c !== '' && $c !== 'nc-native-form',
         )));
 
+        // Figlio nc/form-success: il messaggio di esito che lo slot mostra dopo l'invio riuscito.
+        $successNode = null;
+        foreach ($node->children as $child) {
+            if ($child->type === self::SUCCESS) {
+                $successNode = $child;
+                break;
+            }
+        }
+
         $data = [
             'node' => $node->id,
             'config' => $config->toArray(),
             'class' => $class,
+            'success' => $successNode === null ? '' : $ctx->renderChildren($successNode),
+            'successClass' => $successNode === null ? '' : $ctx->classes($successNode),
         ];
 
         return $ctx->slot(self::TYPE, $data, '');
@@ -107,6 +119,27 @@ final class NativeFormRenderer implements Renderer, NodeValidator
                     $field['options'] ?? null,
                     __('add at least one option with value and label', 'nucleo'),
                     'bad_options',
+                );
+            }
+            if (($field['icon'] ?? '') !== '' && !self::isIconName($field['icon'])) {
+                $errors[] = $this->error(
+                    "$base/icon",
+                    __('icon not valid', 'nucleo'),
+                    $field['icon'],
+                    __('use the name of an icon: lowercase letters, digits and hyphens', 'nucleo'),
+                    'bad_icon',
+                );
+            }
+            if (
+                ($field['display'] ?? '') !== ''
+                && !(in_array($type, ['radio', 'checkboxes'], true) && $field['display'] === 'segmented')
+            ) {
+                $errors[] = $this->error(
+                    "$base/display",
+                    __('display not allowed on this field', 'nucleo'),
+                    $field['display'],
+                    __('use segmented on radio or checkboxes fields', 'nucleo'),
+                    'bad_display',
                 );
             }
             $step = $field['step'] ?? 0;

@@ -110,7 +110,7 @@ final class DocPreview implements AbilityDefinition
             } else {
                 // Senza post, o con gli slot riempiti su un altro post: html e css restano nel transient per 30 minuti.
                 $token = Preview::issue(0, 1800, $persona);
-                Preview::store($token, $result['html'], $result['css'], 1800);
+                Preview::store($token, $result['html'], $result['css'], 1800, Preview::lastScripts());
                 $result['previewUrl'] = Preview::signedUrl($token, 0);
             }
         }

@@ -27,6 +27,9 @@ final class FormRest
     private const VERIFY_LIMIT = 10;
     /** Durata del cookie del ticket a passo: copre ttl massimo (30 minuti) e prova verificata (30 minuti). */
     private const STEP_COOKIE_TTL = 3600;
+    /** Nome di una variabile del passo OTP, come nella condizione (@cfg-var). */
+    private const VAR_NAME_RE = '/\A[a-z][A-Za-z0-9_]{0,31}\z/';
+    private const VAR_MAX_LENGTH = 200;
 
     /**
      * Invio di un modulo dai visitatori del sito, anche non collegati. Il controllo è nell'handler: nonce HMAC del
@@ -96,7 +99,6 @@ final class FormRest
         return $response;
     }
 
-    /** @return \WP_REST_Response|\WP_Error */
     /** Risposte, errori ed email nella lingua del documento: con un plugin multilingua il modulo sta in una traduzione. */
     public static function handle(\WP_REST_Request $request): \WP_REST_Response|\WP_Error
     {
@@ -186,15 +188,23 @@ final class FormRest
             ]);
         }
         if ($step !== null && $otp !== null && $otpMode === 'send') {
-            return self::sendStep($request, $params, $config, $otp, $doc, $node, $context);
+            return self::sendStep($request, $params, $config, $otp, $doc, $node, $context, $ip);
         }
         if ($step !== null && $otpMode === 'verify') {
-            return self::verifyStep($request, $params, $config, $doc, $node);
+            return self::verifyStep($request, $params, $config, $doc, $node, $context);
         }
 
         // Con la prova di un passo verificato vale l'invio finale, non il codice classico.
         if ($ticket !== '' && $proof === '') {
             return self::fromTicket($request, $params, $config, $doc, $node, $ticket, $ip);
+        }
+
+        // Variabili del passo verificato: entrano nei valori come 'var:<nome>' prima che le condizioni siano valutate.
+        $proofVars = $step !== null && $proof !== ''
+            ? OtpTickets::proofVars($doc, $node, $proof, self::stepSecret($doc, $node))
+            : [];
+        foreach ($proofVars as $name => $value) {
+            $params['var:' . $name] = $value;
         }
 
         $checked = FormValidator::validate($config, $params, $context === null ? 0 : $context->ID);
@@ -209,7 +219,7 @@ final class FormRest
 
         $split = self::splitValues($config, $checked['values'], $context);
         $values = $split['values'];
-        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values), $split['secrets']);
+        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values), $split['secrets'], $proofVars);
 
         if ($otp !== null) {
             $field = is_string($otp['field'] ?? null) ? $otp['field'] : '';
@@ -256,8 +266,8 @@ final class FormRest
     }
 
     /**
-     * Primo passo OTP: valida i campi dei passi fino a quello del codice (email, consenso…), poi limite per indirizzo
-     * e codice per email. Il segreto del ticket va in un cookie HttpOnly: senza, il ticket non vale.
+     * Primo passo OTP: valida i campi dei passi fino a quello del codice (email, consenso…), poi reinvio, limite per
+     * indirizzo e codice per email. Il segreto del ticket va in un cookie HttpOnly: senza, il ticket non vale.
      * @param array<string,mixed> $params
      * @param array<string,mixed> $otp
      */
@@ -269,19 +279,10 @@ final class FormRest
         int $doc,
         string $node,
         ?\WP_Post $context,
+        string $ip,
     ): \WP_REST_Response {
         $field = is_string($otp['field'] ?? null) ? $otp['field'] : '';
-        $last = max(0, count($config->steps) - 1);
-        $upTo = (int) $config->otpStep();
-        $before = array_values(array_filter(
-            $config->fields,
-            static fn (array $f): bool => $f['type'] !== 'context' && min((int) $f['step'], $last) <= $upTo,
-        ));
-        $checked = FormValidator::validate(
-            new FormConfig($node, $before, [], [], $config->labels),
-            $params,
-            $context === null ? 0 : $context->ID,
-        );
+        $checked = self::beforeStep($config, $node, $params, $context);
         if ($checked['errors'] !== []) {
             return self::answer($request, $params, $node, 422, [
                 'ok' => false,
@@ -292,6 +293,19 @@ final class FormRest
         }
 
         $address = is_string($checked['values'][$field] ?? null) ? $checked['values'][$field] : '';
+        // Reinvio: un nuovo codice per lo stesso modulo, indirizzo e richiedente entro resendAfter secondi dall'ultimo.
+        if ($config->resendAfter > 0) {
+            $last = OtpTickets::lastSent($doc, $node, $address, $ip);
+            $wait = $config->resendAfter - (time() - $last);
+            if ($last > 0 && $wait > 0) {
+                return self::answer($request, $params, $node, 429, [
+                    'ok' => false,
+                    'code' => 'resend_wait',
+                    'message' => str_replace('{seconds}', (string) $wait, $config->labels['resendWait']),
+                ]);
+            }
+        }
+
         if (!RateLimiter::hit('otp|' . self::otpAddress($address), self::OTP_LIMIT, self::OTP_WINDOW)) {
             return self::answer($request, $params, $node, 429, [
                 'ok' => false,
@@ -301,7 +315,7 @@ final class FormRest
         }
 
         $secret = wp_generate_password(32, false);
-        $ticket = OtpTickets::issueForAddress($doc, $node, $address, $otp, $context, $secret);
+        $ticket = OtpTickets::issueForAddress($doc, $node, $address, $otp, $context, $secret, $ip);
         if ($ticket === null) {
             return self::answer($request, $params, $node, 500, [
                 'ok' => false,
@@ -327,6 +341,27 @@ final class FormRest
         return $response;
     }
 
+    /**
+     * Campi dei passi fino a quello del codice, validati e sanificati come all'invio (primo invio e verifica).
+     * @param array<string,mixed> $params
+     * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
+     */
+    private static function beforeStep(FormConfig $config, string $node, array $params, ?\WP_Post $context): array
+    {
+        $last = max(0, count($config->steps) - 1);
+        $upTo = (int) $config->otpStep();
+        $before = array_values(array_filter(
+            $config->fields,
+            static fn (array $f): bool => $f['type'] !== 'context' && min((int) $f['step'], $last) <= $upTo,
+        ));
+
+        return FormValidator::validate(
+            new FormConfig($node, $before, [], [], $config->labels),
+            $params,
+            $context === null ? 0 : $context->ID,
+        );
+    }
+
     /** Nome del cookie del ticket a passo, uno per modulo. */
     public static function stepCookie(int $doc, string $node): string
     {
@@ -342,7 +377,8 @@ final class FormRest
     }
 
     /**
-     * Verifica del codice di un passo: ticket "step" verificato, che poi serve all'invio finale.
+     * Verifica del codice di un passo: ticket "step" verificato, che poi serve all'invio finale. Il filtro
+     * nucleo/form/otp_verified riceve l'indirizzo e restituisce variabili e precompilazioni per i passi successivi.
      * @param array<string,mixed> $params
      */
     private static function verifyStep(
@@ -351,14 +387,16 @@ final class FormRest
         FormConfig $config,
         int $doc,
         string $node,
+        ?\WP_Post $context,
     ): \WP_REST_Response {
-        $result = OtpTickets::confirm(
-            $doc,
-            $node,
-            self::str($params, '_nc_ticket'),
-            self::str($params, '_nc_code'),
-            self::stepSecret($doc, $node),
-        );
+        $ticket = self::str($params, '_nc_ticket');
+        $secret = self::stepSecret($doc, $node);
+        $otp = $config->otp();
+        $field = is_string($otp['field'] ?? null) ? $otp['field'] : '';
+        $values = self::beforeStep($config, $node, $params, $context)['values'];
+        $email = is_string($values[$field] ?? null) ? $values[$field] : '';
+        // L'email è quella inviata con il ticket: confirm la confronta con l'indirizzo del ticket.
+        $result = OtpTickets::confirm($doc, $node, $ticket, $email, self::str($params, '_nc_code'), $secret);
         if ($result === 'expired') {
             return self::answer($request, $params, $node, 410, [
                 'ok' => false,
@@ -374,7 +412,83 @@ final class FormRest
             ]);
         }
 
-        return self::answer($request, $params, $node, 200, ['ok' => true, 'status' => 'verified']);
+        if ($result === 'again') {
+            // Ticket già verificato: stesse variabili e precompilazioni, senza rieseguire il filtro.
+            $stored = OtpTickets::storedVerified($doc, $node, $ticket, $secret);
+            $vars = $stored['vars'];
+            $prefill = $stored['prefill'];
+        } else {
+            $filtered = apply_filters(
+                'nucleo/form/otp_verified',
+                ['vars' => [], 'prefill' => []],
+                $email,
+                $values,
+                $config->node,
+                $doc,
+            );
+            $vars = self::otpVars(is_array($filtered) ? ($filtered['vars'] ?? null) : null);
+            $prefill = self::otpPrefill(is_array($filtered) ? ($filtered['prefill'] ?? null) : null, $config);
+            OtpTickets::storeVars($doc, $node, $ticket, $secret, $vars, $prefill);
+        }
+
+        return self::answer($request, $params, $node, 200, [
+            'ok' => true,
+            'status' => 'verified',
+            // Oggetti vuoti come {} nel JSON, non come [].
+            'vars' => $vars === [] ? new \stdClass() : $vars,
+            'prefill' => $prefill === [] ? new \stdClass() : $prefill,
+        ]);
+    }
+
+    /**
+     * Variabili del filtro: solo nomi che rispettano la regola di @cfg-var, valori stringa o numero come testo,
+     * al massimo 200 caratteri. Il resto si scarta.
+     * @return array<string,string>
+     */
+    private static function otpVars(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $vars = [];
+        foreach ($raw as $name => $value) {
+            if (!is_string($name) || preg_match(self::VAR_NAME_RE, $name) !== 1) {
+                continue;
+            }
+            if (!is_string($value) && !is_int($value) && !is_float($value)) {
+                continue;
+            }
+            $vars[$name] = mb_substr(sanitize_text_field((string) $value), 0, self::VAR_MAX_LENGTH);
+        }
+
+        return $vars;
+    }
+
+    /**
+     * Precompilazioni del filtro: solo nomi di campi del modulo, con testo o lista di testi. Il resto si scarta.
+     * @return array<string,string|list<string>>
+     */
+    private static function otpPrefill(mixed $raw, FormConfig $config): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+        $prefill = [];
+        foreach ($raw as $name => $value) {
+            if (!is_string($name) || $config->field($name) === null) {
+                continue;
+            }
+            if (is_string($value)) {
+                $prefill[$name] = sanitize_text_field($value);
+            } elseif (is_array($value)) {
+                $prefill[$name] = array_values(array_map(
+                    static fn (string $item): string => sanitize_text_field($item),
+                    array_filter($value, 'is_string'),
+                ));
+            }
+        }
+
+        return $prefill;
     }
 
     /**
@@ -467,7 +581,7 @@ final class FormRest
 
         \Nucleo\Forms\FormTested::record((int) $submission->doc, $submission->config->node);
 
-        return self::answer($request, $params, $submission->config->node, 200, self::done($submission->config));
+        return self::answer($request, $params, $submission->config->node, 200, self::done($submission->config, $submission));
     }
 
     /**
@@ -482,12 +596,24 @@ final class FormRest
     }
 
     /**
+     * Esito dell'invio. Con l'invio, messaggio e titolo di successo passano da fill() e tornano testo semplice, senza tag.
+     * Senza invio (anteprima) restano i testi dell'etichetta.
      * @internal usato anche da FormPreview
      * @return array<string,mixed>
      */
-    public static function done(FormConfig $config): array
+    public static function done(FormConfig $config, ?FormSubmission $submission = null): array
     {
-        $body = ['ok' => true, 'status' => 'done', 'message' => $config->labels['success']];
+        $message = (string) $config->labels['success'];
+        $title = (string) ($config->labels['successTitle'] ?? '');
+        if ($submission !== null) {
+            $message = wp_strip_all_tags($submission->fill($message));
+            $title = wp_strip_all_tags($submission->fill($title));
+        }
+
+        $body = ['ok' => true, 'status' => 'done', 'message' => $message];
+        if ($title !== '') {
+            $body['title'] = $title;
+        }
         $url = $config->redirect === '' ? null : self::redirectUrl($config->redirect);
         if ($url !== null) {
             $body['redirect'] = $url;

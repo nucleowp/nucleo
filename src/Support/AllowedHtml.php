@@ -88,7 +88,8 @@ final class AllowedHtml
         }
         $allowed += self::svg();
 
-        $global = array_fill_keys(self::GLOBAL_ATTRIBUTES, true);
+        // data-* su ogni elemento, anche su quelli aggiunti qui (form, input, fieldset...): gli script dei blocchi li leggono.
+        $global = array_fill_keys(self::GLOBAL_ATTRIBUTES, true) + ['data-*' => true];
         foreach ($allowed as $tag => $attributes) {
             $allowed[$tag] = (is_array($attributes) ? $attributes : []) + $global;
         }

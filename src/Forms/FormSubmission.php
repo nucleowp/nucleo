@@ -15,6 +15,7 @@ final class FormSubmission
      * @param array<string,string|list<string>> $values
      * @param array<string,array{text:string,at:string}> $consents prova per campo consent accettato: testo e data
      * @param array<string,string> $secrets valori dei campi password (nome => testo): solo alle azioni component
+     * @param array<string,string> $vars variabili del passo OTP verificato (nome => testo): solo ai segnaposto {var:x}, mai ai dati salvati
      */
     public function __construct(
         public readonly int $doc,
@@ -24,12 +25,14 @@ final class FormSubmission
         public readonly string $ip,
         public readonly array $consents = [],
         public readonly array $secrets = [],
+        public readonly array $vars = [],
     ) {
     }
 
     /**
-     * Sostituisce i segnaposto {field:x} (etichetta della scelta), {field:x.value} (valore grezzo), {post.title}, {post.url},
-     * {post.id}, {site.name}, {fields} e le chiavi di $extra ({code}). Restituisce testo semplice.
+     * Sostituisce i segnaposto {field:x} (etichetta della scelta), {field:x.value} (valore grezzo), {var:x} (variabile
+     * del passo OTP), {masked:x} (valore mascherato), {post.title}, {post.url}, {post.id}, {site.name}, {fields} e le
+     * chiavi di $extra ({code}). Restituisce testo semplice.
      * @param array<string,string> $extra
      */
     public function fill(string $template, array $extra = []): string
@@ -53,6 +56,12 @@ final class FormSubmission
                 if (array_key_exists($key, $tokens)) {
                     return $tokens[$key];
                 }
+                if (str_starts_with($key, 'var:')) {
+                    return $this->vars[substr($key, 4)] ?? '';
+                }
+                if (str_starts_with($key, 'masked:')) {
+                    return $this->masked($this->rawText(substr($key, 7)));
+                }
                 if (str_starts_with($key, 'field:') && str_ends_with($key, '.value')) {
                     return $this->rawText(substr($key, 6, -6));
                 }
@@ -74,6 +83,28 @@ final class FormSubmission
         $value = $this->values[$name] ?? '';
 
         return is_array($value) ? implode(', ', $value) : $value;
+    }
+
+    /**
+     * Valore mascherato: email come m***@d***.it (prima lettera della parte locale e del dominio, TLD tenuto),
+     * altro testo come prima lettera e ***. Vuoto resta vuoto.
+     */
+    private function masked(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+        if (filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
+            return mb_substr($value, 0, 1) . '***';
+        }
+
+        $at = strrpos($value, '@');
+        $local = $at === false ? $value : substr($value, 0, $at);
+        $domain = $at === false ? '' : substr($value, $at + 1);
+        $dot = strrpos($domain, '.');
+        $tld = $dot === false ? '' : substr($domain, $dot);
+
+        return mb_substr($local, 0, 1) . '***@' . mb_substr($domain, 0, 1) . '***' . $tld;
     }
 
     /**

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.34
+Stable tag: 0.5.35
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,18 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.35 =
+
+* New: nc/native-form has resendAfter: the OTP code can be sent again after a countdown; a resend that comes too early gets 429.
+* New: The nucleo/form/otp_verified filter, after an OTP step is verified, lets a component return variables and prefill values for the verified address. Variables feed when var:<name>, note fields and the {var:x} placeholder, and are never saved with the entry.
+* New: The nc/form-success child shows blocks in place of the result message; the success message and title accept {field:x}, {masked:x} and {var:x}.
+* New: The step bar can show the code check and the confirmation (progressCodeLabel, progressDoneLabel).
+* New: Fields have boxed, display segmented for radios and checkboxes, a prefix icon; there is a note type; validateOn blur, and errors update while typing; new style parts for groups, steps, segments, icon, note, resend and success.
+* Fixed: The nc/native-form script loads right away, so steps and conditional fields are in place before the first interaction.
+* Fixed: The selectIcon and errorIcon icons are visible.
+* Fixed: In the signed preview, forms keep their data-* attributes and blocks load their scripts.
+* Fixed: successTitle and errorTitle appear in the nc/native-form catalog.
 
 = 0.5.34 =
 

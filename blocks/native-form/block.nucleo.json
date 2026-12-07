@@ -4,7 +4,7 @@
   "title": "Native form",
   "category": "dynamic",
   "description": "Native form with fields, steps and actions: email code check, save, email, webhook, create post.",
-  "aiHints": "Use it for sign-ups, requests and contact forms that save data, send emails or create posts. Field types: text, email, tel, url, textarea, number, date, select, radio, checkboxes, checkbox, consent, hidden, context. An otp action must be first and name an email field. With \"step\": N (N below the last step, email field in step N or before) the visitor gets the code when leaving step N and confirms it before the next steps; sendCodeLabel and verifyLabel name the two buttons. Without step the code is asked at the final submit. On local sites the emails of Nucleo forms are not sent: read them, with the code, through mail-log. Texts can use {field:name}, {post.title}, {post.url}, {site.name}, {fields}. Field width \"half\" puts two consecutive half fields side by side on wide screens (\"full\" is the default). Field group (a string) puts consecutive fields with the same group in a fieldset with that legend; groupNumbering (none, letters or numbers, default none) numbers those group legends with letters or digits. requiredMark (for example \"*\") is shown after the label of required fields and optionalMark (for example \"(optional)\") after the label of the others; both are empty by default; hidden and context fields never get a mark, while checkbox and consent fields get requiredMark only when they are required. Style group controls (controlBackground, controlColor, controlBorder, controlRadius, controlPadding, controlFocus, controlBorderHover) styles fields, select and textarea; group buttons (buttonBackground, buttonColor, buttonBorder, buttonRadius, buttonPadding) styles the buttons, submit included; group fields (labelColor, labelSize, labelWeight, helpColor, legendColor, legendSize, legendWeight, legendLine, markColor, optionalColor, optionalSize, optionalWeight, numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight, controlMinHeight, placeholderColor, checkSize, checkAccent, navJustify, fieldGap, fieldMinHeight, errorColor, textareaMinHeight) styles labels, help texts, group legends, marks, checkboxes and the spacing of fields; legendLine draws a line after the legend text, controlBorderHover is the whole border of the controls on hover, written like controlBorder (1px solid $color.text). With groupNumbering letters-box or numbers-box the number* keys style the square around the letter (numberSize the side of the square, numberBorder like controlBorder, numberFont a font family such as $font.mono, numberFontSize and numberWeight as fontSize and fontWeight). navJustify places the submit and step buttons: flex-start, center, flex-end (default) or space-between. When a captcha is configured for the site (settings-set, group captcha: reCAPTCHA v2 or v3, hCaptcha, Cloudflare Turnstile, Friendly Captcha), every native form shows it above the buttons; settings.captcha false removes it from one form, and captchaMessage is the text shown when the check fails. The form is 36rem wide by default: maxWidth \"none\" or width \"100%\" makes it fill its container. A field with when is shown only while its condition holds: field \"<source>:<field>\" reads a bind of the page content (post:meta:<key>, nucleo:<field>, acf:<field>, user:role...), field \"<field name>\" reads the value of another field; is is filled, empty, equals, not_equals or in, and value is the text or the list to match. A hidden field is not required and is not sent, also on the server. Steps take a description, shown under the step title; progress true shows the list of steps above the form, with the current one marked and the completed ones checked. Its parts for style.parts are field, label, legend, stepLegend, groupLegend, choiceLegend, number, legendLine, mark, optional, help, error, stepText, control, textarea, placeholder, check, progress, progressItem, nav, button and message, for example style.parts.label.fontWeight 600.",
+  "aiHints": "Use it for sign-ups, requests and contact forms that save data, send emails or create posts. Field types: text, email, tel, url, textarea, number, date, select, radio, checkboxes, checkbox, consent, hidden, context. An otp action must be first and name an email field. With \"step\": N (N below the last step, email field in step N or before) the visitor gets the code when leaving step N and confirms it before the next steps; sendCodeLabel and verifyLabel name the two buttons. Without step the code is asked at the final submit. On local sites the emails of Nucleo forms are not sent: read them, with the code, through mail-log. Texts can use {field:name}, {post.title}, {post.url}, {site.name}, {fields}. Field width \"half\" puts two consecutive half fields side by side on wide screens (\"full\" is the default). Field group (a string) puts consecutive fields with the same group in a fieldset with that legend; groupNumbering (none, letters or numbers, default none) numbers those group legends with letters or digits. requiredMark (for example \"*\") is shown after the label of required fields and optionalMark (for example \"(optional)\") after the label of the others; both are empty by default; hidden and context fields never get a mark, while checkbox and consent fields get requiredMark only when they are required. Style group controls (controlBackground, controlColor, controlBorder, controlRadius, controlPadding, controlFocus, controlBorderHover) styles fields, select and textarea; group buttons (buttonBackground, buttonColor, buttonBorder, buttonRadius, buttonPadding) styles the buttons, submit included; group fields (labelColor, labelSize, labelWeight, helpColor, legendColor, legendSize, legendWeight, legendLine, markColor, optionalColor, optionalSize, optionalWeight, numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight, controlMinHeight, placeholderColor, checkSize, checkAccent, navJustify, fieldGap, fieldMinHeight, errorColor, textareaMinHeight) styles labels, help texts, group legends, marks, checkboxes and the spacing of fields; legendLine draws a line after the legend text, controlBorderHover is the whole border of the controls on hover, written like controlBorder (1px solid $color.text). With groupNumbering letters-box or numbers-box the number* keys style the square around the letter (numberSize the side of the square, numberBorder like controlBorder, numberFont a font family such as $font.mono, numberFontSize and numberWeight as fontSize and fontWeight). navJustify places the submit and step buttons: flex-start, center, flex-end (default) or space-between. When a captcha is configured for the site (settings-set, group captcha: reCAPTCHA v2 or v3, hCaptcha, Cloudflare Turnstile, Friendly Captcha), every native form shows it above the buttons; settings.captcha false removes it from one form, and captchaMessage is the text shown when the check fails. successTitle and errorTitle, if set, are shown in bold before the success and error message. The form is 36rem wide by default: maxWidth \"none\" or width \"100%\" makes it fill its container. A field with when is shown only while its condition holds: field \"<source>:<field>\" reads a bind of the page content (post:meta:<key>, nucleo:<field>, acf:<field>, user:role...), field \"<field name>\" reads the value of another field; is is filled, empty, equals, not_equals or in, and value is the text or the list to match. A hidden field is not required and is not sent, also on the server. Steps take a description, shown under the step title; progress true shows the list of steps above the form, with the current one marked and the completed ones checked. Its parts for style.parts are field, label, legend, stepLegend, groupLegend, choiceLegend, number, legendLine, mark, optional, help, error, stepText, control, textarea, placeholder, check, progress, progressItem, nav, button and message, for example style.parts.label.fontWeight 600. Field type note shows its label as plain text, never required and never sent; boxed true draws the field in a box; display segmented shows radio or checkboxes choices as a segmented control; icon names an nc/icon shown in a text, email, tel, url, number, date, password or select field. Child nc/form-success holds the message shown after a successful submit; without it successMessage is used. resendAfter (seconds, 0 to 600) sets the wait before the code can be sent again, with resendLabel and resendWaitLabel; validateOn submit (default) or blur checks each field when the visitor leaves it. progressCodeLabel and progressDoneLabel label the progress steps of the code check.",
   "content": {
     "submitLabel": { "type": "string", "translatable": true },
     "successMessage": { "type": "string", "translatable": true },
@@ -19,7 +19,13 @@
     "expiredMessage": { "type": "string", "translatable": true },
     "requiredMark": { "type": "string", "translatable": true },
     "optionalMark": { "type": "string", "translatable": true },
-    "captchaMessage": { "type": "string", "translatable": true }
+    "captchaMessage": { "type": "string", "translatable": true },
+    "successTitle": { "type": "string", "translatable": true },
+    "errorTitle": { "type": "string", "translatable": true },
+    "resendLabel": { "type": "string", "translatable": true },
+    "resendWaitLabel": { "type": "string", "translatable": true, "description": "Testo con {seconds}, ad esempio: puoi inviarlo di nuovo tra {seconds} secondi." },
+    "progressCodeLabel": { "type": "string", "translatable": true },
+    "progressDoneLabel": { "type": "string", "translatable": true }
   },
   "settings": {
     "fields": {
@@ -31,7 +37,7 @@
         "required": ["name", "type"],
         "properties": {
           "name": { "type": "string" },
-          "type": { "type": "string", "enum": ["text", "email", "tel", "url", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "consent", "hidden", "context", "password"] },
+          "type": { "type": "string", "enum": ["text", "email", "tel", "url", "textarea", "number", "date", "select", "radio", "checkboxes", "checkbox", "consent", "hidden", "context", "password", "note"] },
           "label": { "type": "string", "translatable": true },
           "required": { "type": "boolean" },
           "help": { "type": "string", "translatable": true },
@@ -56,6 +62,9 @@
           "from": { "type": "string", "enum": ["post.id", "post.title", "post.url"] },
           "width": { "type": "string", "enum": ["full", "half"], "default": "full" },
           "group": { "type": "string" },
+          "boxed": { "type": "boolean", "default": false, "description": "Disegna il campo in un riquadro." },
+          "display": { "type": "string", "enum": ["segmented"], "description": "Solo radio e checkboxes: segmented mostra le scelte come controllo segmentato." },
+          "icon": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$", "description": "Nome di un'icona (nc/icon) prima del campo: text, email, tel, url, number, date, password, select. Vuoto nessuna icona." },
           "minLength": { "type": "integer", "minimum": 0, "default": 0, "description": "password: lunghezza minima, 0 nessuna." },
           "match": { "type": "string", "description": "password: nome di un altro campo del modulo che deve avere lo stesso valore; vuoto nessuno." },
           "prefill": { "type": "string", "description": "Campi visibili (text, email, tel, url, textarea, number, date, select, radio): user.<campo> precompila il campo con il dato dell'utente collegato, ad esempio user.email." },
@@ -149,6 +158,19 @@
       "enum": ["native", "custom"],
       "default": "native",
       "description": "Aspetto di checkbox e radio: native lascia quello del browser, custom li disegna con gli stili del modulo (controlBorder, checkAccent, checkRadius, checkSize)."
+    },
+    "resendAfter": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 600,
+      "default": 0,
+      "description": "Secondi di attesa prima di poter inviare di nuovo il codice; 0 nessuna attesa. Valori fuori da 0 a 600 sono portati nell'intervallo."
+    },
+    "validateOn": {
+      "type": "string",
+      "enum": ["submit", "blur"],
+      "default": "submit",
+      "description": "Quando si validano i campi: submit all'invio, blur quando il visitatore lascia il campo."
     }
   },
   "supports": {
@@ -157,9 +179,19 @@
     "visibility": true,
     "bind": []
   },
-  "children": false,
+  "children": ["nc/form-success"],
   "parents": null,
   "parts": {
+    "group": " .nc-native-form__group",
+    "choice": " .nc-native-form__choice",
+    "step": " .nc-native-form__step",
+    "fieldBoxed": " .nc-native-form__field--boxed",
+    "segment": " .nc-native-form__choice--segmented label",
+    "segmentChecked": " .nc-native-form__choice--segmented label:has(input:checked)",
+    "prefixIcon": " .nc-native-form__prefix",
+    "note": " .nc-native-form__note",
+    "resend": " .nc-native-form__resend",
+    "success": " .nc-native-form__success",
     "field": " .nc-native-form__field",
     "label": " .nc-native-form__field > label",
     "legend": " legend",
@@ -196,7 +228,7 @@
   "assets": {
     "style": "style.css",
     "script": "view.js",
-    "strategy": "interaction"
+    "strategy": "eager"
   },
   "semantics": {},
   "migrations": {},

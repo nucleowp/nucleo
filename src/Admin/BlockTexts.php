@@ -76,6 +76,10 @@ final class BlockTexts
                 'title' => __('Embed', 'nucleo'),
                 'description' => __('YouTube, Vimeo, Google Maps or another oEmbed provider known to WordPress, with a static facade; the iframe loads only on click.', 'nucleo'),
             ],
+            'nc/form-success' => [
+                'title' => __('Form success', 'nucleo'),
+                'description' => __('Content shown instead of the outcome message after a successful submit without redirect. Hidden until then, focused when shown. Only inside nc/native-form.', 'nucleo'),
+            ],
             'nc/form' => [
                 'title' => __('Form', 'nucleo'),
                 'description' => __('Form from an external plugin (Contact Form 7, Gravity Forms, WPForms, Fluent Forms) inserted via shortcode.', 'nucleo'),

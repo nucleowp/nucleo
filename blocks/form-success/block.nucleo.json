@@ -1,0 +1,20 @@
+{
+  "name": "nc/form-success",
+  "version": 1,
+  "title": "Form success",
+  "category": "dynamic",
+  "description": "Content shown instead of the outcome message after a successful submit without redirect. Hidden until then, focused when shown. Only inside nc/native-form.",
+  "aiHints": "Optional. Put a short text inside it, for example a nc/text child, to tell the visitor the form was sent. Without it nc/native-form shows successMessage.",
+  "content": {},
+  "settings": {},
+  "supports": {},
+  "children": true,
+  "parents": ["nc/native-form"],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer"
+}

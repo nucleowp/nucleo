@@ -21,6 +21,8 @@ final class OtpTickets
     private const MIN_TTL = 5;
     private const MAX_TTL = 30;
     private const VERIFIED_TTL = 30 * MINUTE_IN_SECONDS;
+    /** Memoria dell'ultimo invio di un codice per indirizzo e richiedente: copre il massimo di resendAfter (600 secondi). */
+    private const SENT_TTL = 10 * MINUTE_IN_SECONDS;
 
     /**
      * Crea un ticket, invia il codice all'indirizzo e restituisce il ticket. null se l'email non parte.
@@ -58,9 +60,10 @@ final class OtpTickets
 
     /**
      * Ticket "step" per un indirizzo, non ancora verificato. Il codice va per email; null se l'email non parte.
+     * Il ticket porta l'istante dell'invio; il richiedente (IP) segna l'ultimo invio per il limite di reinvio.
      * @param array<string,mixed> $otp azione otp {field, subject?, body?, ttl?}
      */
-    public static function issueForAddress(int $doc, string $node, string $address, array $otp, ?\WP_Post $context, string $secret): ?string
+    public static function issueForAddress(int $doc, string $node, string $address, array $otp, ?\WP_Post $context, string $secret, string $requester): ?string
     {
         if (is_email($address) === false) {
             return null;
@@ -70,6 +73,7 @@ final class OtpTickets
         $ticket = wp_generate_password(24, false);
         $name = self::key($ticket);
         $ttl = self::ttl($otp);
+        $sent = time();
         set_transient($name, [
             'mode' => 'step',
             'doc' => $doc,
@@ -78,9 +82,10 @@ final class OtpTickets
             'address' => self::hash(self::normalizeAddress($address)),
             'context' => $context === null ? 0 : $context->ID,
             'verified' => false,
+            'sent' => $sent,
             // Segreto del cookie HttpOnly emesso con il ticket: il ticket da solo non basta a verificare né a usare la prova.
             'secret' => self::hash($secret),
-            'until' => time() + $ttl,
+            'until' => $sent + $ttl,
         ], $ttl);
 
         if (!self::sendCode($address, $otp, $code, $context)) {
@@ -88,8 +93,19 @@ final class OtpTickets
 
             return null;
         }
+        set_transient(self::sentKey($doc, $node, $address, $requester), $sent, self::SENT_TTL);
 
         return $ticket;
+    }
+
+    /**
+     * Istante dell'ultimo codice inviato per questo documento, nodo, indirizzo e richiedente; 0 se non c'è.
+     */
+    public static function lastSent(int $doc, string $node, string $address, string $requester): int
+    {
+        $sent = get_transient(self::sentKey($doc, $node, $address, $requester));
+
+        return is_int($sent) ? $sent : 0;
     }
 
     /**
@@ -141,11 +157,12 @@ final class OtpTickets
     }
 
     /**
-     * Verifica il codice di un ticket "step". Codice giusto: il ticket diventa verificato e resta valido 30 minuti.
-     * Stesso limite di tentativi di verify(). 'expired' per ticket classici, scaduti o oltre il limite.
-     * @return 'ok'|'expired'|'wrong'
+     * Verifica il codice di un ticket "step". Indirizzo diverso da quello del ticket: 'wrong', e conta un tentativo.
+     * Codice giusto: il ticket diventa verificato e resta valido 30 minuti. 'first' alla prima verifica, 'again' se
+     * il ticket era già verificato. Stesso limite di tentativi di verify(). 'expired' per ticket classici, scaduti o oltre il limite.
+     * @return 'first'|'again'|'expired'|'wrong'
      */
-    public static function confirm(int $doc, string $node, string $ticket, string $code, string $secret): string
+    public static function confirm(int $doc, string $node, string $ticket, string $address, string $code, string $secret): string
     {
         $name = self::key($ticket);
         $state = get_transient($name);
@@ -165,19 +182,78 @@ final class OtpTickets
             return 'expired';
         }
 
+        // Il codice vale solo per l'indirizzo a cui è stato inviato: il ticket non passa a un'altra email.
+        $stored = is_string($state['address'] ?? null) ? $state['address'] : '';
+        if (!hash_equals($stored, self::hash(self::normalizeAddress($address)))) {
+            return 'wrong';
+        }
+
         $hash = is_string($state['hash'] ?? null) ? $state['hash'] : '';
         if (!hash_equals($hash, self::hash($code))) {
             return 'wrong';
         }
 
         // La prima verifica fissa la scadenza della prova; una conferma ripetuta non la rinnova.
-        if (($state['verified'] ?? null) !== true) {
-            $state['verified'] = true;
-            $state['until'] = time() + self::VERIFIED_TTL;
-            set_transient($name, $state, self::VERIFIED_TTL);
+        if (($state['verified'] ?? null) === true) {
+            return 'again';
+        }
+        $state['verified'] = true;
+        $state['until'] = time() + self::VERIFIED_TTL;
+        set_transient($name, $state, self::VERIFIED_TTL);
+
+        return 'first';
+    }
+
+    /**
+     * Salva sul ticket "step" verificato le variabili e le precompilazioni del passo (restituite dal filtro
+     * nucleo/form/otp_verified). Non fa nulla se il ticket non è verificato, scaduto o non è dello stesso documento, nodo e segreto.
+     * @param array<string,string> $vars
+     * @param array<string,string|list<string>> $prefill
+     */
+    public static function storeVars(int $doc, string $node, string $ticket, string $secret, array $vars, array $prefill): void
+    {
+        $name = self::key($ticket);
+        $state = get_transient($name);
+        if (!self::isStep($state, $doc, $node) || !self::sameSecret($state, $secret) || ($state['verified'] ?? null) !== true) {
+            return;
+        }
+        $remaining = (int) $state['until'] - time();
+        if ($remaining < 1) {
+            return;
         }
 
-        return 'ok';
+        $state['vars'] = $vars;
+        $state['prefill'] = $prefill;
+        set_transient($name, $state, $remaining);
+    }
+
+    /**
+     * Variabili e precompilazioni salvate sul ticket "step" verificato. Non consuma il ticket: vale solo per un ticket
+     * verificato, non scaduto, dello stesso documento, nodo e segreto. Vuoto altrimenti.
+     * @return array{vars: array<string,string>, prefill: array<string,string|list<string>>}
+     */
+    public static function storedVerified(int $doc, string $node, string $ticket, string $secret): array
+    {
+        $empty = ['vars' => [], 'prefill' => []];
+        $state = get_transient(self::key($ticket));
+        if (!self::isStep($state, $doc, $node) || !self::sameSecret($state, $secret) || ($state['verified'] ?? null) !== true) {
+            return $empty;
+        }
+
+        return [
+            'vars' => is_array($state['vars'] ?? null) ? $state['vars'] : [],
+            'prefill' => is_array($state['prefill'] ?? null) ? $state['prefill'] : [],
+        ];
+    }
+
+    /**
+     * Variabili salvate sul ticket "step" verificato, da unire ai valori dell'invio finale. Non consuma il ticket:
+     * vale solo per un ticket verificato, non scaduto, dello stesso documento, nodo e segreto. [] altrimenti.
+     * @return array<string,string>
+     */
+    public static function proofVars(int $doc, string $node, string $ticket, string $secret): array
+    {
+        return self::storedVerified($doc, $node, $ticket, $secret)['vars'];
     }
 
     /**
@@ -254,6 +330,12 @@ final class OtpTickets
     private static function normalizeAddress(string $address): string
     {
         return strtolower(trim($address));
+    }
+
+    /** Chiave del transient dell'ultimo invio: documento, nodo, indirizzo e richiedente, con hash. */
+    private static function sentKey(int $doc, string $node, string $address, string $requester): string
+    {
+        return self::PREFIX . 'sent_' . md5($doc . '|' . $node . '|' . self::normalizeAddress($address) . '|' . $requester);
     }
 
     /**
