@@ -273,7 +273,8 @@ final class FormPreview
             'ok' => true,
             'status' => 'code',
             'ticket' => $ticket,
-            'message' => $config->labels['sent'],
+            // {masked:email} e gli altri segnaposto con i campi validati fin qui, come l'invio reale.
+            'message' => self::sentMessage($state, $config, $checked['values'], $contextId),
         ], $preview);
     }
 
@@ -296,7 +297,7 @@ final class FormPreview
         if (!hash_equals((string) $entry['code'], self::str($params, '_nc_code'))) {
             self::save($snap, $state);
 
-            return self::result(422, ['ok' => false, 'code' => 'otp_wrong', 'message' => $config->labels['error']], $preview);
+            return self::result(422, ['ok' => false, 'code' => 'otp_wrong', 'message' => $config->labels['otpWrong']], $preview);
         }
 
         $state['codes'][$ticket]['verified'] = true;
@@ -336,7 +337,7 @@ final class FormPreview
             'ok' => true,
             'status' => 'otp',
             'ticket' => $ticket,
-            'message' => $config->labels['sent'],
+            'message' => self::sentMessage($state, $config, $values, $contextId),
         ], $preview);
     }
 
@@ -358,7 +359,7 @@ final class FormPreview
         if (!hash_equals((string) $entry['code'], self::str($params, '_nc_code'))) {
             self::save($snap, $state);
 
-            return self::result(422, ['ok' => false, 'code' => 'otp_wrong', 'message' => $config->labels['error']], $preview);
+            return self::result(422, ['ok' => false, 'code' => 'otp_wrong', 'message' => $config->labels['otpWrong']], $preview);
         }
 
         unset($state['codes'][$ticket]);
@@ -368,6 +369,18 @@ final class FormPreview
         $submission = self::submission($state, $config, $entry['values'], $context, $ip);
 
         return self::finish($config, $persona, $requester, $preview, $submission);
+    }
+
+    /**
+     * Messaggio "codice inviato" con i segnaposto riempiti dai valori validati, come in FormRest.
+     * @param array<string,mixed> $state
+     * @param array<string,string|list<string>> $values
+     */
+    private static function sentMessage(array $state, FormConfig $config, array $values, int $contextId): string
+    {
+        $submission = self::submission($state, $config, $values, FormRest::publicPost($contextId), '');
+
+        return wp_strip_all_tags($submission->fill($config->labels['sent']));
     }
 
     /**

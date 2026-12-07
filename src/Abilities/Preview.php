@@ -335,12 +335,38 @@ final class Preview
         get_header();
         // L'anteprima non serve ai motori di ricerca: i dati strutturati (script ld+json) restano fuori.
         $html = (string) preg_replace('#<script type="application/ld\+json">.*?</script>#s', '', $html);
-        echo wp_kses($html, AllowedHtml::compiled());
+        [$html, $icsLinks] = self::liftCalendarLinks($html);
+        $html = strtr(wp_kses($html, AllowedHtml::compiled()), $icsLinks);
+        // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- filtrato da wp_kses; strtr rimette solo gli href text/calendar validati da ICS_HREF.
+        echo $html;
         get_footer();
         exit;
     }
 
     private const STYLE_HANDLE = 'nucleo-preview';
+
+    /** Link .ics di nc/calendar: data URI prodotto con rawurlencode, quindi senza virgolette né caratteri HTML. */
+    private const ICS_HREF = '/href="(data:text\/calendar;charset=utf-8,[A-Za-z0-9%._~-]+)"/';
+
+    /**
+     * wp_kses toglie il protocollo data: dagli href, quindi il link .ics di nc/calendar si romperebbe.
+     * Qui l'href diventa un segnaposto che kses lascia passare e che si rimette dopo; vale solo per i data URI
+     * text/calendar scritti dal blocco.
+     *
+     * @return array{0:string,1:array<string,string>} HTML con i segnaposto e mappa segnaposto => href
+     */
+    private static function liftCalendarLinks(string $html): array
+    {
+        $map = [];
+        $html = (string) preg_replace_callback(self::ICS_HREF, static function (array $m) use (&$map): string {
+            $key = 'href="#nc-ics-' . count($map) . '"';
+            $map[$key] = 'href="' . $m[1] . '"';
+
+            return $key;
+        }, $html);
+
+        return [$html, $map];
+    }
 
     /** Icona di un modulo nello style: data URI SVG prodotto con rawurlencode, quindi senza caratteri che chiudono la regola. */
     private const ICON_STYLE = '/(--nc-form-[a-z]+-icon):url\((?:"|&quot;)?(data:image\/svg\+xml,[A-Za-z0-9%._~-]+)(?:"|&quot;)?\);?/';

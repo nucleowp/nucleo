@@ -409,7 +409,7 @@ final class FormRest
             return self::answer($request, $params, $node, 422, [
                 'ok' => false,
                 'code' => 'otp_wrong',
-                'message' => $config->labels['error'],
+                'message' => $config->labels['otpWrong'],
             ]);
         }
 
@@ -517,7 +517,7 @@ final class FormRest
             return self::answer($request, $params, $node, 422, [
                 'ok' => false,
                 'code' => 'otp_wrong',
-                'message' => $config->labels['error'],
+                'message' => $config->labels['otpWrong'],
             ]);
         }
 

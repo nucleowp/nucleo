@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.36
+Stable tag: 0.5.37
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,16 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.37 =
+
+* New: nc/native-form has otpWrongMessage, the text shown when the code typed is wrong.
+* Fixed: nc/calendar with start or end bound to data now shows in layouts too.
+* Fixed: In the signed preview, the nc/calendar .ics link works and the "code sent" message fills its placeholders.
+* Fixed: Texts inside nc/form-success replace {field:x}, {masked:x} and {var:x}.
+* Fixed: stepCounterLabel counts the items of the step bar, code check and confirmation included.
+* Fixed: Note fields respect boxed and width.
+* Fixed: doc-preview with viewAs on an invalid document shows the real error.
 
 = 0.5.36 =
 

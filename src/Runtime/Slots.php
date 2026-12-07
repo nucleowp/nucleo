@@ -35,6 +35,7 @@ final class Slots
         'nc/post-content' => 'Nucleo\\Blocks\\Core\\PostContentRenderer',
         'nc/post-image' => 'Nucleo\\Blocks\\Core\\PostImageRenderer',
         'nc/post-meta' => 'Nucleo\\Blocks\\Core\\PostMetaRenderer',
+        'nc/calendar' => 'Nucleo\\Blocks\\Core\\CalendarRenderer',
         'nc/breadcrumbs' => 'Nucleo\\Blocks\\Core\\BreadcrumbsRenderer',
         'nc/search' => 'Nucleo\\Blocks\\Core\\SearchRenderer',
         'nc/pagination' => 'Nucleo\\Blocks\\Core\\PaginationRenderer',

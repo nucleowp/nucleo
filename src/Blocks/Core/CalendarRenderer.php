@@ -9,45 +9,102 @@ defined('ABSPATH') || exit;
 use DateTimeImmutable;
 use DateTimeZone;
 use Exception;
+use Nucleo\Bindings\BindSlot;
+use Nucleo\Blocks\DynamicRenderer;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 
-final class CalendarRenderer implements Renderer
+final class CalendarRenderer implements Renderer, DynamicRenderer
 {
     private const SERVICES = ['google', 'outlook', 'ics'];
 
+    /** Campi del contenuto che descrivono l'evento o le etichette dei link. */
+    private const FIELDS = ['title', 'start', 'end', 'location', 'description', 'url', 'googleLabel', 'outlookLabel', 'icsLabel'];
+
     public function render(Node $node, RenderContext $ctx): string
     {
+        $class = trim($ctx->classes($node));
+        $services = $this->services($node);
+        $content = [];
+        $binds = [];
+        foreach (self::FIELDS as $key) {
+            $value = self::text($node->content[$key] ?? null);
+            $spec = $node->bind['content.' . $key] ?? null;
+            // Un dato collegato che si legge solo nella richiesta (layout, schede) arriva come segnaposto: la data
+            // si interpreta al rendering, non qui.
+            if (is_array($spec) && preg_match('/__NCB\d+__/', $value) === 1) {
+                $binds[$key] = $spec;
+                $value = '';
+            }
+            $content[$key] = $value;
+        }
+
+        if ($binds !== []) {
+            return $ctx->slot('nc/calendar', [
+                'class' => $class,
+                'services' => $services,
+                'content' => $content,
+                'binds' => $binds,
+            ], '');
+        }
+
+        return $this->build($class, $services, $content);
+    }
+
+    public function renderSlot(array $data): string
+    {
+        $content = is_array($data['content'] ?? null) ? $data['content'] : [];
+        foreach (is_array($data['binds'] ?? null) ? $data['binds'] : [] as $key => $spec) {
+            if (!is_string($key) || !is_array($spec)) {
+                continue;
+            }
+            $value = BindSlot::resolve($spec) ?? '';
+            $content[$key] = $value !== '' ? $value : (is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '');
+        }
+        $services = array_values(array_filter(
+            is_array($data['services'] ?? null) ? $data['services'] : [],
+            static fn (mixed $s): bool => is_string($s) && in_array($s, self::SERVICES, true),
+        ));
+
+        return $this->build(is_string($data['class'] ?? null) ? $data['class'] : '', $services, $content);
+    }
+
+    /**
+     * @param list<string> $services
+     * @param array<mixed> $content
+     */
+    private function build(string $class, array $services, array $content): string
+    {
         $tz = wp_timezone();
-        $title = self::text($node->content['title'] ?? null);
-        $start = self::parseDate(self::text($node->content['start'] ?? null), $tz);
+        $title = self::text($content['title'] ?? null);
+        $start = self::parseDate(self::text($content['start'] ?? null), $tz);
         if ($title === '' || $start === null) {
             return '';
         }
 
         [$startAt, $allDay] = $start;
-        $parsedEnd = self::parseDate(self::text($node->content['end'] ?? null), $tz);
+        $parsedEnd = self::parseDate(self::text($content['end'] ?? null), $tz);
         $endAt = $parsedEnd === null ? null : $parsedEnd[0];
         if ($endAt === null || $endAt <= $startAt) {
             $endAt = $allDay ? $startAt->modify('+1 day') : $startAt->modify('+1 hour');
         }
 
-        $location = self::text($node->content['location'] ?? null);
-        $description = self::text($node->content['description'] ?? null);
-        $url = self::text($node->content['url'] ?? null);
+        $location = self::text($content['location'] ?? null);
+        $description = self::text($content['description'] ?? null);
+        $url = self::text($content['url'] ?? null);
         $details = implode("\n", array_filter([$description, $url], static fn (string $v): bool => $v !== ''));
 
         $links = '';
-        foreach ($this->services($node) as $service) {
+        foreach ($services as $service) {
             $links .= match ($service) {
-                'google' => $this->webLink('google', self::label($node, 'googleLabel', __('Google Calendar', 'nucleo')), $this->googleUrl($title, $details, $location, $startAt, $endAt, $allDay)),
-                'outlook' => $this->webLink('outlook', self::label($node, 'outlookLabel', __('Outlook', 'nucleo')), $this->outlookUrl($title, $details, $location, $startAt, $endAt, $allDay)),
-                default => $this->icsLink($title, self::label($node, 'icsLabel', __('Apple Calendar (.ics)', 'nucleo')), self::ics($title, $details, $location, $startAt, $endAt, $allDay)),
+                'google' => $this->webLink('google', self::label($content, 'googleLabel', __('Google Calendar', 'nucleo')), $this->googleUrl($title, $details, $location, $startAt, $endAt, $allDay)),
+                'outlook' => $this->webLink('outlook', self::label($content, 'outlookLabel', __('Outlook', 'nucleo')), $this->outlookUrl($title, $details, $location, $startAt, $endAt, $allDay)),
+                default => $this->icsLink($title, self::label($content, 'icsLabel', __('Apple Calendar (.ics)', 'nucleo')), self::ics($title, $details, $location, $startAt, $endAt, $allDay)),
             };
         }
 
-        return '<div class="' . esc_attr(trim($ctx->classes($node))) . '">' . $links . '</div>';
+        return '<div class="' . esc_attr($class) . '">' . $links . '</div>';
     }
 
     /** @return list<string> servizi nell'ordine delle impostazioni, senza duplicati e senza valori ignoti */
@@ -205,9 +262,10 @@ final class CalendarRenderer implements Renderer
         return $at->setTimezone(new DateTimeZone('UTC'))->format($format);
     }
 
-    private static function label(Node $node, string $key, string $default): string
+    /** @param array<mixed> $content */
+    private static function label(array $content, string $key, string $default): string
     {
-        $value = self::text($node->content[$key] ?? null);
+        $value = self::text($content[$key] ?? null);
 
         return $value !== '' ? $value : $default;
     }

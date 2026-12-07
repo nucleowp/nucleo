@@ -62,6 +62,7 @@ final class FormConfig
         'progressDoneLabel' => 'progressDone',
         'stepCounterLabel' => 'stepCounter',
         'codeBackLabel' => 'codeBack',
+        'otpWrongMessage' => 'otpWrong',
     ];
 
     /**
@@ -465,6 +466,7 @@ final class FormConfig
             'progressDone' => '',
             'stepCounter' => '',
             'codeBack' => '',
+            'otpWrong' => __('The code is not correct. Check it and try again.', 'nucleo'),
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

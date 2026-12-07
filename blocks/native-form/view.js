@@ -49,6 +49,19 @@
 		});
 	}
 
+	// Posizione del contatore «Passo {current} di {total}»: con la barra dei passaggi conta le sue voci (codice e fine
+	// compresi), senza barra i passaggi del modulo. Restituisce {current, total}, current da 1.
+	function counterPosition(kinds, phase, codeAfter, count) {
+		const list = Array.isArray(kinds) ? kinds : [];
+		const now = phase || {};
+		if (list.length === 0) {
+			const index = now.kind === 'step' ? now.index : (now.kind === 'code' ? Math.min(codeAfter, count - 1) : count - 1);
+			return { current: index + 1, total: count };
+		}
+		const at = progressMarks(list, now, codeAfter).findIndex((m) => m.current);
+		return { current: (at === -1 ? list.length - 1 : at) + 1, total: list.length };
+	}
+
 	// Valori di un campo 'var:x' di una condizione: la variabile x, [] se manca.
 	function varValues(vars, field) {
 		if (typeof field !== 'string' || field.indexOf('var:') !== 0) return [];
@@ -243,6 +256,7 @@
 		visibleSteps,
 		progressStates,
 		fillCounter,
+		counterPosition,
 		progressMarks,
 		varValues,
 		fillVars,
@@ -407,6 +421,10 @@
 
 		// Barra dei passaggi per la fase: il passaggio, il codice o la fine.
 		function paintProgress(phase) {
+			if (counter) {
+				const pos = api.counterPosition(kinds, phase, codeAfter, count);
+				counter.textContent = api.fillCounter(counter.getAttribute('data-template') || '', pos.current, pos.total);
+			}
 			const marks = api.progressMarks(kinds, phase, codeAfter);
 			progress.forEach((item, i) => {
 				const s = marks[i] || { done: false, current: false };
@@ -421,7 +439,6 @@
 			for (const step of steps) step.hidden = Number(step.getAttribute('data-step')) !== index;
 			const shown = stepEl(index);
 			setBackLabel(shown ? shown.getAttribute('data-back-label') : null);
-			if (counter) counter.textContent = api.fillCounter(counter.getAttribute('data-template') || '', index + 1, count);
 			const state = api.visibleSteps(count, index);
 			if (back) back.hidden = !state.back;
 			if (next) next.hidden = !state.next;
@@ -660,6 +677,8 @@
 
 		// Esito finale: resetta e nasconde i campi. Con il blocco di successo lo mostra al posto del testo.
 		function finish(text) {
+			// Segnaposto nei testi del blocco di successo, con i valori prima del reset: {field:x}, {masked:x}, {var:x}.
+			if (success) fillSuccess();
 			form.reset();
 			otpMode = false;
 			codeShown = false;
@@ -679,6 +698,20 @@
 				return;
 			}
 			say(text, 'done');
+		}
+
+		// Testi del blocco di successo: ogni nodo di testo con un segnaposto si riempie da textContent, mai HTML.
+		// Il modello originale resta sul nodo, così un secondo invio riparte dai segnaposto.
+		const successTemplates = new Map();
+		function fillSuccess() {
+			const walker = document.createTreeWalker(success, NodeFilter.SHOW_TEXT);
+			for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+				if (!successTemplates.has(node)) {
+					if (node.nodeValue.indexOf('{') === -1) continue;
+					successTemplates.set(node, node.nodeValue);
+				}
+				node.nodeValue = api.fillTemplate(successTemplates.get(node), vars, valuesOf);
+			}
 		}
 
 		function otpPayload() {

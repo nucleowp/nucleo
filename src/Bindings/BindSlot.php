@@ -37,17 +37,9 @@ final class BindSlot implements DynamicRenderer
                 continue;
             }
 
-            if (is_array($bind['parts'] ?? null)) {
-                $value = self::joinParts($bind);
-            } else {
-                $source = $bind['source'] ?? null;
-                $field = $bind['field'] ?? null;
-                if (!is_string($source) || !is_string($field)) {
-                    continue;
-                }
-                // Trasformazione prima del fallback: un valore vuoto dopo la trasformazione usa il fallback.
-                $stored = isset($bind['equals']) || isset($bind['map']) ? self::stored($source, $field) : [];
-                $value = BindTransform::text(BindTransform::apply(self::read($source, $field), $bind, $stored));
+            $value = self::resolve($bind);
+            if ($value === null) {
+                continue;
             }
             if ($value === '') {
                 $value = $fallback;
@@ -65,6 +57,32 @@ final class BindSlot implements DynamicRenderer
     }
 
     /**
+     * Valore trasformato di un bind (singolo o con parts) per il nodo corrente, senza fallback e senza escape.
+     * Null se il bind non è valido. Serve anche ai blocchi che leggono un dato collegato al rendering (nc/calendar).
+     *
+     * @param array<mixed> $bind
+     */
+    public static function resolve(array $bind): ?string
+    {
+        if (is_array($bind['parts'] ?? null)) {
+            return self::joinParts($bind);
+        }
+        $source = $bind['source'] ?? null;
+        $field = $bind['field'] ?? null;
+        if (!is_string($source) || !is_string($field)) {
+            return null;
+        }
+        // Come in compilazione: con format la data del post si legge grezza.
+        if ($source === 'post' && $field === 'date' && is_string($bind['format'] ?? null)) {
+            $field = 'date.raw';
+        }
+        // Trasformazione prima del fallback: un valore vuoto dopo la trasformazione usa il fallback.
+        $stored = isset($bind['equals']) || isset($bind['map']) ? self::stored($source, $field) : [];
+
+        return BindTransform::text(BindTransform::apply(self::read($source, $field), $bind, $stored));
+    }
+
+    /**
      * Parti di un bind: ognuna si legge e si trasforma come un bind singolo; le vuote si saltano, le altre si uniscono
      * con separator (default " · ").
      *
@@ -79,6 +97,9 @@ final class BindSlot implements DynamicRenderer
             }
             $source = $part['source'];
             $field = $part['field'];
+            if ($source === 'post' && $field === 'date' && is_string($part['format'] ?? null)) {
+                $field = 'date.raw';
+            }
             $stored = isset($part['equals']) || isset($part['map']) ? self::stored($source, $field) : [];
             $text = BindTransform::text(BindTransform::apply(self::read($source, $field), $part, $stored));
             if ($text !== '') {

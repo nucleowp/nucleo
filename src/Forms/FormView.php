@@ -169,7 +169,7 @@ final class FormView
         // Nello stato otp né campi né passaggi: solo il blocco del codice, il messaggio e l'invio.
         if (!$otpState) {
             $html .= self::progress($config, $count);
-            $html .= self::counter($labels['stepCounter'], $count);
+            $html .= self::counter($labels['stepCounter'], $count, self::progressTotal($config, $count));
             $html .= self::steps($config, $count, false, $contextId, $fill);
             if ($config->captcha) {
                 $html .= Captcha::widget($node);
@@ -344,15 +344,30 @@ final class FormView
         return '<ol class="nc-native-form__progress">' . $items . '</ol>';
     }
 
-    /** Contatore «Passo {current} di {total}»: solo con più passi e un testo; lo script lo aggiorna a ogni passo. */
-    private static function counter(string $template, int $count): string
+    /**
+     * Contatore «Passo {current} di {total}»: solo con più passi e un testo; lo script lo aggiorna a ogni fase.
+     * total sono le voci della barra quando c'è (codice e fine compresi), altrimenti i passaggi.
+     */
+    private static function counter(string $template, int $count, int $total): string
     {
         if ($template === '' || $count < 2) {
             return '';
         }
 
         return '<p class="nc-native-form__counter" data-template="' . esc_attr($template) . '" aria-live="polite">'
-            . esc_html(strtr($template, ['{current}' => '1', '{total}' => (string) $count])) . '</p>';
+            . esc_html(strtr($template, ['{current}' => '1', '{total}' => (string) $total])) . '</p>';
+    }
+
+    /** Voci della barra dei passaggi, come in progress(); i passaggi se la barra non c'è. */
+    private static function progressTotal(FormConfig $config, int $count): int
+    {
+        if (!$config->progress || $count < 2) {
+            return $count;
+        }
+        $hasCode = $config->otp() !== null && ($config->labels['progressCode'] ?? '') !== '';
+        $hasDone = ($config->labels['progressDone'] ?? '') !== '';
+
+        return $count + ($hasCode ? 1 : 0) + ($hasDone ? 1 : 0);
     }
 
     private static function progressItem(string $kind, string $title, string $current): string
@@ -427,7 +442,10 @@ final class FormView
         }
         // Testo solo da mostrare: niente controllo né valore inviato. Il modello {var:x} lo sostituisce lo script.
         if ($type === 'note') {
-            return '<div class="nc-native-form__field nc-native-form__note" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
+            // Larghezza e riquadro come gli altri campi.
+            $noteClass = ($field['width'] === 'half' ? ' nc-native-form__field--half' : '') . ($field['boxed'] ? ' nc-native-form__field--boxed' : '');
+
+            return '<div class="nc-native-form__field nc-native-form__note' . $noteClass . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
                 . '<p class="nc-native-form__note-text" data-nc-template="' . esc_attr($field['label']) . '">'
                 . esc_html($field['label']) . '</p>'
                 . '</div>';

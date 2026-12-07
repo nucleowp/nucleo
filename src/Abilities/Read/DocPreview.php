@@ -102,7 +102,11 @@ final class DocPreview implements AbilityDefinition
         if ($persona !== null) {
             AuditLog::record('nucleo/doc-preview', $doc, ($result['ok'] ?? false) === true, 'viewAs ' . $persona->toString());
             $result['viewAs'] = $persona->describe();
-            $result['formSnapshot'] = FormPreview::lastSnapshot();
+            // Senza compilazione riuscita nessuno snapshot: il campo manca e resta l'errore vero.
+            $snapshot = FormPreview::lastSnapshot();
+            if ($snapshot !== null) {
+                $result['formSnapshot'] = $snapshot;
+            }
         }
         if (($result['ok'] ?? false) === true) {
             if (is_int($postId) && $context === 0) {
