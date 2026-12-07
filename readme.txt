@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.35
+Stable tag: 0.5.36
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,16 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.36 =
+
+* New: The nc/calendar block builds "Add to calendar" links for Google Calendar, Outlook and an .ics file, with title, start, end, location and description bindable to data.
+* New: style.parts accepts the position group, for example for a sticky bar; in style.custom each value can change by breakpoint (base, md, lg, xl).
+* New: nc/native-form has stepCounterLabel with {current} and {total}, with the counter part; a backLabel per step; codeBackLabel for the Back button while the code is asked.
+* New: The step bar has the progressCurrent and progressDone parts.
+* New: sentMessage accepts {field:x}, {masked:x} and {var:x}; note fields also replace {field:x} and {masked:x} while typing.
+* Fixed: In the signed preview, nc/native-form starts the wizard and shows the field icons.
+* Fixed: Inside nc/form-success, blocks bound to data are filled.
 
 = 0.5.35 =
 

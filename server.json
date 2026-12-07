@@ -8,7 +8,7 @@
     "url": "https://github.com/nucleowp/nucleo",
     "source": "github"
   },
-  "version": "0.5.35",
+  "version": "0.5.36",
   "remotes": [
     {
       "type": "streamable-http",

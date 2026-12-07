@@ -169,12 +169,15 @@ final class FormView
         // Nello stato otp né campi né passaggi: solo il blocco del codice, il messaggio e l'invio.
         if (!$otpState) {
             $html .= self::progress($config, $count);
+            $html .= self::counter($labels['stepCounter'], $count);
             $html .= self::steps($config, $count, false, $contextId, $fill);
             if ($config->captcha) {
                 $html .= Captcha::widget($node);
             }
             $html .= '<div class="nc-native-form__nav">'
-                . '<button type="button" class="nc-native-form__back" data-action="back" hidden>' . esc_html($labels['back']) . '</button>'
+                . '<button type="button" class="nc-native-form__back" data-action="back"'
+                . ($labels['codeBack'] === '' ? '' : ' data-code-label="' . esc_attr($labels['codeBack']) . '"')
+                . ' hidden>' . esc_html($labels['back']) . '</button>'
                 . '<button type="button" class="nc-native-form__next" data-action="next" hidden>' . esc_html($labels['next']) . '</button>'
                 . $submit
                 . '</div>';
@@ -296,7 +299,7 @@ final class FormView
         $html = '';
         foreach ($config->steps as $index => $step) {
             $text = is_string($step['description'] ?? null) ? $step['description'] : '';
-            $html .= self::step($index, $step['title'], $text, $hidden, self::fields($groups[$index], $config->node, $config->labels, $fill));
+            $html .= self::step($index, $step['title'], $text, $hidden, self::fields($groups[$index], $config->node, $config->labels, $fill), is_string($step['backLabel'] ?? null) ? $step['backLabel'] : '');
         }
 
         return $html;
@@ -341,18 +344,30 @@ final class FormView
         return '<ol class="nc-native-form__progress">' . $items . '</ol>';
     }
 
+    /** Contatore «Passo {current} di {total}»: solo con più passi e un testo; lo script lo aggiorna a ogni passo. */
+    private static function counter(string $template, int $count): string
+    {
+        if ($template === '' || $count < 2) {
+            return '';
+        }
+
+        return '<p class="nc-native-form__counter" data-template="' . esc_attr($template) . '" aria-live="polite">'
+            . esc_html(strtr($template, ['{current}' => '1', '{total}' => (string) $count])) . '</p>';
+    }
+
     private static function progressItem(string $kind, string $title, string $current): string
     {
         return '<li class="nc-native-form__progress-item" data-progress="' . $kind . '"' . $current . '>'
             . esc_html($title) . '</li>';
     }
 
-    private static function step(int $index, ?string $title, string $text, bool $hidden, string $fields): string
+    private static function step(int $index, ?string $title, string $text, bool $hidden, string $fields, string $back = ''): string
     {
         $legend = $title === null ? '' : '<legend>' . esc_html($title) . '</legend>';
         $description = $text === '' ? '' : '<p class="nc-native-form__step-text">' . esc_html($text) . '</p>';
+        $backAttr = $back === '' ? '' : ' data-back-label="' . esc_attr($back) . '"';
 
-        return '<fieldset class="nc-native-form__step" data-step="' . $index . '"' . ($hidden ? ' hidden' : '') . '>'
+        return '<fieldset class="nc-native-form__step" data-step="' . $index . '"' . $backAttr . ($hidden ? ' hidden' : '') . '>'
             . $legend . $description . $fields . '</fieldset>';
     }
 

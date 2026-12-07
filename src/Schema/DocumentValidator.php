@@ -12,6 +12,7 @@ use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Registry;
 use Nucleo\Compiler\DocumentService;
 use Nucleo\Compiler\LinkRefs;
+use Nucleo\Css\Breakpoints;
 use Nucleo\Css\Motion;
 use Nucleo\Css\CustomRules;
 use Nucleo\Css\PropertyMap;
@@ -692,39 +693,52 @@ final class DocumentValidator
         }
 
         foreach ($custom as $i => $rule) {
-            foreach ($rule['css'] as $property => $value) {
+            foreach ($rule['css'] as $property => $raw) {
                 $property = (string) $property;
-                $at = "$base/$i/css/$property";
-                if (!is_string($value) && !is_int($value) && !is_float($value)) {
+                // Valore per breakpoint: {"base": "sticky", "md": "static"}, come nelle altre chiavi di stile.
+                $byBreakpoint = is_array($raw) && $raw !== [] && !array_is_list($raw) ? $raw : null;
+                if ($byBreakpoint !== null && array_diff(array_keys($byBreakpoint), Breakpoints::KEYS) !== []) {
                     $errors[] = new ValidationError(
-                        $at,
-                        sprintf(/* translators: %s: custom property name */ __('custom value must be a string or a number: %s', 'nucleo'), $property),
-                        is_array($value) ? null : $value,
-                        [],
-                        __('use a string or a number', 'nucleo'),
+                        "$base/$i/css/$property",
+                        sprintf(/* translators: %s: custom property name */ __('unknown breakpoint in the custom value of %s', 'nucleo'), $property),
+                        array_keys($byBreakpoint),
+                        Breakpoints::KEYS,
                     );
                     continue;
                 }
-                $text = (string) $value;
-                if (!Sanitizer::cssValue($text)) {
-                    $errors[] = new ValidationError(
-                        $at,
-                        sprintf(/* translators: %s: custom property name */ __('custom CSS value not allowed for %s', 'nucleo'), $property),
-                        $value,
-                        [],
-                        __('remove ; { } < > \\ /* */ url( image-set( image( cross-fade( element( src( expression( @import and control characters; close every parenthesis and quote', 'nucleo'),
-                    );
-                    continue;
-                }
-                $unknown = is_string($value) ? $this->unknownToken($value) : null;
-                if ($unknown !== null) {
-                    $errors[] = new ValidationError(
-                        $at,
-                        sprintf(/* translators: %s: token reference, e.g. $space.20 */ __('unknown token: %s', 'nucleo'), $unknown),
-                        $value,
-                        [],
-                        __('use a token that exists (nucleo/tokens-get) or add it with nucleo/tokens-set', 'nucleo'),
-                    );
+                foreach ($byBreakpoint ?? ['' => $raw] as $bp => $value) {
+                    $at = "$base/$i/css/$property" . ($bp === '' ? '' : "/$bp");
+                    if (!is_string($value) && !is_int($value) && !is_float($value)) {
+                        $errors[] = new ValidationError(
+                            $at,
+                            sprintf(/* translators: %s: custom property name */ __('custom value must be a string or a number: %s', 'nucleo'), $property),
+                            is_array($value) ? null : $value,
+                            [],
+                            __('use a string or a number', 'nucleo'),
+                        );
+                        continue;
+                    }
+                    $text = (string) $value;
+                    if (!Sanitizer::cssValue($text)) {
+                        $errors[] = new ValidationError(
+                            $at,
+                            sprintf(/* translators: %s: custom property name */ __('custom CSS value not allowed for %s', 'nucleo'), $property),
+                            $value,
+                            [],
+                            __('remove ; { } < > \\ /* */ url( image-set( image( cross-fade( element( src( expression( @import and control characters; close every parenthesis and quote', 'nucleo'),
+                        );
+                        continue;
+                    }
+                    $unknown = is_string($value) ? $this->unknownToken($value) : null;
+                    if ($unknown !== null) {
+                        $errors[] = new ValidationError(
+                            $at,
+                            sprintf(/* translators: %s: token reference, e.g. $space.20 */ __('unknown token: %s', 'nucleo'), $unknown),
+                            $value,
+                            [],
+                            __('use a token that exists (nucleo/tokens-get) or add it with nucleo/tokens-set', 'nucleo'),
+                        );
+                    }
                 }
             }
         }

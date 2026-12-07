@@ -60,6 +60,8 @@ final class FormConfig
         'resendWaitLabel' => 'resendWait',
         'progressCodeLabel' => 'progressCode',
         'progressDoneLabel' => 'progressDone',
+        'stepCounterLabel' => 'stepCounter',
+        'codeBackLabel' => 'codeBack',
     ];
 
     /**
@@ -391,8 +393,16 @@ final class FormConfig
         $steps = [];
         foreach ($raw as $step) {
             if (is_array($step) && is_string($step['title'] ?? null)) {
+                $entry = ['title' => $step['title']];
                 $description = self::str($step['description'] ?? null);
-                $steps[] = $description === '' ? ['title' => $step['title']] : ['title' => $step['title'], 'description' => $description];
+                if ($description !== '') {
+                    $entry['description'] = $description;
+                }
+                $back = trim(self::str($step['backLabel'] ?? null));
+                if ($back !== '') {
+                    $entry['backLabel'] = $back;
+                }
+                $steps[] = $entry;
             }
         }
 
@@ -453,6 +463,8 @@ final class FormConfig
             'resendWait' => __('You can send the code again in {seconds} seconds.', 'nucleo'),
             'progressCode' => '',
             'progressDone' => '',
+            'stepCounter' => '',
+            'codeBack' => '',
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

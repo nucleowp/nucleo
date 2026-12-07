@@ -19,8 +19,9 @@ final class SlotRenderer
     /**
      * Slot il cui HTML contiene il sottoalbero compilato del nodo, con gli slot dei figli: si riempie di nuovo.
      * Gli altri slot restituiscono HTML finale (anche testo dell'utente) e non si rileggono.
+     * nc/native-form porta il sottoalbero compilato di nc/form-success; i suoi testi sono escapati, quindi nessun marcatore.
      */
-    private const WRAPPERS = ['nc/visibility', 'nc/bind'];
+    private const WRAPPERS = ['nc/visibility', 'nc/bind', 'nc/native-form'];
 
     /** Profondità massima dei wrapper annidati (visibilità dentro visibilità). */
     private const MAX_DEPTH = 8;

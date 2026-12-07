@@ -58,9 +58,7 @@ final class StyleCompiler
                 $css .= self::rule($name, $entry['decls']['base']);
             }
             // Le regole custom seguono le regole base del nodo; & diventa la classe del nodo.
-            foreach ($entry['custom'] as $selector => $decls) {
-                $css .= str_replace('&', '.' . $name, (string) $selector) . '{' . implode(';', $decls) . '}';
-            }
+            $css .= self::customCss($name, $entry['custom']['base'] ?? []);
         }
         $hidden = '';
 
@@ -68,9 +66,13 @@ final class StyleCompiler
             foreach (array_slice(Breakpoints::KEYS, 1) as $key) {
                 $inner = '';
                 foreach ($rules as $name => $entry) {
-                    if ($entry['container'] === $inContainer && $entry['decls'][$key] !== []) {
+                    if ($entry['container'] !== $inContainer) {
+                        continue;
+                    }
+                    if ($entry['decls'][$key] !== []) {
                         $inner .= self::rule($name, $entry['decls'][$key]);
                     }
+                    $inner .= self::customCss($name, $entry['custom'][$key] ?? []);
                 }
                 if ($inner === '') {
                     continue;
@@ -162,7 +164,7 @@ final class StyleCompiler
     /**
      * Depth-first, document order. Appends an entry for each node that has declarations.
      *
-     * @param list<array{id:string,sig:string,container:bool,decls:array<string,list<string>>,hide:list<array{0:string,1:?string}>,custom:array<string,list<string>>}> $entries
+     * @param list<array{id:string,sig:string,container:bool,decls:array<string,list<string>>,hide:list<array{0:string,1:?string}>,custom:array<string,array<string,list<string>>>}> $entries
      */
     private function collect(Node $node, bool $inContainer, array &$entries): void
     {
@@ -249,7 +251,9 @@ final class StyleCompiler
      * style.custom validato: ogni regola diventa un selettore costruito da CustomRules, con & al posto della classe del nodo.
      * Una lista non valida si scarta intera; una dichiarazione con valore non valido si scarta da sola.
      *
-     * @return array<string,list<string>> selettore (con &) → dichiarazioni "proprietà:valore"
+     * Un valore può essere un oggetto per breakpoint, come nelle altre chiavi di stile: ogni breakpoint va nella sua media query.
+     *
+     * @return array<string,array<string,list<string>>> breakpoint → selettore (con &) → dichiarazioni "proprietà:valore"
      */
     private function customRules(mixed $custom): array
     {
@@ -261,14 +265,28 @@ final class StyleCompiler
         foreach ($custom as $rule) {
             $selector = CustomRules::selector($rule, '&');
             foreach ($rule['css'] as $prop => $raw) {
-                $value = $this->customValue($raw);
-                if ($value !== null) {
-                    $rules[$selector][] = $prop . ':' . $value;
+                $byBreakpoint = is_array($raw) ? $raw : ['base' => $raw];
+                foreach (Breakpoints::KEYS as $key) {
+                    $value = array_key_exists($key, $byBreakpoint) ? $this->customValue($byBreakpoint[$key]) : null;
+                    if ($value !== null) {
+                        $rules[$key][$selector][] = $prop . ':' . $value;
+                    }
                 }
             }
         }
 
         return $rules;
+    }
+
+    /** @param array<string,list<string>> $rules selettore (con &) → dichiarazioni */
+    private static function customCss(string $name, array $rules): string
+    {
+        $css = '';
+        foreach ($rules as $selector => $decls) {
+            $css .= str_replace('&', '.' . $name, (string) $selector) . '{' . implode(';', $decls) . '}';
+        }
+
+        return $css;
     }
 
     /** Valore di style.custom: il numero com'è, la stringa con i token risolti e controllata come le altre dichiarazioni. */

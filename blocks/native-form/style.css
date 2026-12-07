@@ -400,6 +400,12 @@
 	margin: 0 0 0.5rem;
 }
 
+.nc-native-form__counter {
+	margin: 0;
+	font-size: 0.875em;
+	opacity: 0.75;
+}
+
 [data-nc-when][hidden] {
 	display: none;
 }

@@ -258,7 +258,7 @@ final class FormRest
                 'ok' => true,
                 'status' => 'otp',
                 'ticket' => $ticket,
-                'message' => $config->labels['sent'],
+                'message' => wp_strip_all_tags($submission->fill($config->labels['sent'])),
             ]);
         }
 
@@ -328,7 +328,8 @@ final class FormRest
             'ok' => true,
             'status' => 'code',
             'ticket' => $ticket,
-            'message' => $config->labels['sent'],
+            // {masked:email} e gli altri segnaposto con i campi validati fin qui.
+            'message' => wp_strip_all_tags((new FormSubmission($doc, $config, $checked['values'], $context, $ip))->fill($config->labels['sent'])),
         ]);
         $response->header('Set-Cookie', sprintf(
             '%s=%s; Path=/; Max-Age=%d; HttpOnly; SameSite=Strict%s',

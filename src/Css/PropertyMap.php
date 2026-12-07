@@ -122,8 +122,8 @@ final class PropertyMap
      * Stati del nodo: la chiave base più il suffisso ("backgroundHover", "colorCurrent") stila il nodo in quello stato.
      * Hover vale anche per il focus da tastiera dentro il nodo; Current è la classe is-current messa da nc/toc e dai menu.
      */
-    /** Gruppi delle chiavi ammesse dentro style.parts.<parte>; le parti non hanno visibilità né position. */
-    public const PART_GROUPS = ['size', 'spacing', 'typography', 'color', 'border', 'effects', 'layout', 'motion'];
+    /** Gruppi delle chiavi ammesse dentro style.parts.<parte>; le parti non hanno visibilità. position serve, per esempio, a una barra sticky. */
+    public const PART_GROUPS = ['size', 'spacing', 'typography', 'color', 'border', 'effects', 'layout', 'motion', 'position'];
 
     public const STATES = ['Hover' => ':is(:hover,:focus-within)', 'Current' => '.is-current'];
 

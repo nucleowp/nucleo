@@ -17,6 +17,11 @@
 	}
 
 	// Stato della barra dei passaggi: done per i precedenti, current per quello attuale.
+	// «Passo {current} di {total}».
+	function fillCounter(template, current, total) {
+		return String(template).split('{current}').join(String(current)).split('{total}').join(String(total));
+	}
+
 	function progressStates(count, index) {
 		return Array.from({ length: count }, (_, i) => ({ done: i < index, current: i === index }));
 	}
@@ -59,6 +64,28 @@
 		return String(template || '').replace(/\{var:([^{}]+)\}/g, (_, name) => {
 			if (!hasOwn(map, name) || map[name] === null || map[name] === undefined) return '';
 			return String(map[name]);
+		});
+	}
+
+	// Valore mascherato come FormSubmission: email m***@d***.it, altro testo prima lettera e ***.
+	function maskValue(value) {
+		const text = String(value || '');
+		if (text === '') return '';
+		const at = text.lastIndexOf('@');
+		if (at <= 0 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return Array.from(text)[0] + '***';
+		const domain = text.slice(at + 1);
+		const dot = domain.lastIndexOf('.');
+		return Array.from(text.slice(0, at))[0] + '***@' + Array.from(domain)[0] + '***' + (dot === -1 ? '' : domain.slice(dot));
+	}
+
+	// Segnaposto di un testo nel modulo: {var:x}, {field:x}, {field:x.value} (valori uniti con ", ") e {masked:x}.
+	// valuesOf(name) dà i valori correnti del campo; gli altri segnaposto restano come sono.
+	function fillTemplate(template, vars, valuesOf) {
+		const read = typeof valuesOf === 'function' ? valuesOf : () => [];
+		const joined = (name) => read(name).map(String).filter((v) => v !== '').join(', ');
+		return fillVars(template, vars).replace(/\{(field|masked):([^{}]+)\}/g, (_, kind, key) => {
+			if (kind === 'masked') return maskValue(joined(key));
+			return joined(key.endsWith('.value') ? key.slice(0, -6) : key);
 		});
 	}
 
@@ -215,9 +242,12 @@
 	const api = {
 		visibleSteps,
 		progressStates,
+		fillCounter,
 		progressMarks,
 		varValues,
 		fillVars,
+		maskValue,
+		fillTemplate,
 		conditionHolds,
 		validationMessage,
 		shouldNovalidate,
@@ -234,7 +264,9 @@
 
 	function setup(form) {
 		const nonceUrl = form.getAttribute('data-nonce-url');
-		if (!nonceUrl) return;
+		// Anteprima firmata: l'invio va all'istantanea, che non usa il nonce.
+		const preview = form.getAttribute('data-preview') === '1';
+		if (!nonceUrl && !preview) return;
 		const action = form.getAttribute('action') || location.href;
 		const count = parseInt(form.getAttribute('data-steps') || '1', 10) || 1;
 		const multi = count > 1;
@@ -249,6 +281,12 @@
 		const conditional = Array.from(form.querySelectorAll('[data-nc-when]'));
 		const nav = form.querySelector('.nc-native-form__nav');
 		const back = form.querySelector('[data-action="back"]');
+		const backDefault = back ? back.textContent : '';
+		const counter = form.querySelector('.nc-native-form__counter');
+		// Testo di Indietro: quello del passo o del codice, altrimenti backLabel.
+		const setBackLabel = (label) => {
+			if (back) back.textContent = label || backDefault;
+		};
 		const next = form.querySelector('[data-action="next"]');
 		const submit = form.querySelector('button[type="submit"]');
 		const labels = {
@@ -358,7 +396,7 @@
 			for (const note of form.querySelectorAll('.nc-native-form__note-text')) {
 				const template = note.getAttribute('data-nc-template');
 				if (template === null) continue;
-				note.textContent = api.fillVars(template, vars);
+				note.textContent = api.fillTemplate(template, vars, valuesOf);
 			}
 		}
 
@@ -381,6 +419,9 @@
 		function showStep(index) {
 			current = index;
 			for (const step of steps) step.hidden = Number(step.getAttribute('data-step')) !== index;
+			const shown = stepEl(index);
+			setBackLabel(shown ? shown.getAttribute('data-back-label') : null);
+			if (counter) counter.textContent = api.fillCounter(counter.getAttribute('data-template') || '', index + 1, count);
 			const state = api.visibleSteps(count, index);
 			if (back) back.hidden = !state.back;
 			if (next) next.hidden = !state.next;
@@ -552,6 +593,7 @@
 			for (const step of steps) step.hidden = true;
 			if (nav) nav.hidden = false;
 			if (back) back.hidden = false;
+			setBackLabel(back ? back.getAttribute('data-code-label') : null);
 			if (next) next.hidden = false;
 			if (submit) submit.hidden = true;
 			if (otp) otp.hidden = false;
@@ -726,7 +768,7 @@
 			setBusy(true);
 			let response = null;
 			try {
-				mergeNonce(data, await fetchNonce());
+				if (!preview) mergeNonce(data, await fetchNonce());
 				response = await postForm(data);
 			} catch (err) {
 				response = null;
@@ -786,6 +828,8 @@
 		renderNotes();
 		form.addEventListener('input', applyConditions);
 		form.addEventListener('change', applyConditions);
+		form.addEventListener('input', renderNotes);
+		form.addEventListener('change', renderNotes);
 		// Controlli con errore: si ricontrollano a ogni modifica; con validate-on=blur anche all'uscita dal campo digitato.
 		form.addEventListener('input', (event) => {
 			const target = event.target;

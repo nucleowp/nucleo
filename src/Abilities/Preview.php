@@ -323,6 +323,9 @@ final class Preview
             $scripts = is_array($stored['scripts'] ?? null) ? $stored['scripts'] : [];
         }
 
+        [$html, $iconCss] = self::liftIconStyles($html);
+        $css .= $iconCss;
+
         status_header(200);
         // Il CSS compilato entra come stile inline di un handle senza file, stampato da wp_head; "</" non chiude il tag.
         wp_register_style(self::STYLE_HANDLE, false, [], NUCLEO_VERSION);
@@ -338,6 +341,45 @@ final class Preview
     }
 
     private const STYLE_HANDLE = 'nucleo-preview';
+
+    /** Icona di un modulo nello style: data URI SVG prodotto con rawurlencode, quindi senza caratteri che chiudono la regola. */
+    private const ICON_STYLE = '/(--nc-form-[a-z]+-icon):url\((?:"|&quot;)?(data:image\/svg\+xml,[A-Za-z0-9%._~-]+)(?:"|&quot;)?\);?/';
+
+    /**
+     * wp_kses toglie dallo style le proprietà con url(data:...), quindi le icone dei moduli (mask) sparirebbero.
+     * Qui passano nel foglio di stile dell'anteprima, legate all'elemento con una classe.
+     * @return array{0:string,1:string} HTML senza quelle dichiarazioni e CSS da aggiungere
+     */
+    private static function liftIconStyles(string $html): array
+    {
+        if (!str_contains($html, '-icon:url(')) {
+            return [$html, ''];
+        }
+        $tags = new \WP_HTML_Tag_Processor($html);
+        $css = '';
+        $n = 0;
+        while ($tags->next_tag()) {
+            $style = $tags->get_attribute('style');
+            if (!is_string($style) || preg_match_all(self::ICON_STYLE, $style, $found, PREG_SET_ORDER) === 0) {
+                continue;
+            }
+            $class = 'nc-preview-icons-' . (++$n);
+            $rules = '';
+            foreach ($found as $m) {
+                $rules .= $m[1] . ':url("' . $m[2] . '");';
+            }
+            $css .= '.' . $class . '{' . $rules . '}';
+            $rest = trim((string) preg_replace(self::ICON_STYLE, '', $style));
+            if ($rest === '') {
+                $tags->remove_attribute('style');
+            } else {
+                $tags->set_attribute('style', $rest);
+            }
+            $tags->add_class($class);
+        }
+
+        return [$tags->get_updated_html(), $css];
+    }
 
     /**
      * Script dei blocchi come nella pagina pubblicata (view.js dei moduli a passi, menu, slider): eager in coda, gli altri

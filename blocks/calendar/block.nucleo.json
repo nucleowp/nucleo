@@ -1,0 +1,43 @@
+{
+  "name": "nc/calendar",
+  "version": 1,
+  "title": "Add to calendar",
+  "category": "action",
+  "description": "Links that add an event to Google Calendar, Outlook or an .ics file.",
+  "aiHints": "Start and end accept Y-m-d for all-day events, Y-m-d H:i, Y-m-d\\TH:i (seconds optional), ISO 8601 with offset or a unix timestamp; without offset the site timezone applies, and without end the event lasts one hour (one day when all-day).",
+  "content": {
+    "title": { "type": "string", "translatable": true, "required": true },
+    "start": { "type": "string", "required": true },
+    "end": { "type": "string" },
+    "location": { "type": "string", "translatable": true },
+    "description": { "type": "string", "translatable": true },
+    "url": { "type": "string" },
+    "googleLabel": { "type": "string", "translatable": true },
+    "outlookLabel": { "type": "string", "translatable": true },
+    "icsLabel": { "type": "string", "translatable": true }
+  },
+  "settings": {
+    "services": {
+      "type": "array",
+      "items": { "type": "string", "enum": ["google", "outlook", "ics"] },
+      "default": ["google", "ics"]
+    }
+  },
+  "supports": {
+    "style": ["typography", "color", "spacing", "size", "border", "motion"],
+    "responsive": true,
+    "visibility": true,
+    "bind": ["content.title", "content.start", "content.end", "content.location", "content.description", "content.url"]
+  },
+  "parts": {
+    "link": " .nc-calendar__link"
+  },
+  "children": false,
+  "parents": null,
+  "assets": {
+    "style": "style.css",
+    "script": null
+  },
+  "semantics": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CalendarRenderer"
+}

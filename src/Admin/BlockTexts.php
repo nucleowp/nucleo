@@ -40,6 +40,10 @@ final class BlockTexts
                 'title' => __('Button', 'nucleo'),
                 'description' => __('Link styled as a button, or an action button.', 'nucleo'),
             ],
+            'nc/calendar' => [
+                'title' => __('Add to calendar', 'nucleo'),
+                'description' => __('Links that add an event to Google Calendar, Outlook or an .ics file.', 'nucleo'),
+            ],
             'nc/collection-card' => [
                 'title' => __('Collection card', 'nucleo'),
                 'description' => __('Card of a nc/collection: its one child is repeated for each post. Only inside nc/collection.', 'nucleo'),

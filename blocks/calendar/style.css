@@ -1,0 +1,27 @@
+.nc-calendar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nc-space-2);
+}
+
+.nc-calendar__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nc-space-2);
+  padding: var(--nc-space-2) var(--nc-space-4);
+  border: 1px solid var(--nc-color-secondary);
+  border-radius: var(--nc-radius-md);
+  background: transparent;
+  color: var(--nc-color-secondary);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nc-calendar__link:focus-visible {
+  outline: 2px solid var(--nc-color-accent);
+  outline-offset: 2px;
+}
