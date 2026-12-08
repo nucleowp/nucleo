@@ -166,7 +166,8 @@ final class FormRest
             return self::answer($request, $params, $node, 429, [
                 'ok' => false,
                 'code' => 'rate_limited',
-                'message' => $config->labels['error'],
+                // Troppi tentativi in poco tempo da questo IP: un invito ad aspettare, non l'errore generico.
+                'message' => $config->labels['rateLimit'] !== '' ? $config->labels['rateLimit'] : $config->labels['error'],
             ]);
         }
 

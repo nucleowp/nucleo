@@ -66,6 +66,7 @@ final class FormConfig
         'codeBackLabel' => 'codeBack',
         'otpWrongMessage' => 'otpWrong',
         'otpLimitMessage' => 'otpLimit',
+        'rateLimitMessage' => 'rateLimit',
     ];
 
     /**
@@ -484,6 +485,7 @@ final class FormConfig
             'codeBack' => '',
             'otpWrong' => __('The code is not correct. Check it and try again.', 'nucleo'),
             'otpLimit' => __('Too many codes were requested for this address. Try again later.', 'nucleo'),
+            'rateLimit' => __('Too many attempts in a short time. Wait a minute and try again.', 'nucleo'),
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));
