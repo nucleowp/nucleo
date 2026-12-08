@@ -104,6 +104,7 @@ final class PropertyMap
         'toggleBackground' => ['menu', '--nc-menu-toggle-bg'],
         'toggleBorderColor' => ['menu', '--nc-menu-toggle-border'],
         'toggleRadius' => ['menu', '--nc-menu-toggle-radius'],
+        'toggleSize' => ['menu', '--nc-menu-toggle-size'],
         'toggleOpenColor' => ['menu', '--nc-menu-toggle-open-color'],
         'toggleOpenBackground' => ['menu', '--nc-menu-toggle-open-bg'],
         'toggleOpenBorderColor' => ['menu', '--nc-menu-toggle-open-border'],

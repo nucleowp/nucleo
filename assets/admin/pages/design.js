@@ -266,6 +266,10 @@
 			const font = draft.font || {};
 			const text = draft.text || {};
 			const color = draft.color || {};
+			const fluid = draft.fluid || {};
+			const fluidLabel = __( 'Fluid between %1$s and %2$s px', 'nucleo' )
+				.replace( '%1$s', String( fluid.min || 360 ) )
+				.replace( '%2$s', String( fluid.max || 1920 ) );
 			const options = [ ...new Set( [ ...SYSTEM_FONTS, font.body, font.heading, ...importedFonts ].filter( Boolean ) ) ];
 
 			const numberCell = ( which ) => ( _, row ) => {
@@ -343,7 +347,7 @@
 				h( 'div', { style: { minWidth: 0 } },
 					h( Card, {
 						title: __( 'Text scale', 'nucleo' ),
-						actions: h( 'span', { className: 'nc-field__help' }, __( 'Fluid between 375 and 1920 px', 'nucleo' ) ),
+						actions: h( 'span', { className: 'nc-field__help' }, fluidLabel ),
 						foot: __( 'Values in rem.', 'nucleo' ),
 					},
 					scaleTable ) ) );

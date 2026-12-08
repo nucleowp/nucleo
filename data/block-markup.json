@@ -135,7 +135,7 @@
         "dynamic": true
     },
     "nc/offcanvas": {
-        "html": "<div class=\"nc-offcanvas …\" style=\"--nc-offcanvas-width: width\"><button type=\"button\" class=\"nc-offcanvas__trigger\" aria-expanded=\"false\" aria-controls=\"panel id\">label</button><div class=\"nc-offcanvas__backdrop\" aria-hidden=\"true\" hidden></div><div class=\"nc-offcanvas__panel\" id=\"panel id\" role=\"dialog\" aria-modal=\"true\" tabindex=\"-1\" hidden>children</div></div>; view.js opens and closes the panel",
+        "html": "<div class=\"nc-offcanvas …\" style=\"--nc-offcanvas-width: width\"><button type=\"button\" class=\"nc-offcanvas__trigger\" aria-expanded=\"false\" aria-controls=\"panel id\">[<span class=\"nc-offcanvas__trigger-icon\" aria-hidden=\"true\"><svg…></span>]label (icon before or after, with settings.triggerIcon)</button><div class=\"nc-offcanvas__backdrop\" aria-hidden=\"true\" hidden></div><div class=\"nc-offcanvas__panel\" id=\"panel id\" role=\"dialog\" aria-modal=\"true\" tabindex=\"-1\" hidden>children</div></div>; view.js opens and closes the panel",
         "css": "panel fixed on the left or right edge, full height, width from --nc-offcanvas-width (default 20rem), scrolls on overflow; backdrop fixed over the page with semi-transparent black; html gets nc-offcanvas-locked while open (no page scroll)",
         "dynamic": false
     },

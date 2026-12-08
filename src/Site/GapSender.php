@@ -80,7 +80,7 @@ final class GapSender
 
     /**
      * Invia le lacune in ordine e si ferma al primo rate_limited: il server non accetta altro per ora.
-     * @param list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}> $gaps
+     * @param list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int,version:string}> $gaps
      * @return list<array{need:string, status:string, issue:?string}>
      */
     private static function sendAll(array $gaps): array

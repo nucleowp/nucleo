@@ -238,11 +238,11 @@ final class FormRest
                 return self::finish($request, $params, $submission);
             }
 
-            if (!RateLimiter::hit('otp|' . self::otpAddress($address), self::OTP_LIMIT, self::OTP_WINDOW)) {
+            if (self::otpLimited($config, $doc, $node, $address)) {
                 return self::answer($request, $params, $node, 429, [
                     'ok' => false,
                     'code' => 'rate_limited',
-                    'message' => $config->labels['error'],
+                    'message' => $config->labels['otpLimit'],
                 ]);
             }
             $ticket = OtpTickets::issue($submission, $otp);
@@ -306,11 +306,11 @@ final class FormRest
             }
         }
 
-        if (!RateLimiter::hit('otp|' . self::otpAddress($address), self::OTP_LIMIT, self::OTP_WINDOW)) {
+        if (self::otpLimited($config, $doc, $node, $address)) {
             return self::answer($request, $params, $node, 429, [
                 'ok' => false,
                 'code' => 'rate_limited',
-                'message' => $config->labels['error'],
+                'message' => $config->labels['otpLimit'],
             ]);
         }
 
@@ -859,6 +859,21 @@ final class FormRest
         }
 
         return ['values' => $values, 'secrets' => $secrets];
+    }
+
+    /**
+     * Un nuovo codice per questo indirizzo supera un limite: quello fisso (OTP_LIMIT in OTP_WINDOW, per tutti i moduli)
+     * o il tetto giornaliero del modulo (settings.otpDailyLimit, per giorno di calendario UTC). Conta la richiesta.
+     */
+    private static function otpLimited(FormConfig $config, int $doc, string $node, string $address): bool
+    {
+        $key = self::otpAddress($address);
+        if (!RateLimiter::hit('otp|' . $key, self::OTP_LIMIT, self::OTP_WINDOW)) {
+            return true;
+        }
+
+        return $config->otpDailyLimit > 0
+            && !RateLimiter::hit('otpday|' . $doc . '|' . $node . '|' . $key, $config->otpDailyLimit, DAY_IN_SECONDS);
     }
 
     /** Indirizzo per il limite OTP: minuscole, senza spazi e senza +tag nella parte locale (a+x@B.it = a@b.it). */

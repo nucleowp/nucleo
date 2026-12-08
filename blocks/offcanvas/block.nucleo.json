@@ -4,12 +4,18 @@
   "title": "Off-canvas",
   "category": "navigation",
   "description": "Trigger button that opens a side panel holding child blocks. The panel is a modal dialog.",
-  "aiHints": "settings.label is the trigger text and is required; an empty label outputs nothing. settings.side is left or right, default left. settings.width is a CSS length such as 20rem, 320px or 80vw, default 20rem. Child blocks go inside the panel. The panel is hidden until the trigger is pressed.",
+  "aiHints": "settings.label is the trigger text and is required; an empty label outputs nothing. settings.side is left or right, default left. settings.width is a CSS length such as 20rem, 320px or 80vw, default 20rem. settings.triggerIcon adds an nc/icon to the trigger, before or after the label (settings.triggerIconPosition); style the icon with style.parts.triggerIcon (for example a round accent background). Child blocks go inside the panel. The panel is hidden until the trigger is pressed.",
   "content": {},
   "settings": {
     "label": { "type": "string", "translatable": true, "required": true },
     "side": { "type": "string", "enum": ["left", "right"], "default": "left" },
-    "width": { "type": "string", "default": "20rem" }
+    "width": { "type": "string", "default": "20rem" },
+    "triggerIcon": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante accanto all'etichetta. Vuoto nessuna icona."
+    },
+    "triggerIconPosition": { "type": "string", "enum": ["before", "after"], "default": "before" }
   },
   "supports": {
     "style": ["color", "spacing", "border", "motion"],
@@ -19,6 +25,7 @@
   },
   "parts": {
     "trigger": " .nc-offcanvas__trigger",
+    "triggerIcon": " .nc-offcanvas__trigger-icon",
     "panel": " .nc-offcanvas__panel"
   },
   "children": true,

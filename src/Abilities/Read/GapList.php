@@ -22,7 +22,7 @@ final class GapList implements AbilityDefinition
     {
         return [
             'label' => __('Nucleo gaps', 'nucleo'),
-            'description' => 'Things the design needed that Nucleo could not do, reported with gap-report: need, block, workaround, page, count (times reported), first and last date (Y-m-d), kind (limit or bug), sent (status of the last delivery to the Nucleo team, null if never sent), issue (URL of the issue or null) and issueNumber. Newest first. queue: waiting (gaps waiting to be sent again), nextRun (UTC time of the next retry, or null) and overdue (true if the retry is more than 15 minutes late, because WP-Cron did not run).',
+            'description' => 'Things the design needed that Nucleo could not do, reported with gap-report: need, block, workaround, page, count (times reported), first and last date (Y-m-d), kind (limit or bug), sent (status of the last delivery to the Nucleo team, null if never sent), issue (URL of the issue or null), issueNumber and version (the Nucleo version the gap was last reported with). A gap not yet delivered from an older Nucleo version is not sent again, since it may be fixed: check it on this version and report it again with gap-report if it is still true. Newest first. queue: waiting (gaps waiting to be sent again), nextRun (UTC time of the next retry, or null) and overdue (true if the retry is more than 15 minutes late, because WP-Cron did not run).',
             'input_schema' => [
                 'type' => 'object',
                 'additionalProperties' => false,
@@ -49,6 +49,7 @@ final class GapList implements AbilityDefinition
                                 'sent' => ['type' => ['string', 'null']],
                                 'issue' => ['type' => ['string', 'null']],
                                 'issueNumber' => ['type' => ['integer', 'null'], 'minimum' => 1],
+                                'version' => ['type' => 'string'],
                             ],
                         ],
                     ],

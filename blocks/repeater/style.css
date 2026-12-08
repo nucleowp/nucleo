@@ -3,8 +3,8 @@
   gap: 1rem;
 }
 
-ul.nc-repeater,
-ol.nc-repeater {
+/* :where() lascia vincere le chiavi di stile del nodo (listStyle, margin, padding). */
+:where(ul, ol).nc-repeater {
   list-style: none;
   margin: 0;
   padding: 0;

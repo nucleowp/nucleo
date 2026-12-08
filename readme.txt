@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.37
+Stable tag: 0.5.38
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,16 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.38 =
+
+* New: nc/native-form has otpDailyLimit, the daily cap of codes per address, and otpLimitMessage, the text shown when a code limit is hit.
+* New: The nc/offcanvas button takes an icon with triggerIcon and triggerIconPosition, styled with the triggerIcon part.
+* New: The nc/menu style key toggleSize sets the size of the icon button.
+* New: Each saved gap records the Nucleo version; after an update, gaps not yet sent are not sent again, and gap-list shows the version.
+* Fixed: The language switcher shows the language folder on pages in the second language too.
+* Fixed: listStyle, margin and padding on nc/repeater with tag ul or ol are no longer overridden by the block CSS.
+* Fixed: The Design page shows the fluid text limits set in fluid.min and fluid.max.
 
 = 0.5.37 =
 

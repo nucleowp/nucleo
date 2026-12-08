@@ -14,7 +14,9 @@ use Nucleo\Blocks\RenderContext;
  * Markup (contratto tra renderer, style.css e view.js):
  *
  * <div class="nc-offcanvas … nc-offcanvas--{left|right}" style="--nc-offcanvas-width: {larghezza}">
- *   <button type="button" class="nc-offcanvas__trigger" aria-expanded="false" aria-controls="{panelId}">{etichetta}</button>
+ *   <button type="button" class="nc-offcanvas__trigger" aria-expanded="false" aria-controls="{panelId}">
+ *     [<span class="nc-offcanvas__trigger-icon" aria-hidden="true">svg</span>] {etichetta} (icona prima o dopo)
+ *   </button>
  *   <div class="nc-offcanvas__backdrop" aria-hidden="true" hidden></div>
  *   <div class="nc-offcanvas__panel" id="{panelId}" role="dialog" aria-modal="true" aria-label="{etichetta}" tabindex="-1" hidden>
  *     figli
@@ -40,10 +42,17 @@ final class OffcanvasRenderer implements Renderer
         $panelId = 'nc-offcanvas-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $node->id);
 
         $class = esc_attr($ctx->classes($node, 'nc-offcanvas--' . $side));
+        $text = esc_html($label);
+        $iconName = $node->settings['triggerIcon'] ?? '';
+        $svg = is_string($iconName) && $iconName !== '' ? IconRenderer::svg($iconName) : '';
+        if ($svg !== '') {
+            $icon = '<span class="nc-offcanvas__trigger-icon" aria-hidden="true">' . $svg . '</span>';
+            $text = ($node->settings['triggerIconPosition'] ?? 'before') === 'after' ? $text . $icon : $icon . $text;
+        }
 
         return '<div class="' . $class . '" style="--nc-offcanvas-width: ' . esc_attr($width) . '">'
             . '<button type="button" class="nc-offcanvas__trigger" aria-expanded="false" aria-controls="' . esc_attr($panelId) . '">'
-            . esc_html($label) . '</button>'
+            . $text . '</button>'
             . '<div class="nc-offcanvas__backdrop" aria-hidden="true" hidden></div>'
             . '<div class="nc-offcanvas__panel" id="' . esc_attr($panelId) . '" role="dialog" aria-modal="true"'
             . ' aria-label="' . esc_attr($label) . '" tabindex="-1" hidden>'

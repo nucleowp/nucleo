@@ -162,8 +162,8 @@ html.nc-menu-locked {
 
   .nc-menu--offcanvas.is-ready .nc-menu__toggle--icon {
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--nc-menu-toggle-size, 2.75rem);
+    height: var(--nc-menu-toggle-size, 2.75rem);
     padding: 0;
     border: 0;
   }
@@ -344,8 +344,8 @@ html.nc-menu-locked {
 
   .nc-menu--offcanvas.nc-menu--bp-lg.is-ready .nc-menu__toggle--icon {
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--nc-menu-toggle-size, 2.75rem);
+    height: var(--nc-menu-toggle-size, 2.75rem);
     padding: 0;
     border: 0;
   }
@@ -526,8 +526,8 @@ html.nc-menu-locked {
 
   .nc-menu--offcanvas.nc-menu--bp-xl.is-ready .nc-menu__toggle--icon {
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--nc-menu-toggle-size, 2.75rem);
+    height: var(--nc-menu-toggle-size, 2.75rem);
     padding: 0;
     border: 0;
   }

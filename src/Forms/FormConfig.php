@@ -24,6 +24,8 @@ final class FormConfig
     public const VALIDATE_ON = ['submit', 'blur'];
     /** Secondi massimi di attesa prima di un nuovo invio del codice (settings.resendAfter). */
     private const MAX_RESEND = 600;
+    /** Codici massimi al giorno per indirizzo e modulo (settings.otpDailyLimit). */
+    private const MAX_OTP_DAILY = 50;
     private const MAX_FIELDS = 40;
     private const TYPES = [
         'text', 'email', 'tel', 'url', 'textarea', 'number', 'date',
@@ -63,6 +65,7 @@ final class FormConfig
         'stepCounterLabel' => 'stepCounter',
         'codeBackLabel' => 'codeBack',
         'otpWrongMessage' => 'otpWrong',
+        'otpLimitMessage' => 'otpLimit',
     ];
 
     /**
@@ -80,6 +83,7 @@ final class FormConfig
      * @param string $checks settings.checks: native o custom
      * @param int $resendAfter settings.resendAfter: secondi prima di un nuovo invio del codice, 0..600
      * @param string $validateOn settings.validateOn: submit o blur
+     * @param int $otpDailyLimit settings.otpDailyLimit: codici al giorno per indirizzo su questo modulo, 0 nessun tetto
      */
     public function __construct(
         public readonly string $node,
@@ -99,6 +103,7 @@ final class FormConfig
         public readonly string $checks = 'native',
         public readonly int $resendAfter = 0,
         public readonly string $validateOn = 'submit',
+        public readonly int $otpDailyLimit = 0,
     ) {
     }
 
@@ -126,6 +131,7 @@ final class FormConfig
             self::checks($settings['checks'] ?? null),
             self::resendAfter($settings['resendAfter'] ?? null),
             self::validateOn($settings['validateOn'] ?? null),
+            self::otpDailyLimit($settings['otpDailyLimit'] ?? null),
         );
     }
 
@@ -157,6 +163,7 @@ final class FormConfig
             self::checks($data['checks'] ?? null),
             self::resendAfter($data['resendAfter'] ?? null),
             self::validateOn($data['validateOn'] ?? null),
+            self::otpDailyLimit($data['otpDailyLimit'] ?? null),
         );
     }
 
@@ -205,6 +212,9 @@ final class FormConfig
         }
         if ($this->validateOn !== 'submit') {
             $data['validateOn'] = $this->validateOn;
+        }
+        if ($this->otpDailyLimit > 0) {
+            $data['otpDailyLimit'] = $this->otpDailyLimit;
         }
 
         return $data;
@@ -349,6 +359,12 @@ final class FormConfig
         return is_int($raw) ? min(max($raw, 0), self::MAX_RESEND) : 0;
     }
 
+    /** Codici al giorno per indirizzo, da 0 a MAX_OTP_DAILY (intero limitato, 0 se assente). */
+    private static function otpDailyLimit(mixed $raw): int
+    {
+        return is_int($raw) ? min(max($raw, 0), self::MAX_OTP_DAILY) : 0;
+    }
+
     /** Validazione: blur solo se dichiarato, altrimenti submit. */
     private static function validateOn(mixed $raw): string
     {
@@ -467,6 +483,7 @@ final class FormConfig
             'stepCounter' => '',
             'codeBack' => '',
             'otpWrong' => __('The code is not correct. Check it and try again.', 'nucleo'),
+            'otpLimit' => __('Too many codes were requested for this address. Try again later.', 'nucleo'),
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

@@ -79,6 +79,8 @@ final class Gaps
             $gap['last'] = $today;
             $gap['workaround'] = $workaround;
             $gap['kind'] = $kind;
+            // Segnalata di nuovo: il problema c'è ancora con la versione installata.
+            $gap['version'] = self::version();
         } else {
             $gap = [
                 'need' => $need,
@@ -93,6 +95,7 @@ final class Gaps
                 'issue' => null,
                 'attempts' => 0,
                 'next' => 0,
+                'version' => self::version(),
             ];
         }
 
@@ -146,9 +149,10 @@ final class Gaps
     }
 
     /**
-     * Lacune da inviare adesso: mai inviate o con invio fallito, senza issue, con meno di MAX_ATTEMPTS tentativi e con
-     * il prossimo tentativo passato. Le più vecchie prima.
-     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}>
+     * Lacune da inviare adesso: mai inviate o con invio fallito, senza issue, con meno di MAX_ATTEMPTS tentativi, con
+     * il prossimo tentativo passato e segnalate con la versione installata. Le più vecchie prima. Una lacuna di una
+     * versione precedente non parte più: può essere già risolta, e l'agente la segnala di nuovo se c'è ancora.
+     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int,version:string}>
      */
     public static function due(int $now, int $limit): array
     {
@@ -159,6 +163,7 @@ final class Gaps
                 && $gap['issue'] === null
                 && $gap['attempts'] < self::MAX_ATTEMPTS
                 && $gap['next'] <= $now
+                && $gap['version'] === self::version()
             ) {
                 $due[] = $gap;
             }
@@ -169,7 +174,7 @@ final class Gaps
 
     /**
      * Lacune salvate, dalla più recente.
-     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}>
+     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int,version:string}>
      */
     public static function all(): array
     {
@@ -178,7 +183,7 @@ final class Gaps
 
     /**
      * Lacune dall'opzione, scartando le voci malformate. Le voci salvate prima dei campi di invio valgono come mai inviate.
-     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int}>
+     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int,version:string}>
      */
     private static function stored(): array
     {
@@ -212,10 +217,18 @@ final class Gaps
                     'issue' => is_string($gap['issue'] ?? null) ? $gap['issue'] : null,
                     'attempts' => is_int($gap['attempts'] ?? null) ? $gap['attempts'] : 0,
                     'next' => is_int($gap['next'] ?? null) ? $gap['next'] : 0,
+                    // Le voci salvate prima di questo campo non hanno versione: valgono come versione precedente.
+                    'version' => is_string($gap['version'] ?? null) ? $gap['version'] : '',
                 ];
             }
         }
 
         return $gaps;
+    }
+
+    /** Versione di Nucleo installata, registrata sulla lacuna. */
+    private static function version(): string
+    {
+        return defined('NUCLEO_VERSION') ? (string) NUCLEO_VERSION : '';
     }
 }
