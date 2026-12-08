@@ -15,8 +15,7 @@ use Nucleo\Support\PinnedHttp;
 /** nucleo/media-import: importa un'immagine pubblica da URL nella libreria media, con testo alternativo. */
 final class MediaImport implements AbilityDefinition
 {
-    private const TIMEOUT = 15;
-    private const MAX_BYTES = 10 * 1024 * 1024;
+    private const TIMEOUT = 60;
     private const MAX_REDIRECTS = 3;
 
     public function name(): string
@@ -28,7 +27,7 @@ final class MediaImport implements AbilityDefinition
     {
         return [
             'label' => __('Import image', 'nucleo'),
-            'description' => 'Downloads a public image or document from an https URL and adds it to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the extension in the URL path, checked against the content), up to 10 MB.',
+            'description' => 'Downloads a public image or document from an https URL and adds it to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the extension in the URL path, checked against the content), up to the upload limit of the site (at least 10 MB, at most 64 MB).',
             'input_schema' => [
                 'type' => 'object',
                 'required' => ['url', 'alt'],
@@ -80,7 +79,7 @@ final class MediaImport implements AbilityDefinition
         // IP fissato a ogni passo; i redirect si seguono solo verso URL a loro volta verificati.
         $response = PinnedHttp::request('GET', $url, [
             'timeout' => self::TIMEOUT,
-            'limit_response_size' => self::MAX_BYTES,
+            'limit_response_size' => ImageSaver::maxBytes(),
         ], $guard, self::MAX_REDIRECTS);
         if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
             return self::failure('download_failed', __('Download failed.', 'nucleo'));

@@ -113,6 +113,20 @@ final class FieldCatalog
     }
 
     /** Il campo è una relation di un gruppo di campi con location sul tipo $postType. */
+    /** Vero se $field è una relation di almeno un tipo di contenuto del modello (chiave di via). */
+    public static function isAnyRelation(string $field): bool
+    {
+        foreach (ModelRepository::model()['fieldGroups'] as $group) {
+            foreach ($group['fields'] ?? [] as $candidate) {
+                if (is_array($candidate) && ($candidate['key'] ?? null) === $field && ($candidate['type'] ?? null) === 'relation') {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private static function isRelation(string $postType, string $field): bool
     {
         foreach (ModelRepository::model()['fieldGroups'] as $group) {

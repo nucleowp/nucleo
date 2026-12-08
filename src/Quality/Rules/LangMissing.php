@@ -49,8 +49,9 @@ final class LangMissing implements Rule
                 continue;
             }
 
+            // La lingua dichiarata sul nodo o su un antenato (una sezione, un contenitore) vale per il testo.
             $settings = is_array($entry['node']['settings'] ?? null) ? $entry['node']['settings'] : [];
-            $lang = $settings['lang'] ?? null;
+            $lang = ($entry['lang'] ?? '') !== '' ? $entry['lang'] : ($settings['lang'] ?? null);
             if (is_string($lang) && trim($lang) !== '') {
                 continue;
             }
@@ -67,7 +68,7 @@ final class LangMissing implements Rule
                 $this->severity(),
                 sprintf(
                     /* translators: %s: site locale, e.g. it_IT. */
-                    __('The text looks English but the site locale is %s: set settings.lang on the block.', 'nucleo'),
+                    __('The text looks English but the site locale is %s: set settings.lang on the block or on a parent.', 'nucleo'),
                     $this->locale,
                 ),
                 [['doc' => $entry['doc'], 'id' => $entry['id']]],

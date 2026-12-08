@@ -166,7 +166,8 @@
               "is": { "type": "string", "minLength": 1 },
               "source": { "enum": ["post", "nucleo", "item", "acf", "metabox", "jetengine", "author", "term", "site"] },
               "field": { "type": "string", "minLength": 1 },
-              "parts": { "description": "filled o empty su un parametro di sezione con parts: pieno se almeno una parte è piena.", "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "object", "required": ["source", "field"], "additionalProperties": false, "properties": { "source": { "enum": ["post", "nucleo", "item", "acf", "metabox", "jetengine", "author", "term", "site"] }, "field": { "type": "string", "minLength": 1 } } } },
+              "via": { "description": "Chiave di una relation del modello: il campo si legge sul primo contenuto pubblicato collegato. Solo con source post, nucleo, author, acf, metabox, jetengine, woo.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "parts": { "description": "filled o empty su un parametro di sezione con parts: pieno se almeno una parte è piena.", "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "object", "required": ["source", "field"], "additionalProperties": false, "properties": { "source": { "enum": ["post", "nucleo", "item", "acf", "metabox", "jetengine", "author", "term", "site"] }, "field": { "type": "string", "minLength": 1 }, "via": { "description": "Chiave di una relation del modello: il campo si legge sul primo contenuto pubblicato collegato. Solo con source post, nucleo, author, acf, metabox, jetengine, woo.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } } } },
               "value": {
                 "description": "Valore di confronto per equals, not_equals (uno scalare) e in (lista non vuota di scalari).",
                 "type": ["string", "number", "boolean", "array"],
@@ -199,6 +200,7 @@
           "enum": ["post", "term", "author", "site", "nucleo", "acf", "metabox", "jetengine", "woo", "user", "query", "param", "item"]
         },
         "field": { "type": "string", "minLength": 1 },
+        "via": { "description": "Chiave di una relation del modello: il campo si legge sul primo contenuto pubblicato collegato. Solo con source post, nucleo, author, acf, metabox, jetengine, woo.", "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
         "fallback": { "type": "string" },
         "format": {
           "description": "Formato data PHP per un campo data, per esempio \"j F Y\".",

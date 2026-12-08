@@ -21,6 +21,10 @@ use Nucleo\Content\FieldValues;
  */
 final class CollectionConfig
 {
+    /** Schede per pagina al massimo con paginazione (pages, more) e senza (none). */
+    private const MAX_PAGE = 48;
+    private const MAX_ALL = 200;
+
     private const MAX_FILTERS = 12;
     private const MAX_SORTS = 8;
     private const KEY_RE = '/\A[a-z][a-z0-9_]{0,23}\z/';
@@ -97,6 +101,10 @@ final class CollectionConfig
         $orderby = self::validOrderby($settings['orderby'] ?? null, $fieldTypes, $source)
             ? (string) $settings['orderby']
             : ($terms ? 'name' : 'date');
+        // Senza paginazione l'elenco intero sta in una pagina: il tetto sale da 48 a 200; oltre il tetto vale il tetto.
+        $paging = self::enum($settings['paging'] ?? null, ['pages', 'more', 'none'], 'pages');
+        $perPage = min(self::intIn($settings['perPage'] ?? null, 1, self::MAX_ALL, 12), $paging === 'none' ? self::MAX_ALL : self::MAX_PAGE);
+
         $prefix = self::matching($settings['prefix'] ?? null, self::PREFIX_RE);
         if ($prefix === '') {
             $prefix = 'f';
@@ -107,14 +115,14 @@ final class CollectionConfig
             source: $source,
             component: $component,
             postType: $postType,
-            perPage: self::intIn($settings['perPage'] ?? null, 1, 48, 12),
+            perPage: $perPage,
             orderby: $orderby,
             order: self::enum($settings['order'] ?? null, ['asc', 'desc'], $terms ? 'asc' : 'desc'),
             prefix: $prefix,
             filters: $terms ? [] : self::parseFilters(self::items($settings['filters'] ?? null), $fieldTypes),
             sorts: $terms ? [] : self::parseSorts(self::items($settings['sorts'] ?? null), $fieldTypes, $source),
             views: self::parseViews(self::items($settings['views'] ?? null)),
-            paging: self::enum($settings['paging'] ?? null, ['pages', 'more', 'none'], 'pages'),
+            paging: $paging,
             counts: !$terms && (is_bool($settings['counts'] ?? null) ? $settings['counts'] : true),
             mobileFilters: self::enum($settings['mobileFilters'] ?? null, ['drawer', 'inline'], 'drawer'),
             taxonomy: $taxonomy,

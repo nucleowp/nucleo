@@ -67,6 +67,9 @@ final class BindSlot implements DynamicRenderer
         if (is_array($bind['parts'] ?? null)) {
             return self::joinParts($bind);
         }
+        if (isset($bind['via'])) {
+            return self::onRelated($bind, static fn (): ?string => self::resolve(array_diff_key($bind, ['via' => true])), '');
+        }
         $source = $bind['source'] ?? null;
         $field = $bind['field'] ?? null;
         if (!is_string($source) || !is_string($field)) {
@@ -100,8 +103,11 @@ final class BindSlot implements DynamicRenderer
             if ($source === 'post' && $field === 'date' && is_string($part['format'] ?? null)) {
                 $field = 'date.raw';
             }
-            $stored = isset($part['equals']) || isset($part['map']) ? self::stored($source, $field) : [];
-            $text = BindTransform::text(BindTransform::apply(self::read($source, $field), $part, $stored));
+            $text = (string) self::onRelated($part, static function () use ($source, $field, $part): string {
+                $stored = isset($part['equals']) || isset($part['map']) ? self::stored($source, $field) : [];
+
+                return BindTransform::text(BindTransform::apply(self::read($source, $field), $part, $stored));
+            }, '');
             if ($text !== '') {
                 $texts[] = $text;
             }
@@ -109,6 +115,34 @@ final class BindSlot implements DynamicRenderer
         $separator = is_string($bind['separator'] ?? null) ? $bind['separator'] : ' · ';
 
         return implode($separator, $texts);
+    }
+
+    /** Sorgenti che leggono un post: solo queste accettano via. */
+    public const VIA_SOURCES = ['post', 'nucleo', 'author', 'acf', 'metabox', 'jetengine', 'woo'];
+
+    /**
+     * Con via (chiave di una relation): esegue $read con il primo contenuto collegato come post corrente, come in
+     * una scheda. Senza contenuto collegato restituisce $empty. Senza via, o con una sorgente che non legge un post,
+     * esegue $read e basta.
+     *
+     * @param array<string,mixed> $spec bind, parte o condizione
+     */
+    public static function onRelated(array $spec, callable $read, mixed $empty): mixed
+    {
+        $via = $spec['via'] ?? null;
+        if (!is_string($via) || $via === '' || !in_array($spec['source'] ?? null, self::VIA_SOURCES, true)) {
+            return $read();
+        }
+        $related = BindingResolver::relatedPost(Loop::post()->ID ?? get_queried_object_id(), $via);
+        if ($related === null) {
+            return $empty;
+        }
+        Loop::push($related);
+        try {
+            return $read();
+        } finally {
+            Loop::pop();
+        }
     }
 
     /**

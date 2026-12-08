@@ -6,6 +6,7 @@ namespace Nucleo\Schema;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Bindings\BindSlot;
 use Nucleo\Blocks\Core\IconRenderer;
 use Nucleo\Blocks\Manifest;
 use Nucleo\Blocks\NodeValidator;
@@ -23,6 +24,11 @@ use RuntimeException;
 /** Valida un documento: prima lo schema JSON, poi le regole che dipendono dai manifest dei blocchi. */
 final class DocumentValidator
 {
+    /** Impostazioni ammesse su ogni blocco. lang: lingua del contenuto del nodo (attributo lang del suo primo elemento). */
+    public const COMMON_SETTINGS = [
+        'lang' => ['type' => 'string', 'pattern' => '^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$'],
+    ];
+
     private const SCHEMA_FILE = __DIR__ . '/../../schema/document.schema.json';
 
     /** Tipi JSON Schema veri. Gli altri tipi dei manifest (es. "inline-rich-text") si validano come stringa. */
@@ -145,7 +151,7 @@ final class DocumentValidator
         if ($manifest !== null) {
             $this->checkParent($manifest, $parent, $path, $errors);
             $this->checkProps($node, 'content', $manifest->content, $path, $errors);
-            $this->checkProps($node, 'settings', $manifest->settings, $path, $errors);
+            $this->checkProps($node, 'settings', $manifest->settings + self::COMMON_SETTINGS, $path, $errors);
             $this->checkStyle($node, $manifest, $parent, $path, $errors);
             $this->checkBind($node, $manifest, $path, $errors);
             $this->checkNode($node, $manifest, $path, $errors);
@@ -230,6 +236,7 @@ final class DocumentValidator
             if (is_string($spec['source'] ?? null) && is_string($spec['field'] ?? null)) {
                 $this->checkBindField($spec['source'], $spec['field'], "$bindPath/field", $errors);
             }
+            $this->checkVia($spec, $bindPath, $errors);
             if (array_key_exists('parts', $spec)) {
                 $this->checkBindParts($spec['parts'], $bindPath, $errors);
             }
@@ -267,6 +274,7 @@ final class DocumentValidator
             }
             $this->checkCaseAndTemplate($part, $partPath, $errors);
             $this->checkBindField($part['source'], $part['field'], $partPath, $errors);
+            $this->checkVia($part, $partPath, $errors);
         }
     }
 
@@ -318,6 +326,38 @@ final class DocumentValidator
                 is_scalar($template) ? $template : null,
                 [],
                 __('add {value} where the bound value goes', 'nucleo'),
+            );
+        }
+    }
+
+    /**
+     * via di un bind, di una parte o di una condizione: chiave di una relation del modello, con una sorgente che legge un post.
+     * @param array<string,mixed> $spec
+     * @param list<ValidationError> $errors
+     */
+    private function checkVia(array $spec, string $at, array &$errors): void
+    {
+        if (!array_key_exists('via', $spec)) {
+            return;
+        }
+        $via = $spec['via'];
+        if (!is_string($via) || !FieldCatalog::isAnyRelation($via)) {
+            $errors[] = new ValidationError(
+                "$at/via",
+                sprintf(/* translators: %s: value of via */ __('via is not a relation field of the model: %s', 'nucleo'), is_scalar($via) ? (string) $via : ''),
+                is_scalar($via) ? $via : null,
+                [],
+                __('use the key of a relation field, for example the field that links an event to its speaker', 'nucleo'),
+                'unknown_field',
+            );
+        }
+        if (!in_array($spec['source'] ?? null, BindSlot::VIA_SOURCES, true)) {
+            $errors[] = new ValidationError(
+                "$at/via",
+                __('via works only with a source that reads a post', 'nucleo'),
+                is_string($spec['source'] ?? null) ? $spec['source'] : null,
+                BindSlot::VIA_SOURCES,
+                __('remove via or use one of these sources', 'nucleo'),
             );
         }
     }
@@ -917,6 +957,8 @@ final class DocumentValidator
                 $errors[] = new ValidationError("$path/field", $unknown, $field, [], __('use a field that exists for the source', 'nucleo'), 'unknown_field');
             }
         }
+
+        $this->checkVia($condition, $path, $errors);
 
         $value = $condition['value'] ?? null;
         if (in_array($is, ['equals', 'not_equals'], true) && !is_scalar($value)) {

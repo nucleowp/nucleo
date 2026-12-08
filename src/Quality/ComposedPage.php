@@ -25,7 +25,7 @@ final class ComposedPage
      * @param list<array{doc:string,id:string,prop:string,value:string}> $styles valori stringa di style, uno per breakpoint
      * @param list<array{doc:string,id:string,actions:list<array{type:string,target:string}>}> $forms moduli con azioni esterne
      * @param list<array{doc:string,id:string,area:string,conditions:string}> $layouts layout composti: id della radice, area e condizioni (JSON)
-     * @param list<array{doc:string,id:string,type:string,node:array<string,mixed>,visible:array<string,bool>}> $nodes tutti i nodi in ordine di documento, senza children; visible combina il nodo e i suoi antenati
+     * @param list<array{doc:string,id:string,type:string,node:array<string,mixed>,visible:array<string,bool>,lang?:string}> $nodes tutti i nodi in ordine di documento, senza children; visible combina il nodo e i suoi antenati; lang: settings.lang del nodo o dell'antenato più vicino
      * @param array{css:int,js:int}|null $weight byte di CSS e JS che Nucleo serve alla pagina; null se non misurabile (senza WordPress o senza post)
      */
     public function __construct(

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.39
+Stable tag: 0.5.40
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,14 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.5.40 =
+
+* New: binds, parts and visibility conditions accept via, which reads the field on the first published item linked by a relation; for example the speaker image in an event card.
+* New: settings.lang works on every block and becomes the lang attribute of its first element; on nc/section-ref it goes on the root of the section, and the language check takes parents into account.
+* Improved: nc/collection without paging accepts up to 200 cards per page.
+* Improved: media-import and media-upload accept files up to the upload limit of the site, between 10 and 64 MB.
+* Fixed: a parameter bind on a style the block does not have is rejected when the section is saved, not only on the page that uses it.
 
 = 0.5.39 =
 

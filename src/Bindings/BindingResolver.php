@@ -601,6 +601,29 @@ final class BindingResolver
     }
 
     /**
+     * Primo contenuto collegato da una relation del post (bind con via): pubblicato, senza password, di un tipo
+     * che un elenco può mostrare. Null se la relation manca, è vuota o non ha contenuti visibili.
+     */
+    public static function relatedPost(int $postId, string $via): ?\WP_Post
+    {
+        $found = $postId > 0 ? self::locate($postId, $via) : null;
+        if ($found === null || $found[0]['type'] !== 'relation' || $found[2] !== []) {
+            return null;
+        }
+        foreach (is_array($found[1]) ? $found[1] : [$found[1]] as $id) {
+            $post = is_numeric($id) && (int) $id > 0 ? get_post((int) $id) : null;
+            if (
+                $post instanceof \WP_Post && $post->post_status === 'publish' && $post->post_password === ''
+                && \Nucleo\Runtime\Collection\CollectionQuery::postTypeAllowed($post->post_type)
+            ) {
+                return $post;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Numero di elementi pubblicati di una relation; null se il campo non è una relation o non esiste.
      * Come relationTitle, le bozze e i post privati non si contano.
      */

@@ -33,7 +33,7 @@
     "hideEmpty": { "type": "boolean", "default": true, "description": "Source terms: hide the terms with no posts." },
     "cardSize": { "type": "string", "enum": ["auto", "small"], "default": "auto", "description": "Every source: small sets a narrower minimum column width of the grid (9rem instead of 16rem)." },
     "params": { "type": "object", "description": "Source component only: values of the params of the component schema, scalars or arrays of scalars. Other sources: not allowed." },
-    "perPage": { "type": "integer", "minimum": 1, "maximum": 48, "default": 12 },
+    "perPage": { "type": "integer", "minimum": 1, "maximum": 200, "default": 12, "description": "Cards per page: up to 48 with paging pages or more, up to 200 with paging none (a higher value counts as the maximum)." },
     "orderby": { "type": "string", "description": "Default posts: date. Default terms: name. Terms accept name, slug, count or field:<key>; posts accept date, title, menu_order or field:<key>." },
     "order": { "type": "string", "enum": ["asc", "desc"], "description": "Default posts: desc. Default terms: asc." },
     "then": { "type": "string", "default": "", "description": "Posts only. Second key of the base order, after orderby: date, title, menu_order or field:<key>. Empty: none. Not applied when the visitor picks a sort option." },

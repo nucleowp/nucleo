@@ -410,6 +410,10 @@ final class SectionExpander
         if (array_key_exists('visibility', $node)) {
             $expanded['visibility'] = $node['visibility'];
         }
+        // La lingua dell'istanza va sulla radice della sezione: vale per tutti i testi, parametri compresi.
+        if (is_string($settings['lang'] ?? null) && $settings['lang'] !== '') {
+            $expanded['settings'] = ['lang' => $settings['lang']] + (is_array($expanded['settings'] ?? null) ? $expanded['settings'] : []);
+        }
 
         return $expanded;
     }
@@ -451,7 +455,7 @@ final class SectionExpander
                 $this->err($st, $ctx['override'], $at, __('bind field missing', 'nucleo'));
                 continue;
             }
-            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1, 'format' => 1, 'equals' => 1, 'map' => 1, 'case' => 1, 'template' => 1, 'parts' => 1, 'separator' => 1]);
+            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1, 'format' => 1, 'equals' => 1, 'map' => 1, 'case' => 1, 'template' => 1, 'parts' => 1, 'separator' => 1, 'via' => 1]);
         }
 
         return $out;
@@ -499,7 +503,7 @@ final class SectionExpander
         if ($key === 'visible') {
             // Booleano: il nodo si vede quando il dato è vero (la sorgente è sempre un singolo campo, vedi dataParams).
             if (($ctx['types'][$parts[0]] ?? null) === 'boolean') {
-                return ['is' => 'equals', 'source' => $data['source'], 'field' => $data['field'], 'value' => true];
+                return ['is' => 'equals', 'source' => $data['source'], 'field' => $data['field'], 'value' => true] + self::viaOf($data);
             }
             if (is_string($fallback) && trim($fallback) !== '') {
                 return [];
@@ -509,14 +513,14 @@ final class SectionExpander
                 $sources = [];
                 foreach ($data['parts'] as $part) {
                     if (is_array($part) && is_string($part['source'] ?? null) && is_string($part['field'] ?? null)) {
-                        $sources[] = ['source' => $part['source'], 'field' => $part['field']];
+                        $sources[] = ['source' => $part['source'], 'field' => $part['field']] + self::viaOf($part);
                     }
                 }
 
                 return ['is' => 'filled', 'parts' => $sources];
             }
 
-            return ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']];
+            return ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']] + self::viaOf($data);
         }
         if (is_array($data['parts'] ?? null)) {
             // Il parametro del section-ref ha parts: passano le sue parti e il suo separator.
@@ -527,7 +531,7 @@ final class SectionExpander
         } else {
             $out = ['source' => $data['source'], 'field' => $alt ? ((string) $data['field']) . '.alt' : $data['field']];
             // Le chiavi di trasformazione del bind sul section-ref prima, poi quelle del parametro interno.
-            foreach (['format', 'equals', 'map', 'case', 'template'] as $name) {
+            foreach (['format', 'equals', 'map', 'case', 'template', 'via'] as $name) {
                 if (array_key_exists($name, $data)) {
                     $out[$name] = $data[$name];
                 } elseif (array_key_exists($name, $bind)) {
@@ -540,6 +544,33 @@ final class SectionExpander
         }
 
         return $out;
+    }
+
+    /**
+     * via di un bind o di una parte, se c'è: si porta nelle condizioni ricavate dal bind.
+     * @param array<mixed> $spec
+     * @return array<string,string>
+     */
+    private static function viaOf(array $spec): array
+    {
+        return is_string($spec['via'] ?? null) ? ['via' => $spec['via']] : [];
+    }
+
+    /**
+     * Gruppo di stile della chiave "style.<prop>[.<bp>]" che il blocco del nodo non ha; null se lo ha o se non si sa.
+     * @param array<mixed> $node
+     */
+    private static function unsupportedStyle(array $node, string $key): ?string
+    {
+        $prop = explode('.', $key)[1] ?? '';
+        $group = \Nucleo\Css\PropertyMap::group($prop);
+        $manifest = is_string($node['type'] ?? null) ? \Nucleo\Services::registry()->get($node['type']) : null;
+        if ($group === null || $manifest === null) {
+            return null;
+        }
+        $groups = is_array($manifest->supports['style'] ?? null) ? $manifest->supports['style'] : [];
+
+        return in_array($group, $groups, true) ? null : $group;
     }
 
     /**
@@ -558,6 +589,17 @@ final class SectionExpander
         $prefix = explode('.', $key)[0];
         if ($key !== 'visible' && !in_array($prefix, ['content', 'settings', 'style'], true)) {
             $this->err($st, $ctx['override'], $at, __('bind key not supported', 'nucleo'), $key);
+            return false;
+        }
+        // Uno stile che il blocco non ha: errore già al salvataggio della sezione, non solo sulla pagina che sceglie
+        // quel valore. Solo sulla sezione stessa (nessun override): le pagine già salvate non diventano non valide.
+        if ($prefix === 'style' && $ctx['override'] === null && ($unsupported = self::unsupportedStyle($node, $key)) !== null) {
+            $this->err($st, $ctx['override'], $at, sprintf(
+                /* translators: 1: style group, 2: block type. */
+                __('style group "%1$s" not supported by %2$s: put the bind on a nc/container around it', 'nucleo'),
+                $unsupported,
+                (string) ($node['type'] ?? ''),
+            ), $key);
             return false;
         }
         $field = $bind['field'] ?? null;

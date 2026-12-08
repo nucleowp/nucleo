@@ -163,6 +163,10 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                 $html,
             );
         }
+        $lang = $node->settings['lang'] ?? null;
+        if (is_string($lang) && preg_match('/\A[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}\z/', $lang) === 1) {
+            $html = self::firstTagAttr($html, ' lang="' . $lang . '"');
+        }
         if ($this->markIds) {
             $html = $this->markNode($node, $html);
         }
@@ -177,6 +181,23 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         }
         if (is_array($when) && $when !== []) {
             return $this->slot('nc/visibility', ['when' => $when, 'html' => $html], '');
+        }
+
+        return $html;
+    }
+
+    /** Aggiunge un attributo al primo tag di apertura dell'HTML, saltando i commenti degli slot. Senza tag: invariato. */
+    private static function firstTagAttr(string $html, string $attr): string
+    {
+        $offset = 0;
+        while (preg_match('/<!--.*?-->|<([a-zA-Z][a-zA-Z0-9-]*)/s', $html, $m, PREG_OFFSET_CAPTURE, $offset) === 1) {
+            if (!isset($m[1])) {
+                $offset = $m[0][1] + strlen($m[0][0]);
+                continue;
+            }
+            $at = $m[1][1] + strlen($m[1][0]);
+
+            return substr($html, 0, $at) . $attr . substr($html, $at);
         }
 
         return $html;
@@ -262,8 +283,15 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         }
         $source = $spec['source'] ?? null;
         $field = $spec['field'] ?? null;
+        if (!is_string($source) || !is_string($field)) {
+            return null;
+        }
+        $condition = ['is' => 'filled', 'source' => $source, 'field' => $field];
+        if (is_string($spec['via'] ?? null)) {
+            $condition['via'] = $spec['via'];
+        }
 
-        return is_string($source) && is_string($field) ? ['is' => 'filled', 'source' => $source, 'field' => $field] : null;
+        return $condition;
     }
 
     /**
@@ -297,7 +325,8 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                 }
                 $separator = is_string($spec['separator'] ?? null) ? $spec['separator'] : ' · ';
                 $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '';
-                $statics = array_map(fn (array $part): ?string => $this->bindings?->staticValue($part['source'], $part['field']), $parts);
+                // Una parte con via si legge sempre a runtime: il contenuto collegato può cambiare.
+                $statics = array_map(fn (array $part): ?string => isset($part['via']) ? null : $this->bindings?->staticValue($part['source'], $part['field']), $parts);
                 if (in_array(null, $statics, true)) {
                     $token = '__NCB' . (++$this->bindSeq) . '__';
                     $value = $token;
@@ -331,7 +360,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                     $field = 'date.raw';
                 }
 
-                $static = $this->bindings?->staticValue($source, $field);
+                $static = isset($spec['via']) ? null : $this->bindings?->staticValue($source, $field);
                 if ($static !== null) {
                     $value = BindTransform::text(BindTransform::apply($static, $spec));
                     $value = $value === '' ? $fallback : $value;
@@ -346,7 +375,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                         'fallback' => $fallback,
                         'escape' => self::escapeFor($path, $m[2]),
                     ];
-                    foreach (['format', 'equals', 'map', 'case', 'template'] as $key) {
+                    foreach (['format', 'equals', 'map', 'case', 'template', 'via'] as $key) {
                         if (array_key_exists($key, $spec)) {
                             $entry[$key] = $spec[$key];
                         }

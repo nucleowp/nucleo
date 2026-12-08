@@ -24,7 +24,7 @@ final class MediaUpload implements AbilityDefinition
     {
         return [
             'label' => __('Upload image', 'nucleo'),
-            'description' => 'Uploads an image or a document sent as base64 to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the file extension, checked against the content), up to 10 MB. An identical file already in the library is returned without uploading it again.',
+            'description' => 'Uploads an image or a document sent as base64 to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the file extension, checked against the content), up to the upload limit of the site (at least 10 MB, at most 64 MB). An identical file already in the library is returned without uploading it again.',
             'input_schema' => [
                 'type' => 'object',
                 'required' => ['file', 'data'],

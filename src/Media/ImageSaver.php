@@ -12,7 +12,9 @@ defined('ABSPATH') || exit;
  */
 final class ImageSaver
 {
-    private const MAX_BYTES = 10 * 1024 * 1024;
+    /** Limite minimo e massimo: tra i due vale il limite di caricamento del sito (wp_max_upload_size). */
+    private const MIN_BYTES = 10 * 1024 * 1024;
+    private const CEILING_BYTES = 64 * 1024 * 1024;
 
     /** MIME ammessi, con l'estensione del file da salvare. */
     public const TYPES = [
@@ -34,6 +36,14 @@ final class ImageSaver
         return in_array($ext, self::DOCUMENTS, true) ? $ext : null;
     }
 
+    /** Dimensione massima di un file: il limite di caricamento del sito, tra 10 e 64 MB. */
+    public static function maxBytes(): int
+    {
+        $site = function_exists('wp_max_upload_size') ? (int) wp_max_upload_size() : 0;
+
+        return max(self::MIN_BYTES, min(self::CEILING_BYTES, $site));
+    }
+
     /**
      * Salva il contenuto come allegato. $name è il nome senza estensione: per un'immagine l'estensione viene dal tipo reale.
      * $documentExt: estensione di documento (documentExt()) se il contenuto non è un'immagine.
@@ -42,8 +52,10 @@ final class ImageSaver
     public static function save(string $body, string $name, string $alt, ?string $title, ?string $documentExt = null): array
     {
         // Il limite di WordPress tronca in silenzio: un corpo che arriva al limite è considerato troppo grande.
-        if ($body === '' || strlen($body) >= self::MAX_BYTES) {
-            return self::failure('download_failed', __('File is empty or over 10 MB.', 'nucleo'));
+        $max = self::maxBytes();
+        if ($body === '' || strlen($body) >= $max) {
+            /* translators: %d: maximum file size in MB. */
+            return self::failure('download_failed', sprintf(__('File is empty or over %d MB.', 'nucleo'), intdiv($max, 1024 * 1024)));
         }
 
         // Si controlla il contenuto reale, non l'header Content-Type dichiarato dal server.

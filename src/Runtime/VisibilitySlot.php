@@ -48,6 +48,10 @@ final class VisibilitySlot implements DynamicRenderer
         if ($is === 'logged_out') {
             return !Viewer::loggedIn();
         }
+        if (isset($condition['via']) && in_array($is, ['filled', 'empty', 'equals', 'not_equals', 'in'], true)) {
+            // Senza contenuto collegato il campo è vuoto: valgono empty e not_equals.
+            return (bool) BindSlot::onRelated($condition, static fn (): bool => self::holds($is, array_diff_key($condition, ['via' => true])), $is === 'empty' || $is === 'not_equals');
+        }
         if ($is === 'filled' || $is === 'empty') {
             if (!is_array($condition['parts'] ?? null) && (!is_string($condition['source'] ?? null) || !is_string($condition['field'] ?? null))) {
                 return false;
@@ -115,7 +119,10 @@ final class VisibilitySlot implements DynamicRenderer
         // Condizione di un parametro con parts: piena se almeno una parte è piena.
         if (is_array($condition['parts'] ?? null)) {
             foreach ($condition['parts'] as $part) {
-                if (is_array($part) && isset($part['source'], $part['field']) && self::filled($part)) {
+                if (
+                    is_array($part) && isset($part['source'], $part['field'])
+                    && BindSlot::onRelated($part, static fn (): bool => self::filled(array_diff_key($part, ['via' => true])), false)
+                ) {
                     return true;
                 }
             }

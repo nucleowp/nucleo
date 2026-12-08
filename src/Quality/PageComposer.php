@@ -225,8 +225,9 @@ final class PageComposer
      * @param Acc $acc
      * @param array<string,bool> $inheritedVisible visibilità degli antenati, per breakpoint
      * @param list<string> $inheritedWhen visibility.when degli antenati
+     * @param string $inheritedLang settings.lang del nodo o dell'antenato più vicino
      */
-    private function walk(string $doc, array $node, array $inheritedBg, array &$acc, array $inheritedVisible = [], array $inheritedWhen = []): void
+    private function walk(string $doc, array $node, array $inheritedBg, array &$acc, array $inheritedVisible = [], array $inheritedWhen = [], string $inheritedLang = ''): void
     {
         $id = is_string($node['id'] ?? null) ? $node['id'] : '';
         $type = is_string($node['type'] ?? null) ? $node['type'] : '';
@@ -245,7 +246,9 @@ final class PageComposer
         $flat = $node;
         unset($flat['children']);
         /** @var array<string,mixed> $flat */
-        $acc['nodes'][] = ['doc' => $doc, 'id' => $id, 'type' => $type, 'node' => $flat, 'visible' => $visible];
+        $ownLang = is_array($node['settings'] ?? null) && is_string($node['settings']['lang'] ?? null) ? trim($node['settings']['lang']) : '';
+        $lang = $ownLang !== '' ? $ownLang : $inheritedLang;
+        $acc['nodes'][] = ['doc' => $doc, 'id' => $id, 'type' => $type, 'node' => $flat, 'visible' => $visible, 'lang' => $lang];
 
         // visibility.when del nodo e di tutti gli antenati: un heading esiste solo dove tutte le condizioni valgono.
         $whenAll = [...$inheritedWhen, ...self::whenConditions($node)];
@@ -374,7 +377,7 @@ final class PageComposer
         if (is_array($children)) {
             foreach ($children as $child) {
                 if (is_array($child)) {
-                    $this->walk($doc, $child, $bgs, $acc, $visible, $whenAll);
+                    $this->walk($doc, $child, $bgs, $acc, $visible, $whenAll, $lang);
                 }
             }
         }
