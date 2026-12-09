@@ -58,16 +58,6 @@ final class FieldCondition
         return self::split($when['field']) !== null;
     }
 
-    /**
-     * Vero se la condizione legge una variabile del server (var:<nome>), non un campo né un dato della pagina.
-     *
-     * @param array{field:string,is:string,value:string|list<string>} $when
-     */
-    public static function onVar(array $when): bool
-    {
-        return str_starts_with($when['field'], 'var:');
-    }
-
     /** @return array{0:string,1:string}|null sorgente e campo, o null se il prefisso non è una sorgente ammessa */
     private static function split(string $field): ?array
     {

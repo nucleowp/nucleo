@@ -157,6 +157,8 @@
           }
         },
         "when": {
+          "anyOf": [
+          {
           "type": "array",
           "items": {
             "type": "object",
@@ -175,15 +177,33 @@
               }
             }
           }
+          },
+          {
+            "description": "Espressione del linguaggio Expr: un oggetto con solo expr.",
+            "type": "object",
+            "required": ["expr"],
+            "properties": {
+              "expr": { "type": "string", "minLength": 1 }
+            }
+          }
+          ]
         }
       }
     },
     "bindValue": {
       "type": "object",
-      "if": { "required": ["parts"] },
-      "else": { "required": ["source", "field"] },
+      "if": { "required": ["expr"] },
+      "else": {
+        "if": { "required": ["parts"] },
+        "else": { "required": ["source", "field"] }
+      },
       "additionalProperties": false,
       "properties": {
+        "expr": {
+          "description": "Espressione del linguaggio Expr, una stringa non vuota. Accanto ci può essere solo fallback.",
+          "type": "string",
+          "minLength": 1
+        },
         "parts": {
           "description": "Da 1 a 6 parti, ciascuna con source e field come un bind singolo; le parti non vuote si uniscono con separator. Al posto di source e field.",
           "type": "array",
@@ -241,7 +261,7 @@
       "description": "Parte di un bind con parts: un bind singolo con source e field, senza parts né separator.",
       "allOf": [
         { "$ref": "#/$defs/bindValue" },
-        { "not": { "anyOf": [{ "required": ["parts"] }, { "required": ["separator"] }] } }
+        { "not": { "anyOf": [{ "required": ["parts"] }, { "required": ["separator"] }, { "required": ["expr"] }] } }
       ]
     },
     "bind": {

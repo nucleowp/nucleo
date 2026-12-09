@@ -77,6 +77,13 @@ final class CollectionConfig
         public readonly array $params = [],
         /** settings.group (solo source posts): risultati raggruppati, null senza */
         public readonly ?GroupSpec $group = null,
+        /** settings.where nella forma {expr} (solo source posts): il testo di expr, "" senza. Con questa forma where è []. */
+        public readonly string $whereExpr = '',
+        /**
+         * settings.orderBy (solo source posts): voci {key, dir} di ExprOrder::parse, [] senza. Prevale su orderby e then.
+         * @var list<array{key: string, dir: string}>
+         */
+        public readonly array $orderBy = [],
     ) {
     }
 
@@ -129,7 +136,7 @@ final class CollectionConfig
             parent: $parent,
             hideEmpty: is_bool($settings['hideEmpty'] ?? null) ? $settings['hideEmpty'] : true,
             cardSize: self::enum($settings['cardSize'] ?? null, ['auto', 'small'], 'auto'),
-            where: $source === 'posts' ? Where::parse($settings['where'] ?? null, self::modelFields($postType))[0] : [],
+            where: $source === 'posts' && !ExprWhere::isExpr($settings['where'] ?? null) ? Where::parse($settings['where'] ?? null, self::modelFields($postType))[0] : [],
             archive: $source === 'posts' && ($settings['archive'] ?? false) === true,
             then: !$terms && self::validOrderby($settings['then'] ?? null, $fieldTypes) ? (string) $settings['then'] : '',
             thenOrder: self::enum($settings['thenOrder'] ?? null, ['asc', 'desc'], 'asc'),
@@ -137,6 +144,8 @@ final class CollectionConfig
             group: $source === 'posts' && isset($settings['group'])
                 ? GroupSpec::fromSettings($settings['group'], $postType, self::intIn($settings['perPage'] ?? null, 1, 48, 12), 48)
                 : null,
+            whereExpr: $source === 'posts' ? (ExprWhere::source($settings['where'] ?? null) ?? '') : '',
+            orderBy: $source === 'posts' ? ExprOrder::parse($settings['orderBy'] ?? null, self::modelFields($postType)) : [],
         );
     }
 
@@ -146,7 +155,7 @@ final class CollectionConfig
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => []];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => []];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -155,12 +164,18 @@ final class CollectionConfig
             'counts' => 'bool', 'mobileFilters' => 'string',
             'taxonomy' => 'string', 'parent' => 'string', 'hideEmpty' => 'bool', 'cardSize' => 'string',
             'where' => 'list', 'archive' => 'bool', 'then' => 'string', 'thenOrder' => 'string',
+            'whereExpr' => 'string', 'orderBy' => 'list',
             ])
         ) {
             return null;
         }
         foreach ($data['where'] as $clause) {
             if (!is_array($clause) || !is_string($clause['field'] ?? null) || !is_string($clause['op'] ?? null)) {
+                return null;
+            }
+        }
+        foreach ($data['orderBy'] as $entry) {
+            if (!is_array($entry) || !is_string($entry['key'] ?? null) || !is_string($entry['dir'] ?? null)) {
                 return null;
             }
         }
@@ -245,6 +260,8 @@ final class CollectionConfig
             thenOrder: $data['thenOrder'],
             params: $data['params'],
             group: is_array($data['group'] ?? null) ? GroupSpec::fromArray($data['group']) : null,
+            whereExpr: $data['whereExpr'],
+            orderBy: $data['orderBy'],
         );
     }
 
@@ -276,6 +293,8 @@ final class CollectionConfig
             'thenOrder' => $this->thenOrder,
             'params' => $this->params,
             'group' => $this->group?->toArray(),
+            'whereExpr' => $this->whereExpr,
+            'orderBy' => $this->orderBy,
         ];
     }
 

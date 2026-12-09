@@ -20,7 +20,7 @@ use Nucleo\Tokens\TokenSet;
 final class Reference
 {
     public const TOPICS = [
-        'documents', 'tokens', 'styles', 'bindings', 'visibility', 'data', 'theme', 'site-files', 'acknowledge', 'components', 'model', 'layouts',
+        'documents', 'expressions', 'tokens', 'styles', 'bindings', 'visibility', 'data', 'theme', 'site-files', 'acknowledge', 'components', 'model', 'layouts',
     ];
 
     /**
@@ -33,6 +33,7 @@ final class Reference
     {
         return match ($name) {
             'documents' => self::documents(),
+            'expressions' => ExprTopic::topic(),
             'tokens' => self::tokens($tokens),
             'styles' => self::styles($blockGroups),
             'bindings' => self::bindings(),
@@ -229,8 +230,9 @@ final class Reference
     {
         return [
             'topic' => 'bindings',
-            'summary' => 'bind: {"content.<key>"|"settings.<key>": {"source", "field", "fallback"?}} replaces a content or settings value with data. Inside a reusable section, "style.<key>" and "visible" are also accepted with source param.',
+            'summary' => 'bind: {"content.<key>"|"settings.<key>": {"expr": "<expression>", "fallback"?}} is the main form (topic expressions) and replaces a content or settings value with data. {"source", "field", "fallback"?} stays accepted. Inside a reusable section, "style.<key>" and "visible" are also accepted with source param.',
             'rules' => [
+                'Expression form: {"content.text": {"expr": "post.title"}} reads the title; the fallback applies when the result is empty. The old form with source and field stays accepted.',
                 'Empty value: the fallback is used; without fallback the value is an empty string and the node still renders (empty text, link without href). To hide the node, add a visibility condition {"is": "filled", "source", "field"} (topic visibility).',
                 'Pages: binds that read the page itself (post, nucleo, acf, metabox, jetengine, author, site) are resolved when the page is saved, and the page is compiled again when a watched meta changes. Layouts, sections in layouts and cards: binds are read on every request from the current item (card) or the current object of the request.',
                 'Escape: keys ending in src, url, href or poster are URLs (esc_url); content.html is HTML filtered with wp_kses_post; every other key is plain text (esc_html).',
@@ -254,8 +256,9 @@ final class Reference
     {
         return [
             'topic' => 'visibility',
-            'summary' => 'visibility: {"breakpoints": {...}, "when": [...]} hides a node by screen width, visitor or field value.',
+            'summary' => 'visibility: {"breakpoints": {...}, "when": {"expr": "<expression>"}} hides a node by screen width, or when the expression is false (topic expressions). "when" as a list of conditions on visitor or field value stays accepted.',
             'rules' => [
+                'Expression form: {"when": {"expr": "filled(post.pdf)"}} hides the node when the post has no file. when is one object here, not a list.',
                 'breakpoints: {"base": false, "lg": true} hides the node from base up to lg (CSS, the HTML stays in the page).',
                 'when: list of conditions, all must hold (AND). The node is printed on the server only if they hold.',
                 'Visitor conditions: {"is": "logged_in"}, {"is": "logged_out"}, {"is": "role:<slug>"}, {"is": "not_role:<slug>"} (true when the visitor lacks the role; anonymous visitors pass). Not allowed in cards (nc/query, nc/collection) and repeater rows.',
@@ -274,8 +277,9 @@ final class Reference
     {
         return [
             'topic' => 'data',
-            'summary' => 'Dynamic data in templates: repeaters, related posts, lists of terms, card grids, breadcrumbs.',
+            'summary' => 'Dynamic data in templates. Main form for filters and sorts (topic expressions): settings.where: {"expr": "<expression>"} and settings.orderBy: [{"expr", "dir"}]. Also repeaters, related posts, lists of terms, card grids, breadcrumbs.',
             'rules' => [
+                'Expression form: settings.where {"expr": "item.end >= today"} keeps the items that end today or later. Older where lists ({field, op, value}) and orderby/then stay accepted.',
                 'nc/repeater, settings.field = repeater key of the content model: the only child is the row, repeated for each row of the current post (the post of the card inside nc/query or nc/collection). In the row: bind {"source": "item", "field": "<subfield>"} and "index" (from 1; a subfield named index wins). Image subfields are URLs, relations the title of a published item. tag div|ul|ol; empty = text with no rows ("" prints nothing). The row follows the card rules. Nested repeater (two levels at most): in the row, an nc/repeater with settings.field = key of a sub-repeater of that row ("sessions", not "schedule.0.sessions"); its rows read bind {"source": "item", "field": "<subfield>"}. A dotted item field ("sessions.0.title", index from 0) reads one cell of a sub-repeater.',
                 'nc/query, settings.relatedTo = taxonomy: published posts that share at least one term of that taxonomy with the current post, without the current post and without password-protected posts ("from the same line"). Type: the type of the current post when postType is "post" (the default) or a type without that taxonomy; otherwise settings.postType. Read on every request and cached until content changes. empty "" prints nothing when there are no results.',
                 'nc/query, settings.relatedTo = "field:<key>": the items chosen in the relation field <key> of the current post, in the saved order (relation lists as cards). settings.where on nc/query and nc/collection: fixed filter [{field, op, value}] on model fields, op eq|neq|in|not_in|gt|gte|lt|lte|filled|empty, value "today" = site date. nc/collection settings.archive true = only the current term on a term archive layout. Model types with public false can be listed.',

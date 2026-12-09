@@ -306,14 +306,14 @@ final class FormView
     }
 
     /**
-     * Condizione sul contenuto della pagina (post:) con esito falso: il campo non si stampa.
+     * Condizione sui dati della pagina (post: o expr senza form e var) con esito falso: il campo non si stampa.
      * @param array<string,mixed> $field
      */
     private static function omitted(array $field, int $contextId): bool
     {
-        $when = FieldCondition::normalize($field['when'] ?? null);
+        $when = FormExpr::normalize($field['when'] ?? null);
 
-        return $when !== null && FieldCondition::onPost($when) && !FieldCondition::holds($when, [], $contextId);
+        return $when !== null && FormExpr::onPage($when) && !FormExpr::test($when, [], $contextId, []);
     }
 
     /**
@@ -519,17 +519,18 @@ final class FormView
 
     /**
      * Condizione su un altro campo: il JSON va in data-nc-when e view.js mostra o nasconde il campo.
-     * Le condizioni sul contenuto (post:) le valuta il server e non si stampano.
+     * Forma vecchia: la condizione com'è; forma expr: {ast, max}. Le condizioni sui dati della pagina le valuta il server e non si stampano.
      * @param array<string,mixed> $field
      */
     private static function whenAttr(array $field): string
     {
-        $when = FieldCondition::normalize($field['when'] ?? null);
-        if ($when === null || FieldCondition::onPost($when)) {
+        $when = FormExpr::normalize($field['when'] ?? null);
+        $data = $when === null ? null : FormExpr::attribute($when);
+        if ($data === null) {
             return '';
         }
 
-        return ' data-nc-when="' . esc_attr((string) wp_json_encode($when)) . '"';
+        return ' data-nc-when="' . esc_attr((string) wp_json_encode($data)) . '"';
     }
 
     /**

@@ -348,9 +348,12 @@ final class CollectionQuery
         return ['orderby' => $config->orderby, 'order' => $order];
     }
 
-    /** Vero se la sorgente component dichiara perUser nello schema. */
+    /** Vero se la sorgente component dichiara perUser nello schema, o se il where {expr} legge l'utente. */
     public static function perUser(CollectionConfig $config): bool
     {
+        if ($config->source === 'posts') {
+            return $config->whereExpr !== '' && ExprWhere::reads($config->whereExpr)['user'] === true;
+        }
         if ($config->source !== 'component') {
             return false;
         }
@@ -547,12 +550,21 @@ final class CollectionQuery
         $order = $config->order;
         $then = $config->then;
         $thenOrder = $config->thenOrder;
+        $visitorSort = false;
         foreach ($config->sorts as $sort) {
             if ($state->sort !== null && $sort['key'] === $state->sort) {
                 $orderby = $sort['orderby'];
                 $order = $sort['order'];
                 $then = '';
+                $visitorSort = true;
             }
+        }
+
+        if (!$visitorSort && $config->orderBy !== []) {
+            // settings.orderBy (forma nuova) sostituisce orderby e then; l'ordine scelto dal visitatore resta prioritario.
+            $ordered = ExprOrder::args($config->orderBy, CollectionConfig::modelFields($config->postType));
+
+            return ['args' => ['orderby' => $ordered['orderby']], 'meta' => $ordered['meta'] === [] ? null : $ordered['meta']];
         }
 
         $args = ['order' => strtoupper($order)];
@@ -705,6 +717,11 @@ final class CollectionQuery
         }
         if ($dates !== []) {
             $args['date_query'] = ['relation' => 'AND', ...$dates];
+        }
+        if ($config->whereExpr !== '') {
+            // Il where {expr} viene tradotto qui: vale per i risultati, i conteggi dei filtri e l'endpoint REST.
+            $expr = ExprWhere::args($config->whereExpr, CollectionConfig::modelFields($config->postType), WhereEnv::fromWordPress());
+            $args = ExprWhere::merge($args, $expr ?? ['post__in' => [0]]);
         }
 
         return $args;

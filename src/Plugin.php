@@ -28,6 +28,10 @@ final class Plugin
         // Pacchetti del sito e Pro: registra la cartella delle traduzioni incluse (WordPress 6.7+ carica il .mo alla prima
         // stringa tradotta). Il pacchetto per WordPress.org non la contiene: le traduzioni arrivano da translate.wordpress.org.
 
+        // Utenti in attesa (ADR-013): il rifiuto vale per ogni ingresso (wp-login.php, REST, XML-RPC, login di terzi).
+        // Callable a stringhe: la classe si carica solo quando qualcuno si autentica.
+        add_filter('authenticate', ['Nucleo\\Users\\PendingUsers', 'authenticate'], 99);
+
         // Abilities register when something reads the registry. Core always initialises
         // categories before abilities, so one hook is enough: the registrar adds the other.
         add_action('wp_abilities_api_categories_init', static function (): void {
@@ -44,6 +48,8 @@ final class Plugin
             self::call('Nucleo\\Runtime\\Collection\\CollectionRest');
             self::call('Nucleo\\Forms\\FormRest');
             self::call('Nucleo\\Forms\\FormPreview');
+            self::call('Nucleo\\Users\\EmailChange');
+            self::pendingRoles();
         }, 5);
 
         // OAuth bearer tokens: only when the request carries one (zero cost otherwise).
@@ -95,6 +101,7 @@ final class Plugin
         }
 
         self::writers();
+        self::pendingRoles();
 
         if ($context === Context::Cli) {
             self::call('Nucleo\\Cli\\Commands');
@@ -129,6 +136,7 @@ final class Plugin
             self::call('Nucleo\\Admin\\Links');
             // Casella "utente di prova per le anteprime" nel profilo utente.
             self::call('Nucleo\\Admin\\PreviewPersonaField');
+            self::call('Nucleo\\Users\\PendingUsers');
             // Notice when a minify or combine plugin rewrites Nucleo CSS.
             self::call('Nucleo\\Support\\Conflicts');
         }
@@ -187,6 +195,12 @@ final class Plugin
     }
 
     /** Calls Class::register() when the module exists. */
+    /** Un ruolo assegnato da wp-admin, REST o WP-CLI chiude l'attesa (ADR-013). Fuori dal front-end: lì non si assegnano ruoli. */
+    private static function pendingRoles(): void
+    {
+        add_action('set_user_role', ['Nucleo\\Users\\PendingUsers', 'roleAssigned'], 10, 2);
+    }
+
     private static function call(string $class): void
     {
         if (class_exists($class) && method_exists($class, 'register')) {

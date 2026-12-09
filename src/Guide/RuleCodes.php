@@ -20,6 +20,7 @@ final class RuleCodes
         'content.link.missing' => 'R2.3',
         'content.button.inert' => 'R4.5',
         'form.action.consequential' => 'R4.4',
+        'perf.expr.cost' => 'R3.7',
     ];
 
     /** Codice stabile di un errore (validazione, import, ability) → codice della guida. */
@@ -27,6 +28,24 @@ final class RuleCodes
         'card_missing' => 'R3.3',
         'card_block_not_allowed' => 'R3.3',
         'component_code' => 'R4.3',
+        // Errori del linguaggio di espressioni (docs/contracts/expr.md, «Errori», e expr-integration.md).
+        'expr_syntax' => 'R3.7',
+        'expr_too_long' => 'R3.7',
+        'expr_too_deep' => 'R3.7',
+        'expr_too_costly' => 'R3.7',
+        'expr_unknown_root' => 'R3.7',
+        'expr_root_unavailable' => 'R3.7',
+        'expr_unknown_field' => 'R3.7',
+        'expr_unknown_function' => 'R3.7',
+        'expr_unknown_filter' => 'R3.7',
+        'expr_arity' => 'R3.7',
+        'expr_type' => 'R3.7',
+        'expr_hops' => 'R3.7',
+        'expr_filter_arg' => 'R3.7',
+        'expr_mixed_form' => 'R3.7',
+        'expr_where_unsupported' => 'R3.7',
+        'expr_form_mixed' => 'R3.7',
+        'expr_client_unsupported' => 'R3.7',
     ];
 
     public static function forQuality(string $rule): ?string

@@ -57,9 +57,13 @@ final class ModelRepository
         }
         $previous = self::$preview;
         self::$preview = $candidate;
+        // I tipi e le tassonomie nuovi del modello esistono solo durante la chiamata: i contenuti e i termini di quei tipi
+        // si controllano come quelli dei tipi già sul sito, poi tutto torna com'era.
+        $added = ModelRegistrar::registerMissing($candidate);
         try {
             return $run();
         } finally {
+            ModelRegistrar::unregister($added);
             self::$preview = $previous;
         }
     }

@@ -18,6 +18,8 @@ use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Collection\GroupSpec;
 use Nucleo\Runtime\Collection\CollectionState;
 use Nucleo\Runtime\Collection\CollectionView;
+use Nucleo\Runtime\Collection\ExprOrder;
+use Nucleo\Runtime\Collection\ExprWhere;
 use Nucleo\Runtime\Collection\Where;
 use Nucleo\Schema\JsonSchemaValidator;
 use Nucleo\Schema\ValidationError;
@@ -161,15 +163,26 @@ final class CollectionRenderer implements Renderer, NodeValidator
                 );
             } else {
                 $fieldTypes = $this->fieldTypes($postType);
-                foreach (Where::parse($settings['where'] ?? null, CollectionConfig::modelFields($postType))[1] as $message) {
-                    $errors[] = $this->error(
-                        "$path/settings/where",
-                        $message,
-                        $settings['where'] ?? null,
-                        __('use a list of {field, op, value} conditions on fields of the content model', 'nucleo'),
-                        'invalid_where',
+                if (ExprWhere::isExpr($settings['where'] ?? null)) {
+                    $errors = array_merge(
+                        $errors,
+                        ExprWhere::errors($settings['where'], $postType, CollectionConfig::modelFields($postType), "$path/settings/where"),
                     );
+                } else {
+                    foreach (Where::parse($settings['where'] ?? null, CollectionConfig::modelFields($postType))[1] as $message) {
+                        $errors[] = $this->error(
+                            "$path/settings/where",
+                            $message,
+                            $settings['where'] ?? null,
+                            __('use a list of {field, op, value} conditions on fields of the content model', 'nucleo'),
+                            'invalid_where',
+                        );
+                    }
                 }
+                $errors = array_merge(
+                    $errors,
+                    ExprOrder::errors($settings, $postType, CollectionConfig::modelFields($postType), "$path/settings/orderBy"),
+                );
                 if ($this->badOrderby($settings['orderby'] ?? null, $fieldTypes)) {
                     $errors[] = $this->error(
                         "$path/settings/orderby",
@@ -184,6 +197,28 @@ final class CollectionRenderer implements Renderer, NodeValidator
                     $this->filterErrors(self::items($settings['filters'] ?? null), $postType, $fieldTypes, $path),
                     $this->sortErrors(self::items($settings['sorts'] ?? null), $fieldTypes, $path),
                     GroupSpec::errors($settings['group'] ?? null, $postType, 48, "$path/settings/group"),
+                );
+            }
+        }
+
+        if ($source !== 'posts') {
+            // where {expr} e orderBy esistono solo con source posts, come il where di lista.
+            if (ExprWhere::isExpr($settings['where'] ?? null)) {
+                $errors[] = $this->error(
+                    "$path/settings/where",
+                    __('where expressions are only allowed with source posts', 'nucleo'),
+                    $settings['where'],
+                    __('use a where list, or source posts', 'nucleo'),
+                    'invalid_where',
+                );
+            }
+            if (($settings['orderBy'] ?? null) !== null) {
+                $errors[] = $this->error(
+                    "$path/settings/orderBy",
+                    __('orderBy is only allowed with source posts', 'nucleo'),
+                    $settings['orderBy'],
+                    __('use orderby, or source posts', 'nucleo'),
+                    'invalid_orderby',
                 );
             }
         }

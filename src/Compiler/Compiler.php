@@ -45,7 +45,7 @@ final class Compiler
             : substr(sha1((string) wp_json_encode([$doc['kind'] ?? '', $doc['meta'] ?? [], $rawRoot])), 0, 4) . '-';
         $css = (new StyleCompiler($this->tokens, $this->breakpoints, $this->registry->partSelectors()))->compile($root, $scope);
 
-        $ctx = new CompileContext($this->registry, $this->tokens, $css, $bindings, $markIds, $placeholders, $this->breakpoints->minWidths);
+        $ctx = new CompileContext($this->registry, $this->tokens, $css, $bindings, $markIds, $placeholders, $this->breakpoints->minWidths, ExprScopes::root($doc));
         $html = SchemaRegistry::consolidate($ctx->renderNode($root));
 
         $types = $ctx->blockTypes();

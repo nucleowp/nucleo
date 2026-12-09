@@ -28,6 +28,7 @@ final class FormMessages
             'dateRange' => __('Enter a date within the allowed range.', 'nucleo'),
             'passwordShort' => __('The password is too short.', 'nucleo'),
             'passwordMatch' => __('The passwords do not match.', 'nucleo'),
+            'passwordWrong' => __('The current password is not correct.', 'nucleo'),
         ];
     }
 }

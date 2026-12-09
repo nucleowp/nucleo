@@ -38,7 +38,7 @@ final class FormConfig
     /** Tipi visibili che accettano prefill (user.<campo>). */
     private const PREFILL_TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'number', 'date', 'select', 'radio', 'checkbox'];
     private const CONTEXT_FROM = ['post.id', 'post.title', 'post.url'];
-    private const ACTION_TYPES = ['otp', 'save', 'email', 'webhook', 'create-post', 'component'];
+    private const ACTION_TYPES = ['otp', 'save', 'email', 'webhook', 'create-post', 'component', ...UserActions::TYPES];
     private const NUMBERINGS = ['none', 'letters', 'numbers', 'letters-box', 'numbers-box'];
     /** Chiave in content => chiave in labels. */
     private const LABEL_KEYS = [
@@ -67,6 +67,10 @@ final class FormConfig
         'otpWrongMessage' => 'otpWrong',
         'otpLimitMessage' => 'otpLimit',
         'rateLimitMessage' => 'rateLimit',
+        'loginFailedMessage' => 'loginFailed',
+        'pendingMessage' => 'pending',
+        'loginBlockedMessage' => 'loginBlocked',
+        'registerClosedMessage' => 'registerClosed',
     ];
 
     /**
@@ -320,7 +324,8 @@ final class FormConfig
             ) {
                 $field['prefill'] = $prefill;
             }
-            $when = FieldCondition::normalize($item['when'] ?? null);
+            // Condizione vecchia normalizzata o condizione expr già compilata da NativeFormRenderer.
+            $when = FormExpr::normalize($item['when'] ?? null);
             if ($when !== null) {
                 $field['when'] = $when;
             }
@@ -486,6 +491,10 @@ final class FormConfig
             'otpWrong' => __('The code is not correct. Check it and try again.', 'nucleo'),
             'otpLimit' => __('Too many codes were requested for this address. Try again later.', 'nucleo'),
             'rateLimit' => __('Too many attempts in a short time. Wait a minute and try again.', 'nucleo'),
+            'loginFailed' => __('The email, the username or the password is not correct.', 'nucleo'),
+            'pending' => __('Your account is waiting for approval. We will email you when it is active.', 'nucleo'),
+            'loginBlocked' => __('This account cannot sign in from this form. Sign in from the site login page.', 'nucleo'),
+            'registerClosed' => __('Registration is closed on this site.', 'nucleo'),
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

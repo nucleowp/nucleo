@@ -13,6 +13,13 @@ use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Registry;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Css\CssResult;
+use Nucleo\Expr\ExprException;
+use Nucleo\Expr\Wp\CompiledExpr;
+use Nucleo\Expr\Wp\Destination;
+use Nucleo\Expr\Wp\Expr;
+use Nucleo\Expr\Wp\RuntimeContext;
+use Nucleo\Expr\Wp\ScopeContext;
+use Nucleo\Schema\Sanitizer;
 use Nucleo\Tokens\TokenResolver;
 
 /** Context of one compilation: slots, LCP claim, block types in document order and renderer dispatch. */
@@ -50,6 +57,8 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         private readonly array $placeholders = [],
         /** @var array<string,int> larghezza minima di ogni breakpoint, come nel CSS */
         private readonly array $minWidths = \Nucleo\Css\Breakpoints::DEFAULTS,
+        /** ScopeContext del punto corrente: del nodo per i suoi bind e la sua visibilità, dei figli per i figli */
+        private ScopeContext $scope = new ScopeContext('page'),
     ) {
     }
 
@@ -140,20 +149,71 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         $this->blockTypes[$node->type] = true;
         $this->collectDeps($node);
 
+        // Immagine con src legato a un dato vecchio: si toglie quando il dato è vuoto. Letta prima che il bind diventi expr.
+        $imageWhen = $node->type === 'nc/image' ? self::imageSourceFilled($node->bind['content.src'] ?? null) : null;
+        // Una condizione scritta {expr} che legge solo la pagina si calcola al salvataggio; quella vecchia resta uno
+        // slot come prima della traduzione.
+        $nativeWhen = ExprScopes::source($node->visibility['when'] ?? null) !== null;
+        // Forme vecchie traducibili: da qui in poi il nodo le porta come {expr}.
+        $node = LegacyLift::node($node, $this->scope);
+        $imageExpr = $imageWhen !== null ? LegacyLift::condition($imageWhen, $this->scope) : null;
+        if ($imageExpr !== null) {
+            $imageWhen = null;
+        }
+
         [$node, $pending] = $this->applyBindings($node);
+
+        // Visibilità {expr}: costante vera non lascia slot, costante falsa o errore toglie il nodo.
+        $whenExpr = ExprScopes::source($node->visibility['when'] ?? null);
+        $legacyWhen = $whenExpr === null ? ($node->visibility['when'] ?? null) : null;
+        if ($imageExpr !== null) {
+            $whenExpr = $whenExpr === null ? $imageExpr : "($whenExpr) and ($imageExpr)";
+        }
+        $compiledWhen = null;
+        if ($whenExpr !== null) {
+            try {
+                $compiledWhen = Expr::service()->compile($whenExpr, $this->scope, Destination::for('visibility.when'));
+            } catch (ExprException) {
+                return '';
+            }
+            $pageId = $nativeWhen && $imageExpr === null ? $this->pageStatic($compiledWhen) : null;
+            if ($compiledWhen->constant) {
+                if ($compiledWhen->value !== true) {
+                    return '';
+                }
+                $compiledWhen = null;
+            } elseif ($pageId !== null) {
+                foreach ($compiledWhen->deps as $dep) {
+                    $this->addDep($dep);
+                }
+                if (!Expr::service()->holds($compiledWhen->ast, new RuntimeContext(postId: $pageId))) {
+                    return '';
+                }
+                $compiledWhen = null;
+            } else {
+                foreach ($compiledWhen->deps as $dep) {
+                    $this->addDep($dep);
+                }
+            }
+        }
+
         // Un'immagine senza indirizzo non si stampa: nessun <img src="">.
         if ($node->type === 'nc/image' && ($node->content['src'] ?? '') === '') {
             return '';
         }
         // I figli di un nodo con colonne occupano una parte della larghezza: nc/image ne ricava sizes.
+        // I figli vedono lo scope che il blocco apre (scheda, riga); il nodo stesso resta nello scope del genitore.
         $outer = $this->fractions;
+        $outerScope = $this->scope;
         if (isset($node->style['columns'])) {
             $this->fractions = self::childFractions($outer, $node->style['columns'], $this->minWidths);
         }
+        $this->scope = ExprScopes::child($node->type, $node->settings, $outerScope);
         try {
             $html = $this->registry->renderer($node->type)->render($node, $this);
         } finally {
             $this->fractions = $outer;
+            $this->scope = $outerScope;
         }
         // Link con un riferimento senza contenuto: "#" e aria-disabled, in qualunque blocco.
         if (str_contains($html, LinkRefs::UNRESOLVED)) {
@@ -174,13 +234,16 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
             $html = $this->slot('nc/bind', ['html' => $html, 'binds' => $pending], '');
         }
 
-        $when = $node->visibility['when'] ?? null;
-        $imageWhen = $node->type === 'nc/image' ? self::imageSourceFilled($node->bind['content.src'] ?? null) : null;
+        $when = $legacyWhen;
         if ($imageWhen !== null) {
             $when = is_array($when) ? array_values(array_merge($when, [$imageWhen])) : [$imageWhen];
         }
         if (is_array($when) && $when !== []) {
-            return $this->slot('nc/visibility', ['when' => $when, 'html' => $html], '');
+            $html = $this->slot('nc/visibility', ['when' => $when, 'html' => $html], '');
+        }
+        // La condizione {expr} avvolge l'eventuale slot della condizione vecchia dell'immagine.
+        if ($compiledWhen !== null) {
+            $html = $this->slot('nc/visibility', ['when' => ['expr' => $compiledWhen->ast], 'html' => $html], '');
         }
 
         return $html;
@@ -296,17 +359,20 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
 
     /**
      * Applica i bind del nodo: i valori statici entrano nel nodo, i dinamici diventano token da sostituire a runtime.
-     * @return array{0:Node,1:list<array{token:string,source?:string,field?:string,parts?:list<array<string,mixed>>,separator?:string,fallback:string,escape:string,format?:mixed,equals?:mixed,map?:mixed,case?:mixed,template?:mixed}>}
+     * I bind {expr} si compilano con lo scope corrente; quelli dinamici lasciano in node->bind la forma per il renderer.
+     * @return array{0:Node,1:list<array{token:string,expr?:array<string,mixed>,source?:string,field?:string,parts?:list<array<string,mixed>>,separator?:string,fallback:string,escape:string,format?:mixed,equals?:mixed,map?:mixed,case?:mixed,template?:mixed}>}
      */
     private function applyBindings(Node $node): array
     {
-        if ($node->bind === []) {
+        // Un token __NCBn__ scritto dall'autore riceverebbe il valore di un altro bind, con l'escape di quel bind.
+        $content = self::untokenedBag($node->content);
+        $settings = self::untokenedBag($node->settings);
+        if ($node->bind === [] && $content === $node->content && $settings === $node->settings) {
             return [$node, []];
         }
-
-        $content = $node->content;
-        $settings = $node->settings;
+        $bind = $node->bind;
         $pending = [];
+        $tokens = [];
 
         foreach ($node->bind as $path => $spec) {
             if (
@@ -315,7 +381,43 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
             ) {
                 continue;
             }
-            if (is_array($spec['parts'] ?? null)) {
+            $expr = ExprScopes::source($spec);
+            if ($expr !== null) {
+                $dest = Destination::for($path);
+                $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '';
+                try {
+                    $compiled = Expr::service()->compile($expr, $this->scope, $dest);
+                } catch (ExprException) {
+                    $compiled = null;
+                }
+                $pageId = $compiled !== null ? $this->pageStatic($compiled) : null;
+                if ($compiled === null || $compiled->constant) {
+                    // Un'espressione costante o non valida non legge dati: il valore va nel nodo, '' usa il fallback.
+                    $text = $compiled === null ? '' : self::constantText($compiled->value);
+                    $value = self::savedUrl($text === '' ? $fallback : $text, $dest);
+                } elseif ($pageId !== null) {
+                    // Legge solo la pagina e il sito: il valore si scrive al salvataggio, i deps ricompilano la pagina.
+                    $text = Expr::service()->text($compiled->ast, new RuntimeContext(postId: $pageId));
+                    $value = self::savedUrl($text === '' ? $fallback : $text, $dest);
+                    foreach ($compiled->deps as $dep) {
+                        $this->addDep($dep);
+                    }
+                } else {
+                    $token = '__NCB' . (++$this->bindSeq) . '__';
+                    $value = $token;
+                    $tokens[] = $token;
+                    foreach ($compiled->deps as $dep) {
+                        $this->addDep($dep);
+                    }
+                    $pending[] = [
+                        'token' => $token,
+                        'expr' => $compiled->ast,
+                        'escape' => $dest->escape,
+                        'fallback' => $fallback,
+                    ];
+                    $bind[$path] = ['expr' => $compiled->ast, 'escape' => $dest->escape, 'fallback' => $fallback];
+                }
+            } elseif (is_array($spec['parts'] ?? null)) {
                 $parts = self::bindParts($spec['parts']);
                 if ($parts === null) {
                     continue;
@@ -330,6 +432,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                 if (in_array(null, $statics, true)) {
                     $token = '__NCB' . (++$this->bindSeq) . '__';
                     $value = $token;
+                    $tokens[] = $token;
                     $pending[] = [
                         'token' => $token,
                         'parts' => $parts,
@@ -368,6 +471,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                 } else {
                     $token = '__NCB' . (++$this->bindSeq) . '__';
                     $value = $token;
+                    $tokens[] = $token;
                     $entry = [
                         'token' => $token,
                         'source' => $source,
@@ -384,6 +488,9 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                 }
             }
 
+            if (!in_array($value, $tokens, true)) {
+                $value = self::untokened($value);
+            }
             if ($m[1] === 'content') {
                 $content[$m[2]] = $value;
             } else {
@@ -398,10 +505,75 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
             settings: $settings,
             style: $node->style,
             visibility: $node->visibility,
-            bind: $node->bind,
+            bind: $bind,
             children: $node->children,
             ref: $node->ref,
         ), $pending];
+    }
+
+    /**
+     * Toglie i token __NCBn__ da un valore scritto dall'autore o calcolato al salvataggio: un token falso riceverebbe a
+     * runtime il valore di un altro bind, escapato per un'altra posizione (testo dentro un href).
+     */
+    private static function untokened(string $value): string
+    {
+        return str_contains($value, '__NCB') ? (string) preg_replace('/__NCB\d+__/', '', $value) : $value;
+    }
+
+    /**
+     * Come untokened, su tutti i testi di content o settings, anche annidati.
+     *
+     * @param array<array-key,mixed> $bag
+     * @return array<array-key,mixed>
+     */
+    private static function untokenedBag(array $bag): array
+    {
+        foreach ($bag as $key => $value) {
+            if (is_string($value)) {
+                $bag[$key] = self::untokened($value);
+            } elseif (is_array($value)) {
+                $bag[$key] = self::untokenedBag($value);
+            }
+        }
+
+        return $bag;
+    }
+
+    /**
+     * Valore di un URL scritto nel nodo al salvataggio (costante o letto dalla pagina): segue le regole degli URL scritti
+     * nel documento. Uno schema non ammesso diventa vuoto.
+     */
+    private static function savedUrl(string $value, Destination $dest): string
+    {
+        if ($dest->escape !== 'url' || $value === '') {
+            return $value;
+        }
+        $value = self::untokened($value);
+
+        return Sanitizer::url($value) !== null || LinkRefs::isRef($value) ? $value : '';
+    }
+
+    /** Valore costante di un bind {expr}: come un bind statico; true diventa '1', null, false e array diventano ''. */
+    /**
+     * Id della pagina se l'espressione si calcola al salvataggio: legge solo la pagina e il sito, il documento è una
+     * pagina e il punto non è una scheda, una riga o il filtro di un elenco, dove post o item cambiano a ogni richiesta.
+     */
+    private function pageStatic(CompiledExpr $compiled): ?int
+    {
+        if (!$compiled->pageOnly || $this->scope->place !== 'page' || $this->scope->itemSource !== null) {
+            return null;
+        }
+
+        return $this->bindings?->pageId();
+    }
+
+    private static function constantText(mixed $value): string
+    {
+        if ($value === true) {
+            return '1';
+        }
+
+        return is_string($value) || is_int($value) || is_float($value) ? (string) $value : '';
     }
 
     /**
@@ -479,7 +651,8 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
 
     public function template(Node $card): array
     {
-        $sub = new self($this->registry, $this->tokens, $this->css, null, $this->markIds, $this->placeholders);
+        // La scheda eredita lo scope corrente: quello che il blocco (nc/query, nc/collection) ha aperto per i figli.
+        $sub = new self($this->registry, $this->tokens, $this->css, null, $this->markIds, $this->placeholders, scope: $this->scope);
         // Nessuna immagine della scheda è candidata LCP: si ripete per ogni elemento.
         $sub->lcpNodeId = '';
         $html = $sub->renderNode($card);

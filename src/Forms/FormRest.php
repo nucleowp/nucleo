@@ -208,7 +208,7 @@ final class FormRest
             $params['var:' . $name] = $value;
         }
 
-        $checked = FormValidator::validate($config, $params, $context === null ? 0 : $context->ID);
+        $checked = FormValidator::validate($config, $params, $context === null ? 0 : $context->ID, $proofVars);
         if ($checked['errors'] !== []) {
             return self::answer($request, $params, $node, 422, [
                 'ok' => false,

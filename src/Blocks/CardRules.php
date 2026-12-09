@@ -74,7 +74,8 @@ final class CardRules
     private static function visitorSource(array $node): ?string
     {
         foreach (is_array($node['bind'] ?? null) ? $node['bind'] : [] as $bind) {
-            $source = is_array($bind) ? ($bind['source'] ?? null) : null;
+            // La forma {expr} non è letta qui: la controlla il validatore con lo scope della scheda.
+            $source = is_array($bind) && !array_key_exists('expr', $bind) ? ($bind['source'] ?? null) : null;
             if (is_string($source) && in_array($source, self::VISITOR_SOURCES, true)) {
                 return $source;
             }
@@ -86,7 +87,8 @@ final class CardRules
     /** Condizioni del visitatore nella scheda: tutto ciò che non legge un campo del contenuto (filled, empty, equals, not_equals, in). */
     private static function hasVisitorCondition(mixed $when): bool
     {
-        if (!is_array($when)) {
+        // La forma {expr} non è una lista di condizioni: la controlla il validatore con lo scope della scheda.
+        if (!is_array($when) || array_key_exists('expr', $when)) {
             return false;
         }
         foreach ($when as $condition) {

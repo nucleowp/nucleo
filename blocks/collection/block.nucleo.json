@@ -4,7 +4,7 @@
   "title": "Collection",
   "category": "dynamic",
   "description": "Filterable and sortable list of posts with a card, pagination or load-more, counts and a browser script. Filters and results update without reloading the page.",
-  "aiHints": "Use it for catalogs with filters (taxonomies, select fields, number ranges, dates, search). Add exactly one nc/collection-card child: its one child is the card, with bind and nc/post-title, nc/post-image, nc/post-meta reading each post. Optional children: nc/collection-count, nc/collection-reset, nc/collection-empty. Use nc/query for a static list without filters. Texts of the controls go in content (filtersLabel, applyLabel, closeLabel, moreLabel, sortLabel, resultsLabel, gridLabel, rowsLabel, allLabel, upcomingLabel, pastLabel, monthLabel, fromLabel, toLabel); without them the plugin translations apply. resultsLabel holds the number: \"{count} products\" or \"%d products\"; \"{count} product|{count} products\" picks the singular for 1; a text without placeholder gets the number in front (\"products\" shows \"12 products\"). Only two forms (singular|plural); with more than one | the text is one form; \\\\| is a literal |, %% a literal %. Style the controls with the groups controls (pills, dropdowns, fields, view switch, pages), choices (chosen pill, active view, open dropdown, dropdown panel) and buttons (Apply, Close, Filters, Load more). The group results sets the grid of the results: resultsColumns (1-12 columns, per breakpoint, e.g. {\"base\": 2, \"lg\": 4}) and resultsGap; without resultsColumns the columns fit the width (min 16rem, 1 column on phones). With source terms the collection lists the terms of a taxonomy (taxonomy, parent, hideEmpty, orderby by name, slug, count or a field; no filters, no sorts) and the card reads the term with source term, never post sources. cardSize small shrinks the minimum column width of the grid to 9rem, and resultsColumns {\"base\": 2} fixes the columns on phones instead.",
+  "aiHints": "Use it for catalogs with filters (taxonomies, select fields, number ranges, dates, search). Add exactly one nc/collection-card child: its one child is the card, with bind and nc/post-title, nc/post-image, nc/post-meta reading each post. Optional children: nc/collection-count, nc/collection-reset, nc/collection-empty. Use nc/query for a static list without filters. A fixed filter on every result is where {\"expr\": \"<expression on item>\"} (for example \"item.price > 0 and 'rome' in item.tax.city\"), and a fixed order is orderBy [{\"expr\": \"item.<field>\", \"dir\": \"asc\"}]; inside the card, expressions read item as the card. Texts of the controls go in content (filtersLabel, applyLabel, closeLabel, moreLabel, sortLabel, resultsLabel, gridLabel, rowsLabel, allLabel, upcomingLabel, pastLabel, monthLabel, fromLabel, toLabel); without them the plugin translations apply. resultsLabel holds the number: \"{count} products\" or \"%d products\"; \"{count} product|{count} products\" picks the singular for 1; a text without placeholder gets the number in front (\"products\" shows \"12 products\"). Only two forms (singular|plural); with more than one | the text is one form; \\\\| is a literal |, %% a literal %. Style the controls with the groups controls (pills, dropdowns, fields, view switch, pages), choices (chosen pill, active view, open dropdown, dropdown panel) and buttons (Apply, Close, Filters, Load more). The group results sets the grid of the results: resultsColumns (1-12 columns, per breakpoint, e.g. {\"base\": 2, \"lg\": 4}) and resultsGap; without resultsColumns the columns fit the width (min 16rem, 1 column on phones). With source terms the collection lists the terms of a taxonomy (taxonomy, parent, hideEmpty, orderby by name, slug, count or a field; no filters, no sorts) and the card reads the term with source term, never post sources. cardSize small shrinks the minimum column width of the grid to 9rem, and resultsColumns {\"base\": 2} fixes the columns on phones instead.",
   "content": {
     "filtersLabel": { "type": "string", "translatable": true },
     "applyLabel": { "type": "string", "translatable": true },
@@ -36,6 +36,16 @@
     "perPage": { "type": "integer", "minimum": 1, "maximum": 200, "default": 12, "description": "Cards per page: up to 48 with paging pages or more, up to 200 with paging none (a higher value counts as the maximum)." },
     "orderby": { "type": "string", "description": "Default posts: date. Default terms: name. Terms accept name, slug, count or field:<key>; posts accept date, title, menu_order or field:<key>." },
     "order": { "type": "string", "enum": ["asc", "desc"], "description": "Default posts: desc. Default terms: asc." },
+    "orderBy": {
+      "type": "array",
+      "maxItems": 3,
+      "description": "Posts only. Sort keys in order, each {expr, dir}: expr is one path, item.date, item.title, item.menu_order or item.<field> of a number, date, text or select field; dir is asc or desc. Contents without the field stay in the list; date descending closes the order. Not together with orderby or then.",
+      "items": {
+        "type": "object",
+        "required": ["expr", "dir"],
+        "properties": { "expr": { "type": "string", "minLength": 1 }, "dir": { "type": "string", "enum": ["asc", "desc"] } }
+      }
+    },
     "then": { "type": "string", "default": "", "description": "Posts only. Second key of the base order, after orderby: date, title, menu_order or field:<key>. Empty: none. Not applied when the visitor picks a sort option." },
     "thenOrder": { "type": "string", "enum": ["asc", "desc"], "default": "asc", "description": "Direction of then." },
     "prefix": { "type": "string", "default": "f" },
@@ -62,19 +72,28 @@
       }
     },
     "where": {
-      "type": "array",
-      "maxItems": 10,
       "default": [],
-      "description": "Posts: fixed conditions applied to every result, each {field, op, value} on a field of the model; op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields. Field tax:<taxonomy> (e.g. tax:category) matches the term slugs of a taxonomy with op eq, neq, in or not_in and a slug or a list of slugs as value.",
-      "items": {
-        "type": "object",
-        "required": ["field", "op"],
-        "properties": {
-          "field": { "type": "string" },
-          "op": { "type": "string", "enum": ["eq", "neq", "in", "not_in", "gt", "gte", "lt", "lte", "filled", "empty"] },
-          "value": {}
+      "description": "Posts: fixed conditions applied to every result, each {field, op, value} on a field of the model; op is eq, neq, in, not_in, gt, gte, lt, lte, filled or empty; value today means the current day for date fields. Field tax:<taxonomy> (e.g. tax:category) matches the term slugs of a taxonomy with op eq, neq, in or not_in and a slug or a list of slugs as value. New form {expr}: one boolean expression on item, run as the database query, e.g. {\"expr\": \"item.date >= today and 'rome' in item.tax.city\"}. Allowed: and, or, not; item.<field>, item.date, item.title, item.author on the left; a literal, a list, today, now or user.id on the right; ==, !=, <, <=, >, >=, in, not in; '<slug>' in item.tax.<taxonomy>; filled() and empty(); user.id == item.<field> or user.id in item.<field>. An or mixes only fields, only taxonomies or only item.date.",
+      "anyOf": [
+        {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": ["field", "op"],
+            "properties": {
+              "field": { "type": "string" },
+              "op": { "type": "string", "enum": ["eq", "neq", "in", "not_in", "gt", "gte", "lt", "lte", "filled", "empty"] },
+              "value": {}
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["expr"],
+          "properties": { "expr": { "type": "string", "minLength": 1 } }
         }
-      }
+      ]
     },
     "archive": { "type": "boolean", "default": false, "description": "Posts: on a term archive (or a taxonomy archive) list only the posts of that term." },
     "sorts": {

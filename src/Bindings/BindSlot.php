@@ -7,6 +7,9 @@ namespace Nucleo\Bindings;
 defined('ABSPATH') || exit;
 
 use Nucleo\Blocks\DynamicRenderer;
+use Nucleo\Expr\Wp\Destination;
+use Nucleo\Expr\Wp\Expr;
+use Nucleo\Expr\Wp\RuntimeContext;
 use Nucleo\Runtime\Loop;
 use Nucleo\Runtime\Viewer;
 
@@ -37,6 +40,13 @@ final class BindSlot implements DynamicRenderer
                 continue;
             }
 
+            // Bind con espressione: il servizio valuta e fa l'escape; il fallback si escapa come gli altri.
+            if (is_array($bind['expr'] ?? null)) {
+                $tokens[] = $token;
+                $values[] = self::renderExpr($bind['expr'], $escape, $fallback);
+                continue;
+            }
+
             $value = self::resolve($bind);
             if ($value === null) {
                 continue;
@@ -53,7 +63,18 @@ final class BindSlot implements DynamicRenderer
             };
         }
 
-        return str_replace($tokens, $values, $html);
+        // Una passata sola: un valore non si rilegge in cerca di altri token. I valori sono dati della richiesta: un
+        // marcatore di slot dentro un valore (<!--nc:s N-->, che wp_kses_post lascia) non deve tornare uno slot quando
+        // SlotRenderer rilegge l'uscita di nc/bind.
+        $values = array_map(self::inert(...), $values);
+
+        return strtr($html, array_combine($tokens, $values));
+    }
+
+    /** Valore senza marcatori di slot: l'apertura del commento diventa testo. */
+    private static function inert(string $value): string
+    {
+        return str_contains($value, '<!--') ? str_replace(['<!--nc:s', '<!--/nc:s'], ['&lt;!--nc:s', '&lt;!--/nc:s'], $value) : $value;
     }
 
     /**
@@ -64,6 +85,9 @@ final class BindSlot implements DynamicRenderer
      */
     public static function resolve(array $bind): ?string
     {
+        if (is_array($bind['expr'] ?? null)) {
+            return self::evaluateText($bind['expr']);
+        }
         if (is_array($bind['parts'] ?? null)) {
             return self::joinParts($bind);
         }
@@ -83,6 +107,43 @@ final class BindSlot implements DynamicRenderer
         $stored = isset($bind['equals']) || isset($bind['map']) ? self::stored($source, $field) : [];
 
         return BindTransform::text(BindTransform::apply(self::read($source, $field), $bind, $stored));
+    }
+
+    /**
+     * Espressione di un bind, valutata grezza: scalare o Stringable diventano testo, il resto è ''.
+     *
+     * @param array<string,mixed> $ast
+     */
+    private static function evaluateText(array $ast): string
+    {
+        $value = Expr::service()->evaluate($ast, RuntimeContext::current());
+
+        return is_scalar($value) || $value instanceof \Stringable ? (string) $value : '';
+    }
+
+    /**
+     * Espressione di un bind già pronta per l'HTML: il servizio la converte e la escapa per la destinazione del token.
+     * Vuota = fallback, escapato come i valori letti.
+     *
+     * @param array<string,mixed> $ast
+     */
+    private static function renderExpr(array $ast, string $escape, string $fallback): string
+    {
+        $dest = Destination::for(match ($escape) {
+            'html' => 'content.html',
+            'url' => 'settings.href',
+            default => 'content.text',
+        });
+        $value = Expr::service()->render($ast, RuntimeContext::current(), $dest);
+        if ($value !== '') {
+            return $value;
+        }
+
+        return match ($escape) {
+            'url' => esc_url($fallback),
+            'html' => wp_kses_post($fallback),
+            default => esc_html($fallback),
+        };
     }
 
     /**
@@ -133,7 +194,7 @@ final class BindSlot implements DynamicRenderer
         if (!is_string($via) || $via === '' || !in_array($spec['source'] ?? null, self::VIA_SOURCES, true)) {
             return $read();
         }
-        $related = BindingResolver::relatedPost(Loop::post()->ID ?? get_queried_object_id(), $via);
+        $related = BindingResolver::relatedPost(RuntimeContext::documentPostId(), $via);
         if ($related === null) {
             return $empty;
         }
@@ -166,7 +227,7 @@ final class BindSlot implements DynamicRenderer
 
             return $term instanceof \WP_Term ? (BindingResolver::value('term', $field, $term->term_id) ?? '') : '';
         }
-        $objectId = Loop::post()->ID ?? get_queried_object_id();
+        $objectId = RuntimeContext::documentPostId();
 
         return BindingResolver::value($source, $field, $objectId) ?? '';
     }
@@ -183,7 +244,7 @@ final class BindSlot implements DynamicRenderer
             return [self::read($source, $field)];
         }
 
-        return BindingResolver::stored(Loop::post()->ID ?? get_queried_object_id(), $field);
+        return BindingResolver::stored(RuntimeContext::documentPostId(), $field);
     }
 
     /**

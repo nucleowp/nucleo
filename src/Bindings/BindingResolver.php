@@ -55,7 +55,7 @@ final class BindingResolver
      * se l'utente corrente può modificare quel post. Fuori dalle schede il bind legge il post del documento,
      * già controllato da chi apre l'anteprima (contextPostId richiede edit_post).
      */
-    private static function metaReadable(string $source, string $field, int $postId): bool
+    public static function metaReadable(string $source, string $field, int $postId): bool
     {
         $key = match ($source) {
             'post' => str_starts_with($field, 'meta:') ? substr($field, 5) : null,

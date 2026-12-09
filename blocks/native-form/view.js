@@ -252,6 +252,204 @@
 		}
 	}
 
+	// Byte UTF-8 di un carattere, per il tetto di 2000 byte dei campi nelle espressioni.
+	const EXPR_FIELD_BYTES = 2000;
+	const ENTITY_NAMES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+
+	// Testo cut ai primi max byte UTF-8, senza spezzare un carattere.
+	function cutBytes(text, max) {
+		let out = '';
+		let used = 0;
+		for (const ch of String(text)) {
+			const cp = ch.codePointAt(0);
+			const size = cp < 0x80 ? 1 : (cp < 0x800 ? 2 : (cp < 0x10000 ? 3 : 4));
+			if (used + size > max) break;
+			used += size;
+			out += ch;
+		}
+		return out;
+	}
+
+	// Valore di un campo per le espressioni: lista (ogni voce cut a max caratteri) o null se vuota; altrimenti il primo valore o null.
+	function formValue(list, isList, max) {
+		const values = (Array.isArray(list) ? list : []).map((v) => Array.from(String(v)).slice(0, max).join(''));
+		if (isList) return values.length > 0 ? values : null;
+		return values.length > 0 ? values[0] : null;
+	}
+
+	// Spazi di PHP trim: " \t\n\r\0\x0B".
+	function phpTrim(text) {
+		return text.replace(/^[ \t\n\r\x00\x0B]+|[ \t\n\r\x00\x0B]+$/g, '');
+	}
+
+	// Come Stringify::plain: via i tag, decodifica delle entità, di nuovo via i tag, trim.
+	function plainText(text) {
+		if (text.indexOf('<') === -1 && text.indexOf('&') === -1) return text;
+		const dropTags = (s) => s.replace(/<[^>]*>/g, '');
+		const decoded = dropTags(text).replace(/&(amp|lt|gt|quot|apos);|&#(\d+);|&#x([0-9a-fA-F]+);/g, (all, name, dec, hex) => {
+			if (name) return ENTITY_NAMES[name];
+			const cp = dec !== undefined ? parseInt(dec, 10) : parseInt(hex, 16);
+			return cp <= 0x10ffff ? String.fromCodePoint(cp) : all;
+		});
+		return phpTrim(dropTags(decoded));
+	}
+
+	// Testo di un valore come Stringify::text: null vuoto, true '1', false ''.
+	function valueText(v) {
+		if (v === null || v === undefined) return '';
+		if (typeof v === 'boolean') return v ? '1' : '';
+		return String(v);
+	}
+
+	function isMap(v) {
+		return v !== null && typeof v === 'object' && !Array.isArray(v);
+	}
+
+	// Vuoto come Builtins::blank: null, lista vuota, testo vuoto dopo trim. Una mappa (il form) non è mai vuota, come nei casi condivisi.
+	function exprBlank(v) {
+		if (v === null || v === undefined) return true;
+		if (Array.isArray(v)) return v.length === 0;
+		if (typeof v === 'string') return phpTrim(v) === '';
+		return false;
+	}
+
+	function exprFilled(v) {
+		return !exprBlank(v) && v !== false;
+	}
+
+	// Testo numerico come is_numeric di PHP, senza spazi.
+	function isNumericText(v) {
+		return typeof v === 'string' && /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(v);
+	}
+
+	function isScalarValue(v) {
+		return typeof v === 'string' || typeof v === 'number';
+	}
+
+	// Verità di un testo o di un numero: '', '0', 'false' e zero sono falsi.
+	function exprTruthy(v) {
+		if (typeof v === 'string') return !['', '0', 'false'].includes(v);
+		return v !== 0;
+	}
+
+	// Uguaglianza come Compare::equals.
+	function valuesEqual(a, b) {
+		if (a === null || b === null) return a === b;
+		const numA = typeof a === 'number' || isNumericText(a);
+		const numB = typeof b === 'number' || isNumericText(b);
+		if (numA && numB && (typeof a === 'number' || typeof b === 'number')) return Number(a) === Number(b);
+		if (typeof a === 'boolean' && typeof b === 'boolean') return a === b;
+		if (typeof a === 'boolean' && isScalarValue(b)) return a === exprTruthy(b);
+		if (typeof b === 'boolean' && isScalarValue(a)) return b === exprTruthy(a);
+		if (typeof a === 'string' && typeof b === 'string') return a === b;
+		if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((item, i) => valuesEqual(item, b[i]));
+		return false;
+	}
+
+	// Appartenenza per in: la destra deve essere una lista, altrimenti falso.
+	function exprContains(needle, list) {
+		return Array.isArray(list) && list.some((item) => valuesEqual(needle, item));
+	}
+
+	// Campo di una mappa: stringhe cut a 2000 byte; altrimenti null se non è testo, numero, bool o lista di questi.
+	function exprField(obj, name) {
+		if (!isMap(obj) || !hasOwn(obj, name)) return null;
+		const v = obj[name];
+		if (typeof v === 'string') return cutBytes(v, EXPR_FIELD_BYTES);
+		if (typeof v === 'number' || typeof v === 'boolean') return v;
+		if (Array.isArray(v) && v.every((x) => typeof x === 'string' || typeof x === 'number' || typeof x === 'boolean')) {
+			return v.map((x) => (typeof x === 'string' ? cutBytes(x, EXPR_FIELD_BYTES) : x));
+		}
+		return null;
+	}
+
+	// Radice: form è la mappa dei campi, var le variabili (null se non ce ne sono).
+	function exprRoot(name, ctx) {
+		if (name === 'form') return ctx.form;
+		if (name === 'var') return Object.keys(ctx.vars).length === 0 ? null : ctx.vars;
+		return null;
+	}
+
+	function evalBinary(node, ctx) {
+		const left = () => evalNode(node.l, ctx);
+		const right = () => evalNode(node.r, ctx);
+		switch (node.op) {
+			case 'and': return exprFilled(left()) && exprFilled(right());
+			case 'or': return exprFilled(left()) || exprFilled(right());
+			case '==': return valuesEqual(left(), right());
+			case '!=': return !valuesEqual(left(), right());
+			case 'in': return exprContains(left(), right());
+			case 'not in': return !exprContains(left(), right());
+			default: throw new Error('Expr: unknown operator "' + node.op + '".');
+		}
+	}
+
+	function evalCall(node, ctx) {
+		const args = Array.isArray(node.args) ? node.args : [];
+		if ((node.name === 'filled' || node.name === 'empty') && args.length === 1) {
+			const value = exprFilled(evalNode(args[0], ctx));
+			return node.name === 'filled' ? value : !value;
+		}
+		throw new Error('Expr: unknown function or wrong arguments "' + node.name + '".');
+	}
+
+	// lower e upper: liste e null restano null, testo ripulito dai tag e in minuscolo o maiuscolo.
+	function evalFilter(node, ctx) {
+		const args = Array.isArray(node.args) ? node.args : [];
+		if ((node.name !== 'lower' && node.name !== 'upper') || args.length > 0) {
+			throw new Error('Expr: unknown filter "' + node.name + '".');
+		}
+		const subject = evalNode(node.x, ctx);
+		if (subject === null || subject === '') return subject;
+		if (Array.isArray(subject)) return null;
+		const text = plainText(valueText(subject));
+		return node.name === 'lower' ? text.toLowerCase() : text.toUpperCase();
+	}
+
+	// Interprete del Codec: stesso risultato dell'Evaluator PHP. Un nodo o un operatore sconosciuto lancia.
+	function evalNode(node, ctx) {
+		if (node === null || typeof node !== 'object') throw new TypeError('Expr: invalid node.');
+		switch (node.k) {
+			case 'lit': return node.v;
+			case 'list': return node.items.map((item) => evalNode(item, ctx));
+			case 'root': return exprRoot(node.name, ctx);
+			case 'member': return exprField(evalNode(node.o, ctx), node.name);
+			case 'unary':
+				if (node.op !== 'not') throw new Error('Expr: unknown operator "' + node.op + '".');
+				return !exprFilled(evalNode(node.x, ctx));
+			case 'binary': return evalBinary(node, ctx);
+			case 'call': return evalCall(node, ctx);
+			case 'filter': return evalFilter(node, ctx);
+			default: throw new Error('Expr: unknown node "' + node.k + '".');
+		}
+	}
+
+	// Nomi dei campi letti dall'albero come radice.nome (radice form o var).
+	function memberNames(node, root, out) {
+		if (Array.isArray(node)) {
+			for (const item of node) memberNames(item, root, out);
+			return out;
+		}
+		if (node === null || typeof node !== 'object') return out;
+		if (node.k === 'member' && node.o && node.o.k === 'root' && node.o.name === root) out.add(node.name);
+		for (const key of ['o', 'x', 'l', 'r', 'items', 'args']) memberNames(node[key], root, out);
+		return out;
+	}
+
+	// Valore dell'espressione sui campi del form e le variabili; lancia per nodi o operatori sconosciuti.
+	function exprEval(ast, form, vars) {
+		return evalNode(ast, { form: isMap(form) ? form : {}, vars: isMap(vars) ? vars : {} });
+	}
+
+	// Vero se l'espressione vale true; falso anche quando lancia.
+	function exprHolds(ast, form, vars) {
+		try {
+			return exprEval(ast, form, vars) === true;
+		} catch (err) {
+			return false;
+		}
+	}
+
 	const api = {
 		visibleSteps,
 		progressStates,
@@ -274,6 +472,10 @@
 		restartsOtp,
 		captchaReset,
 		captchaToken,
+		exprEval,
+		exprHolds,
+		cutBytes,
+		formValue,
 	};
 
 	function setup(form) {
@@ -370,6 +572,23 @@
 		// Valori di una condizione: 'var:x' legge le variabili della verifica, gli altri campi i valori inviati.
 		const valuesFor = (name) => (typeof name === 'string' && name.indexOf('var:') === 0 ? api.varValues(vars, name) : valuesOf(name));
 
+		// Espressione: campi letti dall'albero come form.nome e var.nome, con formValue; il tetto per campo è in max.
+		const exprHoldsFor = (spec) => {
+			const formValues = {};
+			for (const name of memberNames(spec.ast, 'form', new Set())) {
+				const isList = Array.from(form.elements).some((el) => el.name === name + '[]');
+				const max = spec.max && spec.max[name] ? spec.max[name] : Infinity;
+				formValues[name] = api.formValue(valuesOf(name), isList, max);
+			}
+			const varMap = {};
+			// Tutte le variabili ricevute, come sul server: filled(var) vale anche per quelle non lette dall'albero.
+			for (const name of Object.keys(vars || {})) {
+				const value = api.formValue(api.varValues(vars, 'var:' + name), false, Infinity);
+				if (value !== null) varMap[name] = value;
+			}
+			return api.exprHolds(spec.ast, formValues, varMap);
+		};
+
 		// Campi con condizione su un altro campo: mostra o nasconde il campo e ne disabilita i controlli quando la condizione è falsa.
 		function applyConditions() {
 			for (const wrap of conditional) {
@@ -379,7 +598,12 @@
 				} catch (err) {
 					when = null;
 				}
-				const holds = when ? api.conditionHolds(when, { [when.field]: valuesFor(when.field) }) : true;
+				let holds = true;
+				if (when && when.ast) {
+					holds = exprHoldsFor(when);
+				} else if (when) {
+					holds = api.conditionHolds(when, { [when.field]: valuesFor(when.field) });
+				}
 				wrap.hidden = !holds;
 				for (const c of wrap.querySelectorAll('input, select, textarea')) c.disabled = !holds;
 			}

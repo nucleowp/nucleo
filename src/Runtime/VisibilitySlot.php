@@ -10,6 +10,8 @@ use Nucleo\Bindings\BindingResolver;
 use Nucleo\Bindings\BindSlot;
 use Nucleo\Bindings\BindTransform;
 use Nucleo\Blocks\DynamicRenderer;
+use Nucleo\Expr\Wp\Expr;
+use Nucleo\Expr\Wp\RuntimeContext;
 
 /**
  * Slot nc/visibility: restituisce l'HTML del nodo solo se tutte le condizioni valgono per il visitatore.
@@ -25,7 +27,14 @@ final class VisibilitySlot implements DynamicRenderer
     {
         $html = $data['html'] ?? null;
         $when = $data['when'] ?? null;
-        if (!is_string($html) || !is_array($when) || $when === []) {
+        if (!is_string($html)) {
+            return '';
+        }
+        // Condizione unica come espressione: vale se holds() è vero.
+        if (is_array($when) && is_array($when['expr'] ?? null)) {
+            return Expr::service()->holds($when['expr'], RuntimeContext::current()) ? $html : '';
+        }
+        if (!is_array($when) || $when === []) {
             return '';
         }
 
@@ -145,7 +154,7 @@ final class VisibilitySlot implements DynamicRenderer
         }
 
         // Ripetitore, anche annidato (programma.0.relatori): pieno se ha almeno una riga. Campo non ripetitore (null) = vuoto.
-        $postId = Loop::post()->ID ?? get_queried_object_id();
+        $postId = RuntimeContext::documentPostId();
 
         return (BindingResolver::rowCount($postId, $field) ?? 0) > 0;
     }

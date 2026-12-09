@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.5.40
+Stable tag: 0.6.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,24 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.0 =
+
+* New: expressions {"expr": "…"} are the main way to read data: binds, visibility.when, settings.where and settings.orderBy of nc/query and nc/collection, conditions of nc/native-form fields. One language with roots (post, item, user, site, woo, query…), functions and filters, checked on save with errors that give the position and the fix. The older forms stay valid; catalog-get {topic: expressions} describes the language.
+* New: The quality engine warns when the expressions of a page read too much data (perf.expr.cost), without blocking publishing.
+* Action needed: Binds, visibility.when, settings.where and orderings written in the older form run on the same evaluator as expressions. The saved document does not change; the next three entries are the only visible differences.
+* Action needed: In visibility.when, a condition on a select compares the saved value, then the label: equals "Closed" shows the block also when Closed is the label of the saved option.
+* Action needed: In settings.where, gt today on a date and time field compares by day: a time of today no longer counts as "after today". gte, lt and lte do not change.
+* Action needed: In settings.where, eq false on a boolean field also includes the items without the field.
+* Improved: post.tax and item.tax also read the public taxonomies registered only in WordPress, such as category and post_tag.
+* Improved: meta(post, '<key>') also reads an unregistered key of the page content, if it is not protected; in layouts the exposed meta of every public type apply.
+* New: nc/native-form has the user actions user.login, user.register, user.update and user.lostPassword: login, registration with role and approval, profile and password recovery in the site pages, on the WordPress functions. Registration follows the site setting and assigns only roles with no capabilities beyond reading; a new email applies after the confirmation link; pending users are approved from Users in wp-admin.
+* Fixed: In the preview as a role, conditions on user.roles see the simulated role.
+* New: nc/native-form has loginBlockedMessage, the text shown when a security plugin such as 2FA stops the login from the form: it asks to sign in from the site login page instead of saying that the password is wrong.
+* Fixed: User actions are better protected. user.login does not open a session with an application password; an OAuth token cannot use them; user.update writes only values typed by the visitor; a user waiting for approval cannot sign in through XML-RPC either; a role other than the default one without approval needs the capability to promote users.
+* Fixed: The email change link no longer works if the account password or email changes after the request.
+* Fixed: Expressions are better protected: bind values cannot inject placeholders or hidden slots, URLs computed on save follow the rules of fixed values, and a page that reads the logged-in user stays out of the cache.
+* Fixed: The push dry-run also checks the content and terms of the types and taxonomies that the incoming model creates.
 
 = 0.5.40 =
 

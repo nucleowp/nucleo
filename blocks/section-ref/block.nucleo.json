@@ -4,7 +4,7 @@
   "title": "Reusable section",
   "category": "structure",
   "description": "Inserts a reusable section (nucleo_section) with its own parameter values.",
-  "aiHints": "Use it when the same group of blocks repeats across pages: create the section once with params, then insert it here by slug. Read nucleo/section-list for slugs and params before creating a new section. A changed section updates every document that uses it. Its children take the place of the nc/slot of the section, in the slot's position: use them only if the section has exactly one nc/slot, otherwise the section is reported as an error. Inside a card of nc/collection or nc/query, bind a text, html, link or image param to the content data with bind {\"settings.params.<name>\": {\"source\": \"post\", \"field\": \"title\"}}: each card shows its own value, and the value in settings.params becomes the fallback.",
+  "aiHints": "Use it when the same group of blocks repeats across pages: create the section once with params, then insert it here by slug. Read nucleo/section-list for slugs and params before creating a new section. A changed section updates every document that uses it. Its children take the place of the nc/slot of the section, in the slot's position: use them only if the section has exactly one nc/slot, otherwise the section is reported as an error. Inside a card of nc/collection or nc/query, bind a text, html, link or image param to the content data with bind {\"settings.params.<name>\": {\"expr\": \"item.title\"}} (the older {\"source\": \"post\", \"field\": \"title\"} is still accepted): each card shows its own value, and the value in settings.params becomes the fallback.",
   "content": {},
   "settings": {
     "section": {

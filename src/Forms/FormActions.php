@@ -51,29 +51,47 @@ final class FormActions
     public static function run(FormSubmission $submission): array
     {
         $config = $submission->config;
+        // Prima di ogni azione: un modulo che accede o registra non salva, non invia e non chiama nulla da un altro sito.
+        $failure = UserActions::guard($config->actions);
+        if ($failure !== null) {
+            return self::failed($submission, 'user', $failure);
+        }
         foreach ($config->actions as $action) {
             $type = (string) ($action['type'] ?? '');
             if (in_array($type, self::SKIPPED, true)) {
                 continue;
             }
-            $failure = $type === 'component'
-                ? self::component($submission, $action)
-                : self::internal(self::execute($submission, $action));
+            $failure = match (true) {
+                $type === 'component' => self::component($submission, $action),
+                in_array($type, UserActions::TYPES, true) => UserActions::run($submission, $action),
+                default => self::internal(self::execute($submission, $action)),
+            };
             if ($failure !== null) {
-                // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- dettaglio per l'amministratore, il visitatore vede un messaggio generico.
-                error_log(sprintf('[nucleo] form %s, action %s: %s', $config->node, $type, $failure['detail']));
-
-                return [
-                    'ok' => false,
-                    'message' => $failure['message'] !== '' ? $failure['message'] : $config->labels['error'],
-                    'detail' => $failure['detail'],
-                    'errors' => $failure['errors'],
-                    'public' => $failure['message'] !== '' || $failure['errors'] !== [],
-                ];
+                return self::failed($submission, $type, $failure);
             }
         }
 
         return ['ok' => true, 'message' => ''];
+    }
+
+    /**
+     * Esito di run() per un'azione fallita, con il dettaglio nel log.
+     * @param array{detail:string, message:string, errors:array<string,string>} $failure
+     * @return array{ok:bool, message:string, detail:string, errors:array<string,string>, public:bool}
+     */
+    private static function failed(FormSubmission $submission, string $type, array $failure): array
+    {
+        $config = $submission->config;
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- dettaglio per l'amministratore, il visitatore vede un messaggio generico.
+        error_log(sprintf('[nucleo] form %s, action %s: %s', $config->node, $type, $failure['detail']));
+
+        return [
+            'ok' => false,
+            'message' => $failure['message'] !== '' ? $failure['message'] : $config->labels['error'],
+            'detail' => $failure['detail'],
+            'errors' => $failure['errors'],
+            'public' => $failure['message'] !== '' || $failure['errors'] !== [],
+        ];
     }
 
     /**
@@ -114,7 +132,12 @@ final class FormActions
      */
     private static function previewEntry(FormSubmission $submission, array $action, int $viewerId): array
     {
-        return match ((string) ($action['type'] ?? '')) {
+        $type = (string) ($action['type'] ?? '');
+        if (in_array($type, UserActions::TYPES, true)) {
+            return self::previewOk(UserActions::preview($submission, $action));
+        }
+
+        return match ($type) {
             'save' => self::previewOk(['type' => 'save', 'values' => $submission->values, 'saved' => false]),
             'email' => self::previewEmail($submission, $action),
             'webhook' => self::previewOk([

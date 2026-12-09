@@ -21,6 +21,17 @@ final class WpBindingSource implements BindingSource
     ) {
     }
 
+    public function pageId(): ?int
+    {
+        if ($this->kind !== 'page' || $this->postId <= 0) {
+            return null;
+        }
+        // Con la password i campi si vedono solo dopo averla inserita: si leggono a ogni richiesta.
+        $post = get_post($this->postId);
+
+        return $post instanceof \WP_Post && $post->post_password === '' ? $this->postId : null;
+    }
+
     public function staticValue(string $source, string $field): ?string
     {
         // Il conteggio cambia con altri contenuti: non si congela in compilazione.

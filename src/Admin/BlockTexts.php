@@ -122,7 +122,7 @@ final class BlockTexts
             ],
             'nc/native-form' => [
                 'title' => __('Native form', 'nucleo'),
-                'description' => __('Native form with fields, steps and actions: email code check, save, email, webhook, create post.', 'nucleo'),
+                'description' => __('Native form with fields, steps and actions: email code check, save, email, webhook, create post, user login, registration, profile and password recovery.', 'nucleo'),
             ],
             'nc/offcanvas' => [
                 'title' => __('Off-canvas', 'nucleo'),

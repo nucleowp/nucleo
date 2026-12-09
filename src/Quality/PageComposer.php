@@ -6,6 +6,10 @@ namespace Nucleo\Quality;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Compiler\ExprScopes;
+use Nucleo\Expr\Wp\ScopeContext;
+use Nucleo\Forms\FormExpr;
+use Nucleo\Runtime\Collection\ItemScope;
 use Nucleo\Blocks\Registry;
 use Nucleo\Compiler\BlockBundle;
 use Nucleo\Forms\ConsequentialActions;
@@ -31,7 +35,7 @@ use Nucleo\Tokens\TokenSet;
  * @phpstan-type FormEntry array{doc:string,id:string,actions:list<array{type:string,target:string}>}
  * @phpstan-type LayoutEntry array{doc:string,id:string,area:string,conditions:string}
  * @phpstan-type NodeEntry array{doc:string,id:string,type:string,node:array<string,mixed>,visible:array<string,bool>}
- * @phpstan-type Acc array{headings:list<HeadingEntry>,images:list<ImageEntry>,links:list<LinkEntry>,pairs:list<PairEntry>,landmarks:list<string>,conditional:list<ConditionalEntry>,anchors:list<AnchorEntry>,fixed:list<FixedEntry>,buttons:list<ButtonEntry>,styles:list<StyleEntry>,forms:list<FormEntry>,layouts:list<LayoutEntry>,nodes:list<NodeEntry>}
+ * @phpstan-type Acc array{headings:list<HeadingEntry>,images:list<ImageEntry>,links:list<LinkEntry>,pairs:list<PairEntry>,landmarks:list<string>,conditional:list<ConditionalEntry>,anchors:list<AnchorEntry>,fixed:list<FixedEntry>,buttons:list<ButtonEntry>,styles:list<StyleEntry>,forms:list<FormEntry>,layouts:list<LayoutEntry>,nodes:list<NodeEntry>,exprs:list<array{doc:string,id:string,key:string,source:string,scope:ScopeContext}>}
  */
 final class PageComposer
 {
@@ -63,7 +67,7 @@ final class PageComposer
      */
     public function compose(array $docs, ?int $postId = null, ?int $cssBytes = null): ComposedPage
     {
-        $acc = ['headings' => [], 'images' => [], 'links' => [], 'pairs' => [], 'landmarks' => [], 'conditional' => [], 'anchors' => [], 'fixed' => [], 'buttons' => [], 'styles' => [], 'forms' => [], 'layouts' => [], 'nodes' => []];
+        $acc = ['headings' => [], 'images' => [], 'links' => [], 'pairs' => [], 'landmarks' => [], 'conditional' => [], 'anchors' => [], 'fixed' => [], 'buttons' => [], 'styles' => [], 'forms' => [], 'layouts' => [], 'nodes' => [], 'exprs' => []];
 
         foreach ($docs as $doc => $document) {
             $root = $document['root'] ?? null;
@@ -83,6 +87,7 @@ final class PageComposer
             }
 
             $this->walk($doc, $root, [], $acc);
+            self::collectExprs($doc, $root, ExprScopes::root($document), $acc);
         }
 
         return new ComposedPage(
@@ -100,6 +105,7 @@ final class PageComposer
             layouts: $acc['layouts'],
             nodes: $acc['nodes'],
             weight: $postId === null ? null : $this->weight($docs, $acc['nodes'], $postId, $cssBytes),
+            exprs: $acc['exprs'],
         );
     }
 
@@ -439,6 +445,11 @@ final class PageComposer
         $visibility = is_array($node['visibility'] ?? null) ? $node['visibility'] : [];
         $when = is_array($visibility['when'] ?? null) ? $visibility['when'] : [];
 
+        // Forma expr: {expr: "..."}, tradotta nei codici legacy.
+        if (is_string($when['expr'] ?? null)) {
+            return ExprConditions::codes($when['expr']);
+        }
+
         $out = [];
         foreach ($when as $condition) {
             if (is_array($condition) && is_string($condition['is'] ?? null)) {
@@ -447,6 +458,82 @@ final class PageComposer
         }
 
         return $out;
+    }
+
+    /**
+     * Espressioni {expr} del nodo e dei figli, con chiave e ScopeContext: gli stessi del validatore (ExprScopes,
+     * ItemScope, FormExpr), così il costo stimato è quello che il salvataggio ha accettato.
+     *
+     * @param array<mixed> $node
+     * @param Acc $acc
+     */
+    private static function collectExprs(string $doc, array $node, ScopeContext $scope, array &$acc): void
+    {
+        $id = is_string($node['id'] ?? null) ? $node['id'] : '';
+        $type = is_string($node['type'] ?? null) ? $node['type'] : '';
+        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+
+        foreach (is_array($node['bind'] ?? null) ? $node['bind'] : [] as $key => $bind) {
+            $expr = self::exprText($bind);
+            if (is_string($key) && $expr !== null) {
+                self::addExpr($acc, $doc, $id, $key, $expr, $scope);
+            }
+        }
+
+        $expr = self::exprText(is_array($node['visibility'] ?? null) ? ($node['visibility']['when'] ?? null) : null);
+        if ($expr !== null) {
+            self::addExpr($acc, $doc, $id, 'visibility.when', $expr, $scope);
+        }
+
+        if (in_array($type, ['nc/query', 'nc/collection'], true)) {
+            // where e orderBy: item del tipo elencato più user.id, fuori dalla scheda.
+            $postType = is_string($settings['postType'] ?? null) && $settings['postType'] !== '' ? $settings['postType'] : 'post';
+            $whereScope = ItemScope::where($postType, $scope->postType);
+            $expr = self::exprText($settings['where'] ?? null);
+            if ($expr !== null) {
+                self::addExpr($acc, $doc, $id, 'where', $expr, $whereScope);
+            }
+            foreach (is_array($settings['orderBy'] ?? null) ? $settings['orderBy'] : [] as $order) {
+                $expr = self::exprText($order);
+                if ($expr !== null) {
+                    self::addExpr($acc, $doc, $id, 'orderBy', $expr, $whereScope);
+                }
+            }
+        } elseif ($type === 'nc/native-form') {
+            $fields = is_array($settings['fields'] ?? null) ? array_values($settings['fields']) : [];
+            $formScope = FormExpr::scope($fields);
+            foreach ($fields as $field) {
+                $expr = is_array($field) ? self::exprText($field['when'] ?? null) : null;
+                if ($expr !== null) {
+                    self::addExpr($acc, $doc, $id, 'form.when', $expr, $formScope);
+                }
+            }
+        }
+
+        $childScope = ExprScopes::child($type, $settings, $scope);
+        foreach (is_array($node['children'] ?? null) ? $node['children'] : [] as $child) {
+            if (is_array($child)) {
+                self::collectExprs($doc, $child, $childScope, $acc);
+            }
+        }
+    }
+
+    /** Testo di un valore {expr: "..."}; null se assente o vuoto. */
+    private static function exprText(mixed $value): ?string
+    {
+        if (!is_array($value) || !is_string($value['expr'] ?? null) || trim($value['expr']) === '') {
+            return null;
+        }
+
+        return $value['expr'];
+    }
+
+    /**
+     * @param Acc $acc
+     */
+    private static function addExpr(array &$acc, string $doc, string $id, string $key, string $expr, ScopeContext $scope): void
+    {
+        $acc['exprs'][] = ['doc' => $doc, 'id' => $id, 'key' => $key, 'source' => $expr, 'scope' => $scope];
     }
 
     /**

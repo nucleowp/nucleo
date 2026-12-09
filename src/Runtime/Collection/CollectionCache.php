@@ -43,6 +43,8 @@ final class CollectionCache
             $context,
             // Giorno del sito: "today" nel where e i preset di data cambiano a mezzanotte.
             $today ? current_time('Y-m-d') : null,
+            // Il where {expr} che legge "now" cambia ogni minuto: il minuto entra nella chiave.
+            $config->whereExpr !== '' && ExprWhere::reads($config->whereExpr)['now'] === true ? current_time('Y-m-d H:i') : null,
             ContentVersion::get(),
             // L'HTML delle schede contiene date ed etichette nella lingua della richiesta.
             determine_locale(),
@@ -115,6 +117,9 @@ final class CollectionCache
     private static function dependsOnToday(CollectionConfig $config): bool
     {
         if (Where::usesToday($config->where)) {
+            return true;
+        }
+        if ($config->whereExpr !== '' && ExprWhere::reads($config->whereExpr)['today'] === true) {
             return true;
         }
         foreach ($config->filters as $filter) {

@@ -69,6 +69,60 @@ final class ModelRegistrar
      * Il tipo ('postType') o la tassonomia ('taxonomy') registrato ora è quello registrato da questa classe:
      * se altro codice l'ha tolto e registrato di nuovo, non lo è più.
      */
+    /**
+     * Registra solo i tipi e le tassonomie del modello che non esistono, con i loro campi. Restituisce cosa ha
+     * aggiunto, per unregister().
+     *
+     * @param array<string,mixed> $model
+     * @return array{postType: list<string>, taxonomy: list<string>}
+     */
+    public static function registerMissing(array $model): array
+    {
+        $types = array_values(array_filter(
+            is_array($model['postTypes'] ?? null) ? $model['postTypes'] : [],
+            static fn (mixed $t): bool => is_array($t) && is_string($t['slug'] ?? null) && !post_type_exists($t['slug']),
+        ));
+        $taxonomies = array_values(array_filter(
+            is_array($model['taxonomies'] ?? null) ? $model['taxonomies'] : [],
+            static fn (mixed $t): bool => is_array($t) && is_string($t['slug'] ?? null) && !taxonomy_exists($t['slug']),
+        ));
+        $typeSlugs = array_column($types, 'slug');
+        $taxonomySlugs = array_column($taxonomies, 'slug');
+        if ($typeSlugs === [] && $taxonomySlugs === []) {
+            return ['postType' => [], 'taxonomy' => []];
+        }
+        $groups = array_values(array_filter(
+            is_array($model['fieldGroups'] ?? null) ? $model['fieldGroups'] : [],
+            static fn (mixed $g): bool => is_array($g) && (
+                in_array($g['location']['postType'] ?? null, $typeSlugs, true)
+                || in_array($g['location']['taxonomy'] ?? null, $taxonomySlugs, true)
+            ),
+        ));
+        self::registerModel(['postTypes' => $types, 'taxonomies' => $taxonomies, 'fieldGroups' => $groups]);
+
+        return [
+            'postType' => array_values(array_filter($typeSlugs, 'post_type_exists')),
+            'taxonomy' => array_values(array_filter($taxonomySlugs, 'taxonomy_exists')),
+        ];
+    }
+
+    /**
+     * Toglie i tipi e le tassonomie aggiunti da registerMissing().
+     *
+     * @param array{postType: list<string>, taxonomy: list<string>} $added
+     */
+    public static function unregister(array $added): void
+    {
+        foreach ($added['taxonomy'] as $slug) {
+            unregister_taxonomy($slug);
+            unset(self::$registered['taxonomy'][$slug]);
+        }
+        foreach ($added['postType'] as $slug) {
+            unregister_post_type($slug);
+            unset(self::$registered['postType'][$slug]);
+        }
+    }
+
     public static function registered(string $kind, string $slug): bool
     {
         $current = $kind === 'postType' ? get_post_type_object($slug) : get_taxonomy($slug);

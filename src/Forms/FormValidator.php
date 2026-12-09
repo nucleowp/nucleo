@@ -16,10 +16,12 @@ final class FormValidator
     /**
      * @param array<string,mixed> $input valori grezzi (wp_unslash già applicato)
      * @param int $contextId post della pagina, per le condizioni `post:` (0 se assente)
+     * @param array<string,string>|null $vars variabili del passo OTP verificato; null = le chiavi 'var:<nome>' di $input (forma vecchia)
      * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
      */
-    public static function validate(FormConfig $config, array $input, int $contextId = 0): array
+    public static function validate(FormConfig $config, array $input, int $contextId = 0, ?array $vars = null): array
     {
+        $vars ??= FormExpr::varsFromInput($input);
         /** @var array<string,string|list<string>> $values */
         $values = [];
         /** @var array<string,string> $errors */
@@ -32,7 +34,7 @@ final class FormValidator
                 continue;
             }
             // Campo con condizione falsa: nascosto, non obbligatorio, non validato e non salvato.
-            if (isset($field['when']) && !FieldCondition::holds($field['when'], $input, $contextId)) {
+            if (isset($field['when']) && !FormExpr::test($field['when'], $input, $contextId, $vars)) {
                 continue;
             }
             $raw = $input[$name] ?? null;

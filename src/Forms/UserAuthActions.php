@@ -1,0 +1,250 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Nucleo\Forms;
+
+defined('ABSPATH') || exit;
+
+use Nucleo\Users\PendingUsers;
+use Nucleo\Users\RolePolicy;
+use Nucleo\Users\UserFields;
+use WP_Error;
+use WP_User;
+
+/** user.login, user.register, user.lostPassword (ADR-013). Esiti come UserActions::fail() / internal() / null. */
+final class UserAuthActions
+{
+    /** Errori di wp_signon per credenziali sbagliate o mancanti (core e multisite). */
+    private const CREDENTIAL_ERRORS = [
+        'invalid_username', 'invalid_email', 'incorrect_password', 'empty_username', 'empty_password', 'spammer_account',
+    ];
+
+    /** Tentativi di accesso per login (riusciti o no) in LOGIN_WINDOW secondi. */
+    public const LOGIN_LIMIT = 10;
+    public const LOGIN_WINDOW = 900;
+    /** Richieste di recupero per indirizzo o login. */
+    public const LOST_LIMIT = 3;
+    public const LOST_WINDOW = 900;
+    /** Registrazioni per IP. */
+    public const REGISTER_LIMIT = 5;
+    public const REGISTER_WINDOW = 3600;
+    /** Lunghezza minima di una password scelta in un modulo, oltre a minLength del campo. */
+    public const MIN_PASSWORD = 8;
+
+    /**
+     * @param array<string,mixed> $action
+     * @return array{detail:string, message:string, errors:array<string,string>}|null
+     */
+    public static function login(FormSubmission $submission, array $action): ?array
+    {
+        $labels = $submission->config->labels;
+        $login = UserActions::value($submission, $action, 'login');
+        // Il conteggio segue l'account: nome utente ed email dello stesso utente condividono il tetto.
+        $account = get_user_by('login', $login);
+        if (!$account instanceof WP_User && is_email($login)) {
+            $account = get_user_by('email', $login);
+        }
+        $key = $account instanceof WP_User ? 'login|' . $account->ID : 'login|' . UserActions::identity($login);
+        if (!UserActions::allow($key, self::LOGIN_LIMIT, self::LOGIN_WINDOW)) {
+            return UserActions::fail($labels['rateLimit']);
+        }
+
+        // La rotta del modulo è REST: senza questo filtro wp_signon accetterebbe una password per applicazione
+        // e ne farebbe una sessione con cookie, che wp-login.php rifiuta e che la revoca non chiude.
+        $noAppPasswords = static fn (): bool => false;
+        add_filter('application_password_is_api_request', $noAppPasswords, PHP_INT_MAX);
+        try {
+            $user = wp_signon([
+                'user_login' => $login,
+                'user_password' => UserActions::secret($submission, $action, 'password'),
+                'remember' => UserActions::value($submission, $action, 'remember') === '1',
+            ], is_ssl());
+        } finally {
+            remove_filter('application_password_is_api_request', $noAppPasswords, PHP_INT_MAX);
+        }
+        if ($user instanceof WP_Error) {
+            $code = $user->get_error_code();
+            if ($code === PendingUsers::ERROR) {
+                return UserActions::fail($labels['pending']);
+            }
+
+            // Stesso messaggio per utente inesistente e password sbagliata. Un altro codice viene da un plugin di
+            // sicurezza (2FA, blocco tentativi) che ferma l'accesso fuori da wp-login.php: lì il visitatore può entrare.
+            return in_array($code, self::CREDENTIAL_ERRORS, true)
+                ? UserActions::fail($labels['loginFailed'])
+                : UserActions::fail($labels['loginBlocked']);
+        }
+        wp_set_current_user($user->ID);
+
+        return null;
+    }
+
+    /**
+     * @param array<string,mixed> $action
+     * @return array{detail:string, message:string, errors:array<string,string>}|null
+     */
+    public static function register(FormSubmission $submission, array $action): ?array
+    {
+        $labels = $submission->config->labels;
+        $messages = FormMessages::all();
+        if (!get_option('users_can_register') || is_multisite()) {
+            return UserActions::fail($labels['registerClosed']);
+        }
+        if (!UserActions::allow('register|' . $submission->ip, self::REGISTER_LIMIT, self::REGISTER_WINDOW)) {
+            return UserActions::fail($labels['rateLimit']);
+        }
+
+        $email = UserActions::value($submission, $action, 'email');
+        if (!is_email($email)) {
+            return UserActions::fail($messages['email'], [UserActions::fieldName($action, 'email') => $messages['email']]);
+        }
+        $role = self::role($submission, $action);
+        if ($role === '') {
+            return UserActions::internal('role not allowed');
+        }
+        // Nessuna password scelta in registrazione: il link di impostazione nella mail prova la casella.
+        if (email_exists($email)) {
+            // Chi risponde come a una riuscita: il titolare dell'account riceve l'avviso.
+            self::notifyOwner($email);
+
+            return null;
+        }
+
+        $login = self::freeLogin($email);
+        $errors = new WP_Error();
+        do_action('register_post', $login, $email, $errors);
+        $errors = apply_filters('registration_errors', $errors, $login, $email);
+        if ($errors instanceof WP_Error && $errors->has_errors()) {
+            return UserActions::fail(wp_strip_all_tags($errors->get_error_message()));
+        }
+
+        $fixed = [];
+        $meta = [];
+        foreach (UserActions::filledFields($submission, $action) as $key => $value) {
+            if (!UserFields::declarable($key)) {
+                continue;
+            }
+            if (in_array($key, UserFields::FIXED, true)) {
+                $fixed[$key] = UserFields::clean($key, $value);
+            } else {
+                $meta[$key] = $value;
+            }
+        }
+        $name = trim(($fixed['first_name'] ?? '') . ' ' . ($fixed['last_name'] ?? ''));
+        $approval = ($action['approval'] ?? false) === true;
+        $userId = wp_insert_user(array_merge([
+            'user_login' => $login,
+            'user_email' => $email,
+            'user_pass' => wp_generate_password(24),
+            'role' => $approval ? '' : $role,
+            'display_name' => $name !== '' ? $name : $login,
+        ], $fixed));
+        if ($userId instanceof WP_Error) {
+            return UserActions::internal($userId->get_error_message());
+        }
+        if ($approval) {
+            update_user_meta($userId, PendingUsers::META, $role);
+        }
+        if ($meta !== []) {
+            self::writeMeta($userId, $meta);
+        }
+        wp_new_user_notification($userId, null, 'both');
+
+        return null;
+    }
+
+    /**
+     * Sempre null: la risposta non dice se l'indirizzo esiste.
+     * @param array<string,mixed> $action
+     */
+    public static function lostPassword(FormSubmission $submission, array $action): null
+    {
+        $login = UserActions::value($submission, $action, 'login');
+        if ($login === '') {
+            return null;
+        }
+        if (!UserActions::allow('lost|' . UserActions::identity($login), self::LOST_LIMIT, self::LOST_WINDOW)) {
+            return null;
+        }
+        // Esito ignorato: la risposta non rivela se il login esiste.
+        retrieve_password($login);
+
+        return null;
+    }
+
+    /**
+     * Ruolo per user.register: action.role fisso, "field:<nome>" con il valore dentro action.roles, o default_role.
+     * '' se il ruolo non è assegnabile (Nucleo\Users\RolePolicy).
+     * @param array<string,mixed> $action
+     */
+    public static function role(FormSubmission $submission, array $action): string
+    {
+        $ref = $action['role'] ?? '';
+        if ($ref === '') {
+            return RolePolicy::defaultRole();
+        }
+        if (!is_string($ref)) {
+            return '';
+        }
+        if (UserActions::fieldName($action, 'role') === '') {
+            return RolePolicy::allowed($ref) ? $ref : '';
+        }
+
+        $chosen = UserActions::value($submission, $action, 'role');
+        $roles = is_array($action['roles'] ?? null) ? $action['roles'] : [];
+        $offered = in_array($chosen, array_filter($roles, 'is_string'), true);
+
+        return $offered && RolePolicy::allowed($chosen) ? $chosen : '';
+    }
+
+    /** Avviso al titolare di un indirizzo già registrato: accesso o recupero password. */
+    private static function notifyOwner(string $email): void
+    {
+        $body = sprintf(
+            /* translators: 1: site name, 2: login URL, 3: password reset URL */
+            __('Someone tried to register on %1$s with your email address. If it was you, log in at %2$s or reset your password at %3$s. If it was not you, ignore this message.', 'nucleo'),
+            get_bloginfo('name'),
+            wp_login_url(),
+            wp_lostpassword_url(),
+        );
+        DevMail::send($email, __('A registration was attempted with your email address', 'nucleo'), $body, ['Content-Type: text/plain; charset=UTF-8']);
+    }
+
+    /** Login dalla parte locale dell'email, con -2, -3… se occupato o non valido. */
+    private static function freeLogin(string $email): string
+    {
+        $base = sanitize_user((string) strstr($email, '@', true), true);
+        if ($base === '') {
+            $base = 'user';
+        }
+        $illegal = array_map('strtolower', (array) apply_filters('illegal_user_logins', []));
+        $login = $base;
+        $n = 1;
+        while (username_exists($login) || !validate_username($login) || in_array(strtolower($login), $illegal, true)) {
+            $login = $base . '-' . (++$n);
+        }
+
+        return $login;
+    }
+
+    /**
+     * Scrive i meta:<chiave> come l'utente nuovo, così edit_user_meta e auth_callback valgono per lui; poi ripristina
+     * l'utente precedente.
+     * @param array<string,string> $meta
+     */
+    private static function writeMeta(int $userId, array $meta): void
+    {
+        $previous = get_current_user_id();
+        wp_set_current_user($userId);
+        try {
+            foreach ($meta as $key => $value) {
+                if (UserFields::canWrite($key, $userId)) {
+                    update_user_meta($userId, substr($key, 5), UserFields::clean($key, $value));
+                }
+            }
+        } finally {
+            wp_set_current_user($previous);
+        }
+    }
+}

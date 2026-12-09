@@ -12,11 +12,15 @@ use Nucleo\Blocks\Manifest;
 use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Registry;
 use Nucleo\Compiler\DocumentService;
+use Nucleo\Compiler\ExprScopes;
 use Nucleo\Compiler\LinkRefs;
 use Nucleo\Css\Breakpoints;
 use Nucleo\Css\Motion;
 use Nucleo\Css\CustomRules;
 use Nucleo\Css\PropertyMap;
+use Nucleo\Expr\Wp\Destination;
+use Nucleo\Expr\Wp\Expr;
+use Nucleo\Expr\Wp\ScopeContext;
 use Nucleo\Site\SiteIcons;
 use Nucleo\Tokens\TokenResolver;
 use RuntimeException;
@@ -82,7 +86,7 @@ final class DocumentValidator
         $ids = [];
         $walked = [];
         if (is_array($doc['root'] ?? null)) {
-            $this->walk($doc['root'], '/root', null, $ids, $walked);
+            $this->walk($doc['root'], '/root', null, $ids, $walked, ExprScopes::root($doc));
         }
 
         // Un id che la regola rifiuta lo segnala walk() con la regola e la proposta: l'errore dello schema sullo stesso campo si toglie.
@@ -118,7 +122,7 @@ final class DocumentValidator
      * @param array<string,true> $ids
      * @param list<ValidationError> $errors
      */
-    private function walk(array $node, string $path, ?string $parent, array &$ids, array &$errors): void
+    private function walk(array $node, string $path, ?string $parent, array &$ids, array &$errors, ScopeContext $scope): void
     {
         $type = $node['type'] ?? null;
         $manifest = is_string($type) ? $this->r->get($type) : null;
@@ -153,7 +157,7 @@ final class DocumentValidator
             $this->checkProps($node, 'content', $manifest->content, $path, $errors);
             $this->checkProps($node, 'settings', $manifest->settings + self::COMMON_SETTINGS, $path, $errors);
             $this->checkStyle($node, $manifest, $parent, $path, $errors);
-            $this->checkBind($node, $manifest, $path, $errors);
+            $this->checkBind($node, $manifest, $path, $scope, $errors);
             $this->checkNode($node, $manifest, $path, $errors);
             if ($manifest->name === 'nc/icon') {
                 $this->checkIcon($node, $path, $errors);
@@ -163,7 +167,7 @@ final class DocumentValidator
         }
 
         $this->checkUrls($node, $path, $errors);
-        $this->checkVisibility($node, $path, $errors);
+        $this->checkVisibility($node, $path, $scope, $errors);
 
         $children = $node['children'] ?? [];
         if (!is_array($children)) {
@@ -174,9 +178,10 @@ final class DocumentValidator
             $this->checkChildTypes($manifest, $children, $path, $errors);
         }
 
+        $childScope = ExprScopes::child(is_string($type) ? $type : '', is_array($node['settings'] ?? null) ? $node['settings'] : [], $scope);
         foreach ($children as $i => $child) {
             if (is_array($child)) {
-                $this->walk($child, "$path/children/$i", is_string($type) ? $type : null, $ids, $errors);
+                $this->walk($child, "$path/children/$i", is_string($type) ? $type : null, $ids, $errors, $childScope);
             }
         }
     }
@@ -201,7 +206,7 @@ final class DocumentValidator
      * @param array<string,mixed> $node
      * @param list<ValidationError> $errors
      */
-    private function checkBind(array $node, Manifest $manifest, string $path, array &$errors): void
+    private function checkBind(array $node, Manifest $manifest, string $path, ScopeContext $scope, array &$errors): void
     {
         $bind = $node['bind'] ?? [];
         if (!is_array($bind)) {
@@ -209,7 +214,10 @@ final class DocumentValidator
         }
         $allowed = self::bindKeys($manifest);
         foreach (array_keys($bind) as $key) {
-            if (!in_array((string) $key, $allowed, true)) {
+            $keyErrors = count($errors);
+            // settings.params.<nome> del nc/section-ref: il nome lo controlla SectionExpander contro i parametri dichiarati.
+            $sectionParam = ($node['type'] ?? null) === 'nc/section-ref' && str_starts_with((string) $key, 'settings.params.');
+            if (!$sectionParam && !in_array((string) $key, $allowed, true)) {
                 $errors[] = new ValidationError(
                     "$path/bind/$key",
                     sprintf(/* translators: %s: bind key */ __('bind key not declared in the block: %s', 'nucleo'), (string) $key),
@@ -223,6 +231,10 @@ final class DocumentValidator
                 continue;
             }
             $bindPath = "$path/bind/$key";
+            if (array_key_exists('expr', $spec)) {
+                $this->checkExprForm($spec, $bindPath, Destination::for((string) $key), $scope, ['fallback'], $errors);
+                continue;
+            }
             if (array_key_exists('separator', $spec) && (!is_string($spec['separator']) || mb_strlen($spec['separator']) > 20)) {
                 $errors[] = new ValidationError(
                     "$bindPath/separator",
@@ -239,6 +251,9 @@ final class DocumentValidator
             $this->checkVia($spec, $bindPath, $errors);
             if (array_key_exists('parts', $spec)) {
                 $this->checkBindParts($spec['parts'], $bindPath, $errors);
+            }
+            if (count($errors) === $keyErrors) {
+                $this->checkLegacyTranslation('bind', $spec, Destination::for((string) $key), $bindPath, $scope, $errors);
             }
         }
     }
@@ -886,14 +901,20 @@ final class DocumentValidator
      * @param array<string,mixed> $node
      * @param list<ValidationError> $errors
      */
-    private function checkVisibility(array $node, string $path, array &$errors): void
+    private function checkVisibility(array $node, string $path, ScopeContext $scope, array &$errors): void
     {
         $visibility = $node['visibility'] ?? null;
         $when = is_array($visibility) ? ($visibility['when'] ?? null) : null;
         if (!is_array($when)) {
             return;
         }
+        if (array_key_exists('expr', $when)) {
+            $this->checkExprForm($when, "$path/visibility/when", Destination::for('visibility.when'), $scope, [], $errors);
 
+            return;
+        }
+
+        $keyErrors = count($errors);
         foreach ($when as $i => $condition) {
             $is = is_array($condition) ? ($condition['is'] ?? null) : null;
             if (is_string($is) && ($is === 'logged_in' || $is === 'logged_out' || preg_match(self::ROLE_CONDITION, $is) === 1)) {
@@ -911,6 +932,69 @@ final class DocumentValidator
                 ['logged_in', 'logged_out', 'role:<slug>', 'not_role:<slug>', 'filled', 'empty', 'equals', 'not_equals', 'in'],
                 __('use logged_in, logged_out, role: or not_role: followed by a slug [a-z0-9_-]+, or filled, empty, equals, not_equals and in with a source and a field (equals, not_equals and in also with a value)', 'nucleo'),
             );
+        }
+        if ($when !== [] && count($errors) === $keyErrors) {
+            $this->checkLegacyTranslation('when', $when, Destination::for('visibility.when'), "$path/visibility/when", $scope, $errors);
+        }
+    }
+
+    /**
+     * Forma {expr}: l'espressione va al linguaggio con lo scope del punto. Accanto ci possono essere solo le chiavi in $own:
+     * altre chiavi della forma vecchia danno expr_mixed_form sull'oggetto.
+     *
+     * @param array<mixed> $value
+     * @param list<string> $own
+     * @param list<ValidationError> $errors
+     */
+    private function checkExprForm(array $value, string $at, Destination $dest, ScopeContext $scope, array $own, array &$errors): void
+    {
+        $mixed = array_values(array_diff(array_map('strval', array_keys($value)), ['expr', ...$own]));
+        if ($mixed !== []) {
+            $errors[] = new ValidationError(
+                $at,
+                __('expr cannot be mixed with the other keys of the same object', 'nucleo'),
+                $mixed,
+                [],
+                __('keep only expr (and fallback in a bind); remove the other keys', 'nucleo'),
+                'expr_mixed_form',
+            );
+
+            return;
+        }
+        $src = ExprScopes::source($value);
+        if ($src === null || $src === '') {
+            // Stringa vuota o non stringa: la segnala lo schema.
+            return;
+        }
+        array_push($errors, ...Expr::service()->check($src, $scope, $dest, "$at/expr"));
+    }
+
+    /**
+     * Forma vecchia di bind o when: se il traduttore dà kind ok, si controlla l'espressione tradotta.
+     * Gli errori tornano sul percorso della chiave vecchia, con l'espressione come fix.
+     * Chiamata solo se le regole vecchie non hanno dato errori; un'eccezione del traduttore salta il controllo.
+     *
+     * @param list<ValidationError> $errors
+     */
+    private function checkLegacyTranslation(string $kind, mixed $legacy, Destination $dest, string $oldPath, ScopeContext $scope, array &$errors): void
+    {
+        try {
+            $translated = Expr::service()->translate($kind, $legacy, $scope);
+            $src = $translated['expr'] ?? null;
+            if (($translated['kind'] ?? null) !== 'ok' || !is_string($src) || $src === '') {
+                return;
+            }
+            $found = Expr::service()->check($src, $scope, $dest, "$oldPath/expr");
+        } catch (\Throwable) {
+            return;
+        }
+        foreach ($found as $e) {
+            // La forma vecchia resta sul runtime vecchio, che converte ogni scalare in testo: un tipo diverso
+            // dalla destinazione (item.index in content.html) non rende invalido un documento che oggi lo è.
+            if ($e->code === 'expr_type') {
+                continue;
+            }
+            $errors[] = new ValidationError($oldPath, $e->message, $e->got, $e->allowed, $src, $e->code, $e->span);
         }
     }
 

@@ -6,6 +6,8 @@ namespace Nucleo\Sections;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Expr\Wp\Expr;
+use Nucleo\Expr\Wp\ScopeContext;
 use Nucleo\Schema\ValidationError;
 
 /**
@@ -103,6 +105,11 @@ final class SectionExpander
             return $node;
         }
 
+        // Dentro una sezione i "param.<nome>" nelle espressioni del nodo diventano valori o collegamenti ai dati.
+        if ($ctx['scope'] !== null) {
+            $node = $this->substituteParams($node, $path, $ctx, $st);
+        }
+
         $origId = $this->idOf($node, $path);
         $id = $forcedId ?? $this->expandedId($ctx, $isRoot, $origId);
         $hidden = false;
@@ -135,6 +142,25 @@ final class SectionExpander
                     }
                     if ($key === 'visible' && $data !== null) {
                         // visible su un parametro collegato ai dati: il nodo si nasconde quando il dato è vuoto.
+                        if (isset($data['expr'])) {
+                            // Condizione espressa: entra in visibility.when come expr, senza mischiare le forme.
+                            $visibility = is_array($node['visibility'] ?? null) ? $node['visibility'] : [];
+                            $when = $visibility['when'] ?? null;
+                            if (is_array($when) && isset($when['expr']) && is_string($when['expr'])) {
+                                $visibility['when'] = ['expr' => '(' . $when['expr'] . ') and (' . $data['expr'] . ')'];
+                            } elseif (is_array($when) && $when !== []) {
+                                $translated = Expr::service()->translate('when', $when, new ScopeContext('page'));
+                                if ($translated['kind'] !== 'ok') {
+                                    $this->err($st, $ctx['override'], $path . '/visibility/when', __('a visibility list cannot be combined with a parameter bound to an expression', 'nucleo'), null, [], __('write the whole visibility as expr', 'nucleo'), 'expr_mixed_form');
+                                    continue;
+                                }
+                                $visibility['when'] = ['expr' => '(' . $translated['expr'] . ') and (' . $data['expr'] . ')'];
+                            } else {
+                                $visibility['when'] = ['expr' => $data['expr']];
+                            }
+                            $node['visibility'] = $visibility;
+                            continue;
+                        }
                         if ($data !== []) {
                             $visibility = is_array($node['visibility'] ?? null) ? $node['visibility'] : [];
                             $when = is_array($visibility['when'] ?? null) ? $visibility['when'] : [];
@@ -451,11 +477,12 @@ final class SectionExpander
                 $this->err($st, $ctx['override'], $at, __('a boolean parameter bound to data takes one source and field, not parts', 'nucleo'));
                 continue;
             }
-            if (!$hasParts && (!is_string($bind['source'] ?? null) || !is_string($bind['field'] ?? null) || $bind['field'] === '')) {
+            $hasExpr = is_string($bind['expr'] ?? null) && $bind['expr'] !== '';
+            if (!$hasParts && !$hasExpr && (!is_string($bind['source'] ?? null) || !is_string($bind['field'] ?? null) || $bind['field'] === '')) {
                 $this->err($st, $ctx['override'], $at, __('bind field missing', 'nucleo'));
                 continue;
             }
-            $out[$name] = array_intersect_key($bind, ['source' => 1, 'field' => 1, 'fallback' => 1, 'format' => 1, 'equals' => 1, 'map' => 1, 'case' => 1, 'template' => 1, 'parts' => 1, 'separator' => 1, 'via' => 1]);
+            $out[$name] = array_intersect_key($bind, ['expr' => 1, 'source' => 1, 'field' => 1, 'fallback' => 1, 'format' => 1, 'equals' => 1, 'map' => 1, 'case' => 1, 'template' => 1, 'parts' => 1, 'separator' => 1, 'via' => 1]);
         }
 
         return $out;
@@ -499,6 +526,24 @@ final class SectionExpander
         $fallback = $bind['fallback'] ?? $data['fallback'] ?? $ctx['scope'][$parts[0]] ?? null;
         if (is_array($fallback)) {
             $fallback = $fallback['src'] ?? null;
+        }
+        if (is_string($data['expr'] ?? null)) {
+            // Parametro collegato con un'espressione: il nodo prende l'espressione del dato, con il fallback se c'è.
+            $hasFallback = is_string($fallback) && trim($fallback) !== '';
+            if ($key === 'visible') {
+                if ($hasFallback) {
+                    return [];
+                }
+                $isBoolean = ($ctx['types'][$parts[0]] ?? null) === 'boolean';
+
+                return ['expr' => $isBoolean ? $data['expr'] : 'filled(' . $data['expr'] . ')'];
+            }
+            $out = ['expr' => $data['expr']];
+            if (is_string($fallback) && $fallback !== '') {
+                $out['fallback'] = $fallback;
+            }
+
+            return $out;
         }
         if ($key === 'visible') {
             // Booleano: il nodo si vede quando il dato è vero (la sorgente è sempre un singolo campo, vedi dataParams).
@@ -688,6 +733,124 @@ final class SectionExpander
     }
 
     /**
+     * Sostituisce "param.<nome>" nelle espressioni del nodo: bind, visibility.when, settings.where e settings.orderBy.
+     *
+     * @param array<string,mixed> $node
+     * @param array<string,mixed> $ctx
+     * @param array<string,mixed> $st
+     * @return array<string,mixed>
+     */
+    private function substituteParams(array $node, string $path, array $ctx, array &$st): array
+    {
+        if (is_array($node['bind'] ?? null)) {
+            $node['bind'] = $this->exprWalk($node['bind'], $path . '/bind', $ctx, $st);
+        }
+        if (is_array($node['visibility'] ?? null) && is_array($node['visibility']['when'] ?? null)) {
+            $node['visibility']['when'] = $this->exprWalk($node['visibility']['when'], $path . '/visibility/when', $ctx, $st);
+        }
+        if (is_array($node['settings'] ?? null)) {
+            foreach (['where', 'orderBy'] as $field) {
+                if (is_array($node['settings'][$field] ?? null)) {
+                    $node['settings'][$field] = $this->exprWalk($node['settings'][$field], $path . '/settings/' . $field, $ctx, $st);
+                }
+            }
+        }
+
+        return $node;
+    }
+
+    /**
+     * Ogni stringa sotto la chiave "expr", a qualunque profondità di $value, passa da exprText.
+     *
+     * @param array<mixed> $value
+     * @param array<string,mixed> $ctx
+     * @param array<string,mixed> $st
+     * @return array<mixed>
+     */
+    private function exprWalk(array $value, string $at, array $ctx, array &$st): array
+    {
+        foreach ($value as $key => $item) {
+            if ($key === 'expr' && is_string($item)) {
+                $value[$key] = $this->exprText($item, $at, $ctx, $st);
+            } elseif (is_array($item)) {
+                $value[$key] = $this->exprWalk($item, $at . '/' . $key, $ctx, $st);
+            }
+        }
+
+        return $value;
+    }
+
+    /**
+     * Sostituisce ogni "param.<nome>" di una espressione con il valore del parametro, o con il suo collegamento ai dati.
+     * Un nome non dichiarato resta com'è: l'errore lo dà la validazione dell'espressione.
+     *
+     * @param array<string,mixed> $ctx
+     * @param array<string,mixed> $st
+     */
+    private function exprText(string $expr, string $at, array $ctx, array &$st): string
+    {
+        $byName = [];
+        foreach (ParamExpr::names($expr) as $name) {
+            if (is_array($ctx['data'][$name] ?? null)) {
+                $text = $this->dataExpr($name, $ctx['data'][$name], $at, $ctx, $st);
+                if ($text !== null) {
+                    $byName[$name] = $text;
+                }
+                continue;
+            }
+            if (!array_key_exists($name, $ctx['scope'])) {
+                continue;
+            }
+            $value = $ctx['scope'][$name];
+            if ($value === null) {
+                $byName[$name] = 'null';
+                continue;
+            }
+            $literal = ParamExpr::literal($value);
+            if ($literal === null) {
+                $this->err($st, $ctx['override'], $at, sprintf(/* translators: %s: parameter name. */ __('parameter value not usable in an expression: %s', 'nucleo'), $name), $name, [], __('use a text, number, boolean, list or map value', 'nucleo'), 'expr_param_value');
+                continue;
+            }
+            $byName[$name] = $literal;
+        }
+
+        return ParamExpr::substitute($expr, $byName);
+    }
+
+    /**
+     * Testo che sostituisce "param.<nome>" per un parametro collegato ai dati: la sua espressione, con il fallback se c'è.
+     * Un bind scritto in forma vecchia si traduce con il servizio delle espressioni. Null se non si può scrivere (errore registrato).
+     *
+     * @param array<string,mixed> $data
+     * @param array<string,mixed> $ctx
+     * @param array<string,mixed> $st
+     */
+    private function dataExpr(string $name, array $data, string $at, array $ctx, array &$st): ?string
+    {
+        if (!is_string($data['expr'] ?? null)) {
+            $result = Expr::service()->translate('bind', $data, new ScopeContext('page'));
+            if (($result['kind'] ?? null) === 'ok' && is_string($result['expr'] ?? null)) {
+                return $result['expr'];
+            }
+            $this->err($st, $ctx['override'], $at, sprintf(/* translators: %s: parameter name. */ __('parameter %s cannot be used in an expression', 'nucleo'), $name), $name, [], __('bind the parameter with {expr}', 'nucleo'), 'expr_param_legacy');
+
+            return null;
+        }
+        $fallback = $data['fallback'] ?? null;
+        if ($fallback === null || $fallback === '') {
+            return $data['expr'];
+        }
+        $literal = ParamExpr::literal($fallback);
+        if ($literal === null) {
+            $this->err($st, $ctx['override'], $at, sprintf(/* translators: %s: parameter name. */ __('fallback of parameter %s not usable in an expression', 'nucleo'), $name), $name, [], __('use a text, number or boolean fallback', 'nucleo'), 'expr_param_value');
+
+            return null;
+        }
+
+        return '(' . $data['expr'] . ') ?? ' . $literal;
+    }
+
+    /**
      * Sostituisce ogni "$param.<nome>" nei valori di style (anche per breakpoint) con il valore di un parametro color,
      * anche dentro una stringa come "1px solid $param.colore". Il valore è un token $color.* (ParamTypes::matches);
      * il risultato passa poi dalla validazione dello stile come ogni altro valore.
@@ -869,9 +1032,9 @@ final class SectionExpander
      * @param array<string,mixed> $st
      * @param list<mixed> $allowed
      */
-    private function err(array &$st, ?string $override, string $own, string $message, mixed $got = null, array $allowed = [], ?string $fix = null): void
+    private function err(array &$st, ?string $override, string $own, string $message, mixed $got = null, array $allowed = [], ?string $fix = null, ?string $code = null): void
     {
-        $st['errors'][] = new ValidationError($override ?? $own, $message, $got, $allowed, $fix);
+        $st['errors'][] = new ValidationError($override ?? $own, $message, $got, $allowed, $fix, $code);
     }
 
     /** @param array<string,mixed> $node */

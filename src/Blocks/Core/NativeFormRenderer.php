@@ -14,6 +14,9 @@ use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\Components;
 use Nucleo\Forms\FieldCondition;
 use Nucleo\Forms\FormConfig;
+use Nucleo\Forms\FormExpr;
+use Nucleo\Forms\UserActionRules;
+use Nucleo\Forms\UserActions;
 use Nucleo\Schema\ValidationError;
 
 /**
@@ -32,7 +35,7 @@ final class NativeFormRenderer implements Renderer, NodeValidator
 
     public function render(Node $node, RenderContext $ctx): string
     {
-        $config = FormConfig::fromNode($node->id, $node->settings, $node->content);
+        $config = FormConfig::fromNode($node->id, self::compiledConditions($node->settings), $node->content);
 
         $classes = preg_split('/\s+/', trim($ctx->classes($node))) ?: [];
         $class = implode(' ', array_values(array_filter(
@@ -152,8 +155,14 @@ final class NativeFormRenderer implements Renderer, NodeValidator
                     'bad_step',
                 );
             }
-            if (($field['when'] ?? null) !== null) {
-                $when = FieldCondition::normalize($field['when']);
+            if (is_array($field['when'] ?? null) && array_key_exists('expr', $field['when'])) {
+                // Forma expr: tipi, radici (form e var o dati della pagina) e sottoinsieme del browser.
+                $errors = [...$errors, ...FormExpr::validate($field['when'], is_string($name) ? $name : '', self::items($settings['fields'] ?? null), "$base/when")];
+            } elseif (($field['when'] ?? null) !== null) {
+                // ast, client e max li scrive solo il compilatore: in una condizione del documento non valgono.
+                $when = is_array($field['when']) && array_intersect(['ast', 'client', 'max'], array_keys($field['when'])) === []
+                    ? FieldCondition::normalize($field['when'])
+                    : null;
                 if ($when === null) {
                     $errors[] = $this->invalidWhen("$base/when", $name);
                 } elseif (is_string($name)) {
@@ -188,12 +197,34 @@ final class NativeFormRenderer implements Renderer, NodeValidator
             $verified[$first['field']] = true;
         }
 
+        $userActions = 0;
         foreach ($actions as $i => $action) {
             if (!is_array($action)) {
                 continue;
             }
             $base = "$path/settings/actions/$i";
             $type = $action['type'] ?? null;
+            if (is_string($type) && in_array($type, UserActions::TYPES, true)) {
+                // Un modulo cambia al massimo un utente, in un modo solo.
+                if (++$userActions > 1) {
+                    $errors[] = $this->error(
+                        "$base/type",
+                        __('only one user action per form', 'nucleo'),
+                        $type,
+                        __('use a separate form for each user action', 'nucleo'),
+                        'user_action_repeated',
+                    );
+                }
+                $errors = [...$errors, ...UserActionRules::validate($action, $base, $types, $settings)];
+                foreach (self::pairs($action['fields'] ?? null) as [$key, $value]) {
+                    foreach (self::placeholders($value) as $name) {
+                        if (!isset($types[$name])) {
+                            $errors[] = $this->unknownField("$base/fields/$key", $name);
+                        }
+                    }
+                }
+                continue;
+            }
             /** @var list<array{string,mixed}> $texts percorso e testo da cercare con {field:x} */
             $texts = [];
 
@@ -313,6 +344,37 @@ final class NativeFormRenderer implements Renderer, NodeValidator
         }
 
         return $errors;
+    }
+
+    /**
+     * Impostazioni con le condizioni dei campi compilate: la forma expr e la forma vecchia tradotta diventano
+     * {expr, ast, client, max}; una forma vecchia senza traduzione resta com'è e segue il percorso di oggi.
+     *
+     * @param array<string,mixed> $settings
+     * @return array<string,mixed>
+     */
+    private static function compiledConditions(array $settings): array
+    {
+        if (!is_array($settings['fields'] ?? null)) {
+            return $settings;
+        }
+        $fields = self::items($settings['fields']);
+        foreach ($fields as $i => $field) {
+            if (!is_array($field) || ($field['when'] ?? null) === null) {
+                continue;
+            }
+            $compiled = FormExpr::compile($field['when'], is_string($field['name'] ?? null) ? $field['name'] : '', $fields);
+            // Senza traduzione resta la forma vecchia, con le sole chiavi field, is e value: un ast scritto dall'autore
+            // non arriva mai al valutatore senza il controllo dei tipi e delle radici.
+            $field['when'] = $compiled ?? FieldCondition::normalize($field['when']);
+            if ($field['when'] === null) {
+                unset($field['when']);
+            }
+            $fields[$i] = $field;
+        }
+        $settings['fields'] = $fields;
+
+        return $settings;
     }
 
     private function invalidWhen(string $path, mixed $name): ValidationError

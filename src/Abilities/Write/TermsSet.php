@@ -51,7 +51,7 @@ final class TermsSet implements AbilityDefinition
                         'items' => ['type' => 'string'],
                         'description' => 'Symbols the push will create, such as term:<taxonomy>/<slug> or media:<file>. Used with dryRun.',
                     ],
-                    'model' => ['type' => 'object', 'description' => 'Only with dryRun: the model/model.json the same push saves first, same format as model-set. Fields are checked against it instead of the saved model.'],
+                    'model' => ['type' => 'object', 'description' => 'Only with dryRun: the model/model.json the same push saves first, same format as model-set. Fields are checked against it instead of the saved model; its new types and taxonomies exist for this request only.'],
                 ],
                 'additionalProperties' => false,
             ],
@@ -172,8 +172,21 @@ final class TermsSet implements AbilityDefinition
         }
 
         $object = get_taxonomy($taxonomy);
+        if ($object instanceof WP_Taxonomy) {
+            return current_user_can($object->cap->manage_terms);
+        }
 
-        return $object instanceof WP_Taxonomy && current_user_can($object->cap->manage_terms);
+        // Dry-run del push con una tassonomia che il modello in arrivo crea: serve il permesso di model-set, che la salva.
+        return ($input['dryRun'] ?? false) === true
+            && self::declaredIn($input['model'] ?? null, $taxonomy)
+            && current_user_can('manage_options');
+    }
+
+    private static function declaredIn(mixed $model, string $taxonomy): bool
+    {
+        $taxonomies = is_array($model) && is_array($model['taxonomies'] ?? null) ? $model['taxonomies'] : [];
+
+        return in_array($taxonomy, array_column(array_filter($taxonomies, 'is_array'), 'slug'), true);
     }
 
     /**

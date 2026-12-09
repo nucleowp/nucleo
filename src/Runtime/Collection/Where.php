@@ -209,7 +209,7 @@ final class Where
             }
             $def = $fields[$c['field']] ?? null;
             if ($def !== null && self::check($c, $fields) === null) {
-                $out[] = self::clause($c['field'], $c['op'], $c['value'], $def);
+                $out[] = self::fieldClause($c['field'], $c['op'], $c['value'], $def);
             }
         }
 
@@ -221,9 +221,9 @@ final class Where
      *
      * @return array<int|string,mixed>
      */
-    private static function currentUserClause(string $key): array
+    public static function currentUserClause(string $key, ?int $id = null): array
     {
-        $id = (string) Viewer::id();
+        $id = (string) ($id ?? Viewer::id());
 
         return [
             'relation' => 'OR',
@@ -247,7 +247,7 @@ final class Where
      * @param array<string,mixed> $def
      * @return array<int|string,mixed>
      */
-    private static function clause(string $key, string $op, mixed $value, array $def): array
+    public static function fieldClause(string $key, string $op, mixed $value, array $def): array
     {
         $type = (string) ($def['type'] ?? '');
         if ($op === 'filled' || $op === 'empty') {
@@ -259,7 +259,7 @@ final class Where
             return $op === 'filled' ? $filled : ['relation' => 'OR', ['key' => $key, 'compare' => 'NOT EXISTS'], $type === 'boolean' ? ['key' => $key, 'value' => '1', 'compare' => '!='] : ['key' => $key, 'value' => '']];
         }
         if ($type === 'datetime' && $value === 'today' && !in_array($op, ['in', 'not_in'], true)) {
-            return self::todayRange($key, $op);
+            return self::dayRange($key, $op, current_time('Y-m-d'));
         }
         $values = array_map(static fn ($v): string => self::stored($v, $type), is_array($value) ? $value : [$value]);
         if ($type === 'boolean' && ($op === 'eq' || $op === 'neq') && $values[0] === '0') {
@@ -302,9 +302,8 @@ final class Where
      *
      * @return array<int|string,mixed>
      */
-    private static function todayRange(string $key, string $op): array
+    public static function dayRange(string $key, string $op, string $day): array
     {
-        $day = current_time('Y-m-d');
         [$start, $end] = [$day . 'T00:00', $day . 'T23:59'];
         $clause = match ($op) {
             'gt' => ['key' => $key, 'value' => $end, 'compare' => '>'],

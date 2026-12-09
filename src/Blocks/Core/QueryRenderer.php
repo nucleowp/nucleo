@@ -17,10 +17,13 @@ use Nucleo\Runtime\CardRenderer;
 use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Collection\CollectionView;
 use Nucleo\Runtime\Collection\ContentVersion;
+use Nucleo\Runtime\Collection\ExprOrder;
+use Nucleo\Runtime\Collection\ExprWhere;
 use Nucleo\Runtime\Collection\GroupIndex;
 use Nucleo\Runtime\Collection\GroupSpec;
 use Nucleo\Runtime\Collection\GroupView;
 use Nucleo\Runtime\Collection\Where;
+use Nucleo\Runtime\Collection\WhereEnv;
 use Nucleo\Runtime\Loop;
 use Nucleo\Runtime\Slots;
 use Nucleo\Schema\ValidationError;
@@ -56,8 +59,9 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $class = esc_attr(trim($ctx->classes($node)));
         $empty = $this->str($node->settings['empty'] ?? null, __('No content', 'nucleo'));
 
-        $where = is_array($node->settings['where'] ?? null) ? $node->settings['where'] : [];
-        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where) || $this->currentUserList($node->settings) || $this->groupOf($node->settings) !== null) {
+        $where = $this->oldWhere($node->settings);
+        $reads = $this->exprReads($node->settings);
+        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where) || $reads['today'] || $reads['now'] || $this->usesUser($node->settings) || $this->groupOf($node->settings) !== null) {
             return $ctx->slot('nc/query', [
                 'node' => $node->id,
                 'class' => trim($ctx->classes($node)),
@@ -95,7 +99,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $labels = is_array($data['labels'] ?? null) ? $data['labels'] : [];
 
         // Elenco dell'utente collegato: la pagina non va nella cache di pagina condivisa.
-        if ($this->currentUserList($query) && Viewer::loggedIn() && !defined('DONOTCACHEPAGE')) {
+        if ($this->usesUser($query) && Viewer::loggedIn() && !defined('DONOTCACHEPAGE')) {
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- costante convenzionale dei plugin di cache.
             define('DONOTCACHEPAGE', true);
         }
@@ -109,13 +113,19 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         }
 
         $key = Slots::document() . ':' . $node;
-        $where = is_array($query['where'] ?? null) ? $query['where'] : [];
-        // La lingua entra nella firma: l'HTML contiene date ed etichette tradotte. Con "today" entra la data del sito.
+        $where = $this->oldWhere($query);
+        $reads = $this->exprReads($query);
+        // Con "today" entra la data del sito, con "now" data e ora: l'HTML dipende dal tempo.
+        $clock = Where::usesToday($where) || $reads['today'] ? current_time('Y-m-d') : '';
+        if ($reads['now']) {
+            $clock = current_time('Y-m-d H:i');
+        }
+        // La lingua entra nella firma: l'HTML contiene date ed etichette tradotte.
         // Con l'elenco dell'utente collegato entra il suo ID: la cache non passa da un utente all'altro.
         // Le etichette dei gruppi entrano nella firma: cambiano l'HTML.
         $stamp = [
             'v' => ContentVersion::get(),
-            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, $labels, determine_locale(), Where::usesToday($where) ? current_time('Y-m-d') : '', $this->currentUserList($query) ? get_current_user_id() : 0])),
+            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, $labels, determine_locale(), $clock, $this->usesUser($query) ? get_current_user_id() : 0])),
         ];
         $cached = $this->cacheGet($postId, $key);
         if ($cached !== null && ($cached['v'] ?? null) === $stamp['v'] && ($cached['t'] ?? null) === $stamp['t'] && is_string($cached['html'] ?? null)) {
@@ -156,7 +166,8 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     private function groupedHtml(array $query, GroupSpec $spec, string $node, ?array $template, string $class, string $empty, array $labels): string
     {
         $postType = sanitize_key($this->str($query['postType'] ?? null, 'post'));
-        $args = $this->args($query);
+        // Con i gruppi l'ordine lo dà lo spec: orderBy non si applica.
+        $args = $this->args(array_diff_key($query, ['orderBy' => true]));
         if ($args === null) {
             return $empty;
         }
@@ -304,9 +315,41 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
      */
     private function currentUserList(array $settings): bool
     {
-        $where = is_array($settings['where'] ?? null) ? $settings['where'] : [];
+        return ($settings['author'] ?? null) === 'current' || Where::usesCurrentUser($this->oldWhere($settings));
+    }
 
-        return ($settings['author'] ?? null) === 'current' || Where::usesCurrentUser($where);
+    /**
+     * Elenco che dipende dall'utente collegato: currentUserList o una where {expr} che legge user.
+     *
+     * @param array<string,mixed> $settings
+     */
+    private function usesUser(array $settings): bool
+    {
+        return $this->currentUserList($settings) || $this->exprReads($settings)['user'];
+    }
+
+    /**
+     * settings.where nella forma vecchia (lista di condizioni); la forma {expr} non passa da Where.
+     *
+     * @param array<string,mixed> $settings
+     * @return array<mixed>
+     */
+    private function oldWhere(array $settings): array
+    {
+        $where = $settings['where'] ?? null;
+
+        return is_array($where) && !ExprWhere::isExpr($where) ? $where : [];
+    }
+
+    /**
+     * today, now e user letti da settings.where nella forma {expr}; con la forma vecchia, o senza expr valida, tutto false.
+     *
+     * @param array<string,mixed> $settings
+     * @return array{today: bool, now: bool, user: bool}
+     */
+    private function exprReads(array $settings): array
+    {
+        return ExprWhere::reads(ExprWhere::source($settings['where'] ?? null) ?? '');
     }
 
     /**
@@ -386,7 +429,8 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
             $types = array_values(array_filter(get_post_types(), [CollectionQuery::class, 'postTypeAllowed']));
         }
         $args['post_type'] = $types;
-        $args['post__in'] = $ids;
+        // Con un {expr} in settings.where, i post scelti restano solo se rispettano anche la condizione.
+        $args = ExprWhere::merge($args, ['post__in' => $ids]);
         $args['orderby'] = 'post__in';
 
         return $this->run($args);
@@ -508,14 +552,30 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
             return null;
         }
 
-        // Condizioni non valide: saltate, l'errore è in validateNode.
-        [$where] = Where::parse($settings['where'] ?? null, $fields, true);
+        // settings.where {expr}: nessuna chiamata a Where; il frammento si unisce a $args alla fine.
+        $fragment = null;
+        if (ExprWhere::isExpr($settings['where'] ?? null)) {
+            $fragment = ExprWhere::args(ExprWhere::source($settings['where']) ?? '', $fields, WhereEnv::fromWordPress());
+            if ($fragment === null) {
+                return null;
+            }
+            $where = [];
+        } else {
+            // Condizioni non valide: saltate, l'errore è in validateNode.
+            [$where] = Where::parse($settings['where'] ?? null, $fields, true);
+        }
         $meta = Where::metaQuery($where, $fields);
         // then: seconda chiave, dopo orderby e prima della data. Con orderby date non ha effetto.
         $then = $this->str($settings['then'] ?? null, '');
         $thenValid = $orderby !== 'date' && $then !== '' && $this->orderbyValid($then, $fields);
         $thenOrder = ($settings['thenOrder'] ?? null) === 'desc' ? 'DESC' : 'ASC';
-        if ($thenValid) {
+        // settings.orderBy {expr, dir} sostituisce orderby, then e order; vuoto, vale la forma vecchia.
+        $orderKeys = ExprOrder::parse($settings['orderBy'] ?? null, $fields);
+        if ($orderKeys !== []) {
+            $ordered = ExprOrder::args($orderKeys, $fields);
+            $args['orderby'] = $ordered['orderby'];
+            $meta = [...$meta, ...$ordered['meta']];
+        } elseif ($thenValid) {
             $keys = [];
             if ($orderby === 'title' || $orderby === 'menu_order') {
                 $keys[$orderby] = $order;
@@ -549,6 +609,9 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         }
         if (($settings['author'] ?? null) === 'current') {
             $args['author'] = $userId;
+        }
+        if ($fragment !== null) {
+            $args = ExprWhere::merge($args, $fragment);
         }
 
         return $args;
@@ -764,17 +827,22 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
                 'invalid_then',
             );
         }
-        [, $whereErrors] = Where::parse($settings['where'] ?? null, $fields, true);
-        foreach ($whereErrors as $message) {
-            $errors[] = new ValidationError(
-                "$path/settings/where",
-                $message,
-                $settings['where'] ?? null,
-                [],
-                __('each condition is {field, op, value} on a field of the content model', 'nucleo'),
-                'invalid_where',
-            );
+        if (ExprWhere::isExpr($settings['where'] ?? null)) {
+            array_push($errors, ...ExprWhere::errors($settings['where'], $postType, $fields, "$path/settings/where"));
+        } else {
+            [, $whereErrors] = Where::parse($settings['where'] ?? null, $fields, true);
+            foreach ($whereErrors as $message) {
+                $errors[] = new ValidationError(
+                    "$path/settings/where",
+                    $message,
+                    $settings['where'] ?? null,
+                    [],
+                    __('each condition is {field, op, value} on a field of the content model', 'nucleo'),
+                    'invalid_where',
+                );
+            }
         }
+        array_push($errors, ...ExprOrder::errors($settings, $postType, $fields, "$path/settings/orderBy"));
 
         if (isset($settings['author']) && $settings['author'] !== 'current') {
             $errors[] = new ValidationError(

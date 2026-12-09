@@ -199,6 +199,11 @@ final class GuideRules
                     __('The single layout follows the data, not a fixed count: nc/repeater repeats a row for each row of a repeater field; visibility when filled/empty hides a node whose field is empty (a PDF button without a file); nc/query with relatedTo lists items that share a term with the current one; nc/post-meta with tax:<taxonomy> shows linked terms; nc/breadcrumbs with archive, parent and taxonomy shows the full path. Rules: catalog-get {topic: data}.', 'nucleo'),
                     ['nucleo/catalog-get'],
                 ),
+                self::rule(
+                    'R3.7',
+                    __('Data is read with expressions: {"expr": "<expression>"} in bind, visibility.when, settings.where, settings.orderBy and the when of form fields, for example post.speakers[0].image, filled(user), item.end >= today. The older forms (source, field, is, op) stay accepted, but one key never mixes the two. An error expr_* names the path, the position in the string and a fix: grammar, roots, filters and accepted types are in catalog-get {topic: expressions}.', 'nucleo'),
+                    ['nucleo/catalog-get', 'nucleo/doc-validate'],
+                ),
             ],
             'exit' => [
                 __('Every list in the design reads real content.', 'nucleo'),

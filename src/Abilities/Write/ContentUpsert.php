@@ -67,7 +67,7 @@ final class ContentUpsert implements AbilityDefinition
                         'items' => ['type' => 'string'],
                         'description' => 'Symbolic references that the push will create. Only with dryRun.',
                     ],
-                    'model' => ['type' => 'object', 'description' => 'Only with dryRun: the model/model.json the same push saves first, same format as model-set. Fields are checked against it instead of the saved model.'],
+                    'model' => ['type' => 'object', 'description' => 'Only with dryRun: the model/model.json the same push saves first, same format as model-set. Fields are checked against it instead of the saved model; its new types and taxonomies exist for this request only.'],
                 ],
                 'additionalProperties' => false,
             ],
