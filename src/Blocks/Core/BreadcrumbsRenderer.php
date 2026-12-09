@@ -62,7 +62,9 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
     {
         $out = '';
         foreach (mb_str_split($text) as $char) {
-            $out .= preg_match('/^[A-Za-z0-9 ]$/', $char) === 1 ? $char : '\\' . dechex(mb_ord($char)) . ' ';
+            // Codice del carattere senza mb_ord(): WordPress la fornisce solo dalla 7.1 e Plugin Check la segnala.
+            $code = unpack('N', mb_convert_encoding($char, 'UTF-32BE', 'UTF-8'));
+            $out .= preg_match('/^[A-Za-z0-9 ]$/', $char) === 1 ? $char : '\\' . dechex(is_array($code) ? (int) $code[1] : 0xFFFD) . ' ';
         }
 
         return '"' . $out . '"';
