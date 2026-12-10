@@ -76,6 +76,7 @@ final class SettingsGet implements AbilityDefinition
                                         'properties' => [
                                             'login' => ['type' => 'string'],
                                             'lostPassword' => ['type' => 'string'],
+                                            'resetPassword' => ['type' => 'string'],
                                             'afterLogout' => ['type' => 'string'],
                                         ],
                                     ],

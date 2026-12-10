@@ -57,7 +57,8 @@ final class FormValidator
             }
 
             if ($type === 'hidden') {
-                $text = (string) $field['value'];
+                // Con prefill param.<nome> il valore arriva dall'URL della pagina, quindi dal browser.
+                $text = str_starts_with((string) ($field['prefill'] ?? ''), 'param.') ? self::scalar($raw, 'text') : (string) $field['value'];
             } else {
                 $text = self::scalar($raw, $type);
             }

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.4
+Stable tag: 0.6.5
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,15 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.5 =
+
+* New: The user.resetPassword action sets a new password from the emailed link, in a form on a site page.
+* New: users.pages.resetPassword sets the password reset page. The user.lostPassword email and the WordPress emails (password recovery, new user) link to it instead of wp-login.php.
+* New: The user.lostPassword email has its own texts in the form (resetMailSubject, resetMailBody).
+* New: prefill "param.<name>" fills a form field from a URL parameter.
+* Fixed: Registering again with an account that was never activated now sends the password reset email at once, instead of the WordPress email ten minutes later.
+* Fixed: Opening an activation link with no saved redirect ended in a redirect loop; it now goes to the login page or the home page.
 
 = 0.6.4 =
 

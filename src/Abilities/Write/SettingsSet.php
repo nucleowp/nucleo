@@ -80,10 +80,11 @@ final class SettingsSet implements AbilityDefinition
                                     'registration' => ['type' => 'string', 'enum' => Registration::MODES, 'description' => 'Where user.register of the native forms creates accounts: "wordpress" only when WordPress allows registrations (users_can_register), "form" also when it does not. wp-login.php?action=register always follows the WordPress option.'],
                                     'pages' => [
                                         'type' => 'object',
-                                        'description' => 'Pages of the user actions. afterLogout is the page the logout goes to when the request has no redirect_to. Each value is a link reference (page:<slug>, home, archive:…) or a site URL; empty string removes it. Keys left out are kept.',
+                                        'description' => 'Pages of the user actions. resetPassword is the page that sets a new password from the emailed link (?key=&login=, a form with user.resetPassword); it also replaces wp-login.php?action=rp in the WordPress emails. afterLogout is the page the logout goes to when the request has no redirect_to. Each value is a link reference (page:<slug>, home, archive:…) or a site URL; empty string removes it. Keys left out are kept.',
                                         'properties' => [
                                             'login' => ['type' => 'string'],
                                             'lostPassword' => ['type' => 'string'],
+                                            'resetPassword' => ['type' => 'string'],
                                             'afterLogout' => ['type' => 'string'],
                                         ],
                                         'additionalProperties' => false,

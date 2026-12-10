@@ -19,7 +19,7 @@ use Nucleo\OAuth\CurrentToken;
  */
 final class UserActions
 {
-    public const TYPES = ['user.login', 'user.register', 'user.update', 'user.lostPassword'];
+    public const TYPES = ['user.login', 'user.register', 'user.update', 'user.lostPassword', 'user.resetPassword'];
 
     /**
      * @param array<string,mixed> $action
@@ -33,6 +33,7 @@ final class UserActions
             'user.login' => UserAuthActions::login($submission, $action),
             'user.register' => UserAuthActions::register($submission, $action),
             'user.lostPassword' => UserAuthActions::lostPassword($submission, $action),
+            'user.resetPassword' => UserAuthActions::resetPassword($submission, $action),
             'user.update' => UserProfileAction::update($submission, $action),
             default => self::internal('unknown action type'),
         };

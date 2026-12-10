@@ -16,7 +16,7 @@ use Nucleo\Users\UserPages;
 use WP_Error;
 use WP_User;
 
-/** user.login, user.register, user.lostPassword (ADR-013). Esiti come UserActions::fail() / internal() / null. */
+/** user.login, user.register, user.lostPassword, user.resetPassword (ADR-013). Esiti come UserActions::fail() / internal() / null. */
 final class UserAuthActions
 {
     /** Errori di wp_signon per credenziali sbagliate o mancanti (core e multisite). */
@@ -136,7 +136,7 @@ final class UserAuthActions
         if ($existing !== false) {
             // Risposta come a una riuscita: un account mai attivato riceve un nuovo link, gli altri l'avviso al titolare.
             if (UserActivation::isInactive((int) $existing)) {
-                self::restartActivation((int) $existing);
+                self::restartActivation($submission, (int) $existing);
             } else {
                 self::notifyOwner($submission, (int) $existing, $email);
             }
@@ -217,8 +217,43 @@ final class UserAuthActions
         if (!UserActions::allow('lost|' . UserActions::identity($login), self::LOST_LIMIT, self::LOST_WINDOW)) {
             return null;
         }
-        // Esito ignorato: la risposta non rivela se il login esiste.
-        retrieve_password($login);
+        $user = get_user_by('email', $login) ?: get_user_by('login', $login);
+        if ($user instanceof WP_User) {
+            self::sendReset($submission, $user);
+        }
+
+        return null;
+    }
+
+    /**
+     * Imposta la password con la chiave della mail di recupero (check_password_reset_key). Una chiave sbagliata o
+     * scaduta dà resetInvalid. Chi riceve la mail ha provato la casella: un account inattivo si attiva.
+     * @param array<string,mixed> $action
+     * @return array{detail:string, message:string, errors:array<string,string>}|null
+     */
+    public static function resetPassword(FormSubmission $submission, array $action): ?array
+    {
+        $labels = $submission->config->labels;
+        $messages = FormMessages::all();
+        if (!UserActions::allow('reset|' . $submission->ip, self::LOST_LIMIT, self::LOST_WINDOW)) {
+            return UserActions::fail($labels['rateLimit']);
+        }
+
+        $login = UserActions::value($submission, $action, 'login');
+        $key = UserActions::value($submission, $action, 'key');
+        $user = check_password_reset_key($key, $login);
+        if ($user instanceof WP_Error) {
+            return UserActions::fail($labels['resetInvalid']);
+        }
+
+        $password = UserActions::secret($submission, $action, 'password');
+        if (mb_strlen($password) < self::MIN_PASSWORD) {
+            return UserActions::fail($labels['error'], [UserActions::fieldName($action, 'password') => $messages['passwordShort']]);
+        }
+        reset_password($user, $password);
+        if (UserActivation::isInactive($user->ID)) {
+            delete_user_meta($user->ID, UserActivation::META);
+        }
 
         return null;
     }
@@ -251,17 +286,37 @@ final class UserAuthActions
     /**
      * Nuova registrazione sull'email di un account mai attivato. Nessuna password inviata vale: chiunque può inviarne
      * una, e il titolare attiverebbe quella di un altro. La password diventa casuale, il link di attivazione decade
-     * e la casella riceve il link di WordPress per sceglierne una: decide solo chi la legge.
+     * e la casella riceve la mail di recupero del modulo per sceglierne una: decide solo chi la legge.
      * Un invio ogni ACTIVATION_RESEND secondi per account: dentro l'intervallo non cambia nulla.
      */
-    private static function restartActivation(int $userId): void
+    private static function restartActivation(FormSubmission $submission, int $userId): void
     {
         if (!UserActions::allow('activation|' . $userId, 1, self::ACTIVATION_RESEND)) {
             return;
         }
         wp_set_password(wp_generate_password(24), $userId);
         delete_user_meta($userId, UserActivation::META);
-        wp_new_user_notification($userId, null, 'user');
+        $user = get_userdata($userId);
+        if ($user instanceof WP_User) {
+            self::sendReset($submission, $user);
+        }
+    }
+
+    /**
+     * Mail di recupero password con i testi del modulo e il link alla pagina resetPassword (o a wp-login.php).
+     * Senza chiave valida non invia nulla.
+     */
+    private static function sendReset(FormSubmission $submission, WP_User $user): void
+    {
+        $key = get_password_reset_key($user);
+        if ($key instanceof WP_Error) {
+            return;
+        }
+        $labels = $submission->config->labels;
+        $link = UserPages::resetUrl($user->user_login, $key);
+        $subject = MailText::render($submission->fill($labels['resetMailSubject']), $user->ID, ['link' => $link]);
+        $body = MailText::render($submission->fill($labels['resetMailBody']), $user->ID, ['link' => $link]);
+        DevMail::send($user->user_email, $subject, $body, ['Content-Type: text/plain; charset=UTF-8']);
     }
 
     /** Avviso al titolare di un indirizzo già registrato: accesso o recupero password, testi dal modulo. */

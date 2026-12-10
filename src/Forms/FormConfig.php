@@ -36,6 +36,9 @@ final class FormConfig
     /** Chi può inviare il modulo: '' tutti, 'loggedIn' solo gli utenti collegati. */
     public const AUDIENCES = ['', 'loggedIn'];
     /** Tipi visibili che accettano prefill (user.<campo>). */
+    /** prefill da un parametro dell'URL: param.<nome>. */
+    public const PARAM_PREFILL_RE = '/^param\.[A-Za-z0-9_-]{1,64}$/';
+
     private const PREFILL_TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'number', 'date', 'select', 'radio', 'checkbox'];
     private const CONTEXT_FROM = ['post.id', 'post.title', 'post.url'];
     private const ACTION_TYPES = ['otp', 'save', 'email', 'webhook', 'create-post', 'component', ...UserActions::TYPES];
@@ -75,6 +78,9 @@ final class FormConfig
         'approvedMailBody' => 'approvedMailBody',
         'existingMailSubject' => 'existingMailSubject',
         'existingMailBody' => 'existingMailBody',
+        'resetMailSubject' => 'resetMailSubject',
+        'resetMailBody' => 'resetMailBody',
+        'resetInvalidMessage' => 'resetInvalid',
         'pendingMessage' => 'pending',
         'loginBlockedMessage' => 'loginBlocked',
         'deniedMessage' => 'denied',
@@ -326,9 +332,8 @@ final class FormConfig
             }
             $prefill = self::str($item['prefill'] ?? null);
             if (
-                in_array($type, self::PREFILL_TYPES, true)
-                && str_starts_with($prefill, 'user.')
-                && self::contextFrom($prefill)
+                (in_array($type, self::PREFILL_TYPES, true) && str_starts_with($prefill, 'user.') && self::contextFrom($prefill))
+                || (in_array($type, [...self::PREFILL_TYPES, 'hidden'], true) && preg_match(self::PARAM_PREFILL_RE, $prefill) === 1)
             ) {
                 $field['prefill'] = $prefill;
             }
@@ -515,6 +520,10 @@ final class FormConfig
             'existingMailSubject' => __('A registration was attempted with your email address', 'nucleo'),
             /* translators: {site}, {login} and {lostpassword} stay as they are: they become the site name, the login page and the password reset page. */
             'existingMailBody' => __('Someone tried to register on {site} with your email address. If it was you, log in at {login} or reset your password at {lostpassword}. If it was not you, ignore this message.', 'nucleo'),
+            'resetMailSubject' => __('Set your password', 'nucleo'),
+            /* translators: {site} and {link} stay as they are: they become the site name and the link to set the password. */
+            'resetMailBody' => __("Open this link to set a new password for your account on {site}:\n\n{link}\n\nIf you did not ask for it, ignore this message: your password does not change.", 'nucleo'),
+            'resetInvalid' => __('This link is not valid or has expired. Ask for a new one.', 'nucleo'),
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

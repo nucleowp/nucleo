@@ -93,6 +93,17 @@ final class WpDataReader implements DataReader
 
     public function param(string $name): ?string
     {
+        $value = self::queryParam($name);
+        if ($value !== null) {
+            self::noPageCache();
+        }
+
+        return $value;
+    }
+
+    /** Parametro dell'URL corrente: testo ripulito, al massimo 200 caratteri, null se assente o vuoto. Non tocca la cache. */
+    public static function queryParam(string $name): ?string
+    {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- lettura di un parametro dell'URL, nessuna azione.
         if (!isset($_GET[$name]) || !is_string($_GET[$name])) {
             return null;
@@ -102,7 +113,6 @@ final class WpDataReader implements DataReader
         if ($value === '') {
             return null;
         }
-        self::noPageCache();
 
         return mb_substr($value, 0, 200, 'UTF-8');
     }

@@ -60,9 +60,9 @@ final class FormView
         // Ritorno senza JS con errori: valori inviati ed errori per campo, letti una volta sola.
         $back = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => [], 'message' => ''];
         $fill = ['values' => $back['values'], 'errors' => $back['errors']];
+        $fill = self::prefilled($config, $fill, $loggedIn);
         if ($loggedIn) {
             // Dati dell'utente e nonce nella pagina: niente cache.
-            $fill = self::prefilled($config, $fill);
             self::noCache();
         }
 
@@ -193,19 +193,29 @@ final class FormView
     }
 
     /**
-     * Precompila i campi con prefill user.<campo> dall'utente collegato. Un valore già nel ritorno senza JS vince;
-     * altrimenti il dato dell'utente non vuoto sostituisce il valore del campo, vuoto o assente lo lascia com'è.
+     * Precompila i campi con prefill user.<campo> dall'utente collegato e param.<nome> dall'URL. Un valore già nel
+     * ritorno senza JS vince; altrimenti il dato non vuoto sostituisce il valore del campo, vuoto o assente lo lascia
+     * com'è. Un parametro letto toglie la pagina dalla cache.
      * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
      * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
      */
-    private static function prefilled(FormConfig $config, array $fill): array
+    private static function prefilled(FormConfig $config, array $fill, bool $loggedIn): array
     {
         foreach ($config->fields as $field) {
             $prefill = $field['prefill'] ?? '';
-            if (!is_string($prefill) || !str_starts_with($prefill, 'user.') || self::valueOf($fill, (string) $field['name']) !== '') {
+            if (!is_string($prefill) || $prefill === '' || self::valueOf($fill, (string) $field['name']) !== '') {
                 continue;
             }
-            $value = \Nucleo\Bindings\BindingResolver::value('user', substr($prefill, 5), 0);
+            if (str_starts_with($prefill, 'param.')) {
+                $value = \Nucleo\Expr\Wp\WpDataReader::queryParam(substr($prefill, 6));
+                if ($value !== null) {
+                    self::noCache();
+                }
+            } elseif ($loggedIn && str_starts_with($prefill, 'user.')) {
+                $value = \Nucleo\Bindings\BindingResolver::value('user', substr($prefill, 5), 0);
+            } else {
+                continue;
+            }
             // Il checkbox è spuntato con un valore vero (1, true, 'yes'...): il valore inviato è '1'.
             if ($field['type'] === 'checkbox') {
                 $value = in_array($value, self::TRUTHY, true) ? '1' : '';
@@ -437,7 +447,7 @@ final class FormView
         }
         if ($type === 'hidden') {
             return '<div class="nc-native-form__field" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
-                . '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr($field['value']) . '">'
+                . '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr(self::valueOf($fill, $name) ?: (string) $field['value']) . '">'
                 . '</div>';
         }
         // Testo solo da mostrare: niente controllo né valore inviato. Il modello {var:x} lo sostituisce lo script.

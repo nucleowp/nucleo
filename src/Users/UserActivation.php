@@ -125,11 +125,23 @@ final class UserActivation
         $response = new \WP_REST_Response(null, 303);
         $response->header(
             'Location',
-            add_query_arg('nc_activation', $done ? 'done' : 'invalid', wp_validate_redirect(self::redirectOf($userId), home_url('/'))),
+            add_query_arg('nc_activation', $done ? 'done' : 'invalid', self::target($userId)),
         );
         $response->header('Cache-Control', 'no-store');
 
         return $response;
+    }
+
+    /**
+     * Pagina d'arrivo assoluta: il redirect salvato se valido, poi la pagina login di users.pages, poi la home.
+     * Mai relativa: una Location relativa tornerebbe alla rotta REST.
+     */
+    private static function target(int $userId): string
+    {
+        $saved = self::redirectOf($userId);
+        $saved = $saved === '' ? '' : wp_validate_redirect($saved, '');
+
+        return $saved !== '' ? $saved : (UserPages::url('login') ?? home_url('/'));
     }
 
     /** Redirect salvato con la richiesta: dal meta in corso o, dopo l'attivazione, da quello chiuso. */

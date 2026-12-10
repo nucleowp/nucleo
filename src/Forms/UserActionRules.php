@@ -139,6 +139,7 @@ final class UserActionRules
         return match ($action['type'] ?? null) {
             'user.login' => self::login($action, $base, $types),
             'user.lostPassword' => self::lostPassword($action, $base, $types),
+            'user.resetPassword' => self::resetPassword($action, $base, $types),
             'user.register' => self::register($action, $base, $types, $settings),
             'user.update' => self::update($action, $base, $types, $settings),
             default => [],
@@ -168,6 +169,21 @@ final class UserActionRules
     {
         return self::present([
             self::ref($action['login'] ?? null, "$base/login", $types, ['email', 'text']),
+        ]);
+    }
+
+    /**
+     * Il modulo di reset riceve key e login dall'URL (prefill param.*), quindi accetta campi hidden.
+     * @param array<string,mixed> $action
+     * @param array<string,string> $types
+     * @return list<ValidationError>
+     */
+    private static function resetPassword(array $action, string $base, array $types): array
+    {
+        return self::present([
+            self::ref($action['key'] ?? null, "$base/key", $types, ['hidden', 'text']),
+            self::ref($action['login'] ?? null, "$base/login", $types, ['hidden', 'text']),
+            self::ref($action['password'] ?? null, "$base/password", $types, ['password']),
         ]);
     }
 
