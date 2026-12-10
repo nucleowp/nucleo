@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Site\SiteExporter;
 use Nucleo\Site\SiteFolder;
 use Nucleo\Site\SiteImporter;
+use Nucleo\Site\SitePrune;
 use WP_CLI;
 
 /** Comandi WP-CLI: "nucleo export <dir>", "nucleo import <dir> [--dry-run] [--force]", "nucleo sync <dir> [--prune]". */
@@ -72,7 +73,7 @@ final class SiteCommands
      * : Cartella da importare.
      *
      * [--prune]
-     * : Cestina i documenti Nucleo che non sono più nella cartella.
+     * : Cestina i documenti Nucleo ed elimina i menu che non sono più nella cartella.
      *
      * @param list<string> $args
      * @param array<string,mixed> $assoc
@@ -91,25 +92,16 @@ final class SiteCommands
 
     /**
      * @param array<string,string> $files
-     * @return int numero di documenti cestinati
+     * @return int numero di documenti cestinati e menu eliminati
      */
     private static function prune(array $files): int
     {
-        $posts = get_posts([
-            'post_type' => array_keys(SiteExporter::FOLDERS),
-            'post_status' => 'any',
-            'numberposts' => -1,
-            'meta_key' => '_nucleo_doc',
-        ]);
-
-        $trashed = 0;
-        foreach ($posts as $post) {
-            if (!isset($files[SiteExporter::pathOf($post)]) && wp_trash_post($post->ID) !== false) {
-                $trashed++;
-            }
+        $plan = SitePrune::plan($files);
+        foreach ($plan['kept'] as $kept) {
+            WP_CLI::warning("{$kept['file']}: {$kept['message']}");
         }
 
-        return $trashed;
+        return count(SitePrune::apply($plan['remove']));
     }
 
     /** @param array{created:int,updated:int,unchanged:int,errors:list<array{file:string,message:string,code:string}>,warnings:list<array{file:string,message:string}>,ids:array<string,int>} $report */

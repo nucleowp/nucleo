@@ -7,6 +7,9 @@ namespace Nucleo\Forms;
 defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\RateLimiter;
+use Nucleo\Expr\Wp\Destination;
+use Nucleo\Expr\Wp\Expr;
+use Nucleo\Expr\Wp\RuntimeContext;
 use Nucleo\OAuth\CurrentToken;
 
 /**
@@ -101,10 +104,58 @@ final class UserActions
         foreach ($fields as $key => $template) {
             if (is_string($key) && is_string($template)) {
                 $out[$key] = $submission->fill($template);
+            } elseif (is_string($key) && is_array($template) && is_string($template['expr'] ?? null)) {
+                $out[$key] = self::derived($submission, $template['expr']);
             }
         }
 
         return $out;
+    }
+
+    /** Valore derivato ({"expr"}) sui valori del modulo: testo, o '' se l'espressione non si valuta. */
+    private static function derived(FormSubmission $submission, string $source): string
+    {
+        try {
+            $ast = Expr::service()->compile($source, FormExpr::scope($submission->config->fields), Destination::for('user.field'))->ast;
+            $value = Expr::service()->evaluate($ast, new RuntimeContext(formValues: $submission->values));
+        } catch (\Throwable) {
+            return '';
+        }
+
+        return is_scalar($value) ? (string) $value : '';
+    }
+
+    /**
+     * Esito della condizione allow per $user (ADR-013). Senza allow vale true; un'espressione che non si valuta
+     * chiude l'accesso. Per leggere user.* l'utente diventa per un momento quello corrente.
+     * @param array<string,mixed> $action
+     */
+    public static function allowed(FormSubmission $submission, array $action, \WP_User $user): bool
+    {
+        $allow = $action['allow'] ?? null;
+        if ($allow === null) {
+            return true;
+        }
+        $source = is_array($allow) ? ($allow['expr'] ?? null) : null;
+        if (!is_string($source)) {
+            return false;
+        }
+        $previous = get_current_user_id();
+        $switch = $previous !== $user->ID;
+        try {
+            if ($switch) {
+                wp_set_current_user($user->ID);
+            }
+            $ast = Expr::service()->compile($source, FormExpr::scope($submission->config->fields), Destination::for('form.when'))->ast;
+
+            return Expr::service()->holds($ast, new RuntimeContext(formValues: $submission->values));
+        } catch (\Throwable) {
+            return false;
+        } finally {
+            if ($switch) {
+                wp_set_current_user($previous);
+            }
+        }
     }
 
     /** Conta un tentativo per $key: false se il tetto è superato nella finestra. */

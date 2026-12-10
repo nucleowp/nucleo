@@ -9,6 +9,16 @@
   "settings": {
     "layout": { "type": "string", "enum": ["flex", "grid"], "default": "flex" },
     "responsiveMode": { "type": "string", "enum": ["media", "container"] },
+    "containerBreakpoints": {
+      "type": "object",
+      "description": "responsiveMode container: widths in px of md, lg, xl, ascending.",
+      "properties": {
+        "md": { "type": "integer", "minimum": 120, "maximum": 3000 },
+        "lg": { "type": "integer", "minimum": 120, "maximum": 3000 },
+        "xl": { "type": "integer", "minimum": 120, "maximum": 3000 }
+      },
+      "additionalProperties": false
+    },
     "anchor": { "type": "string" },
     "href": { "type": "string" },
     "label": { "type": "string", "translatable": true }

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.2
+Stable tag: 0.6.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,17 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.3 =
+
+* New: nc/native-form, user.register accepts a password. The account starts inactive and is activated only from the link sent by email, valid for 48 hours. Without a password, the WordPress link to choose one stays.
+* New: The users.registration setting of nucleo/settings-set, which only an administrator can change. With "form", registration is open only from the site forms, even when WordPress registration stays closed.
+* New: The approval email for pending users uses the form texts, and loginUrl gives the site login page.
+* New: The allow condition on user.login and user.update, an expression on user. When it is false the action stops with deniedMessage; on login the check runs after the password and before the session.
+* New: The values of fields in user.register and user.update can be expressions on the form fields, for example display_name built from first and last name. display_name is writable.
+* New: settings.containerBreakpoints on nc/container with responsiveMode container. It sets the widths of md, lg and xl for the styles of the descendants, in place of the site breakpoints.
+* New: site-import has the prune field. It lists or removes the Nucleo documents and the menus that no longer have a file; menus assigned to a location or used by a document stay.
+* Fixed: An internal reference with parameters and an anchor, for example page:ricerca?p_q=…#lista, keeps them also when a bind computes it. The new urlencode filter encodes a value placed in a URL only once.
 
 = 0.6.2 =
 

@@ -9,13 +9,14 @@ defined('ABSPATH') || exit;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Abilities\Read\SettingsGet;
 use Nucleo\Forms\Captcha;
+use Nucleo\Users\Registration;
 
 /** nucleo/settings-set: salva le impostazioni di Nucleo in modo parziale, validando tutto prima di scrivere. */
 final class SettingsSet implements AbilityDefinition
 {
     private const GROUPS = [
         'editor', 'performance', 'assets', 'fonts', 'quality',
-        'captcha', 'onboarding',
+        'captcha', 'users', 'onboarding',
     ];
 
     public function name(): string
@@ -69,6 +70,13 @@ final class SettingsSet implements AbilityDefinition
                                 'properties' => [
                                     'nonForcible' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Quality rule ids that cannot be overridden to publish, at most 50.'],
                                     'thinWords' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 5000], 'description' => 'Word count per post type, from 0 to 5000.'],
+                                ],
+                                'additionalProperties' => false,
+                            ],
+                            'users' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'registration' => ['type' => 'string', 'enum' => Registration::MODES, 'description' => 'Where user.register of the native forms creates accounts: "wordpress" only when WordPress allows registrations (users_can_register), "form" also when it does not. wp-login.php?action=register always follows the WordPress option.'],
                                 ],
                                 'additionalProperties' => false,
                             ],
@@ -239,6 +247,12 @@ final class SettingsSet implements AbilityDefinition
         }
 
 
+        $registration = $settings['users']['registration'] ?? null;
+        if (array_key_exists('users', $settings) && (!is_array($settings['users']) || ($registration !== null && !in_array($registration, Registration::MODES, true)))) {
+            // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- valore dell'impostazione.
+            return __('users.registration must be "wordpress" or "form".', 'nucleo');
+        }
+
         if (array_key_exists('captcha', $settings)) {
             $error = Captcha::check($settings['captcha']);
             if ($error !== null) {
@@ -329,6 +343,9 @@ final class SettingsSet implements AbilityDefinition
 
         if (is_array($settings['captcha'] ?? null)) {
             Captcha::save($settings['captcha']);
+        }
+        if (is_string($settings['users']['registration'] ?? null)) {
+            Registration::save($settings['users']['registration']);
         }
 
         $onboarding = $settings['onboarding'] ?? [];

@@ -482,7 +482,7 @@ final class FormExpr
      * @param array<string,mixed> $node
      * @return list<array<string,mixed>>
      */
-    private static function nodes(array $node): array
+    public static function nodes(array $node): array
     {
         $out = [$node];
         foreach (self::children($node) as $child) {
@@ -546,7 +546,7 @@ final class FormExpr
      *
      * @param array<string,mixed> $node
      */
-    private static function formMember(array $node): ?string
+    public static function formMember(array $node): ?string
     {
         return self::isMember($node, 'form') ? (string) $node['name'] : null;
     }

@@ -61,7 +61,7 @@ final class WpExprService implements ExprService
             $ref = LinkRefs::parse($value);
             $target = $ref === null ? null : LinkTargets::lookup($ref);
 
-            return $target['url'] ?? null;
+            return $target === null ? null : LinkRefs::href($ref, $target['url']);
         };
     }
 

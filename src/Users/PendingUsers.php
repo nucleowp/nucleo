@@ -15,6 +15,8 @@ defined('ABSPATH') || exit;
 final class PendingUsers
 {
     public const META = '_nucleo_pending_role';
+    /** Testi e pagina di accesso della mail di approvazione, salvati alla registrazione dal modulo. */
+    public const MAIL_META = '_nucleo_registration';
     /** Codice del WP_Error restituito al posto dell'utente in attesa. */
     public const ERROR = 'nucleo_pending';
 
@@ -37,6 +39,8 @@ final class PendingUsers
     /** Filtro authenticate (priorità 99): un WP_User in attesa diventa WP_Error(ERROR). */
     public static function authenticate(mixed $user): mixed
     {
+        // Prima l'attivazione: un account con password non ancora attivato non arriva all'approvazione.
+        $user = UserActivation::authenticate($user);
         if ($user instanceof \WP_User && self::isPending($user->ID)) {
             return new \WP_Error(self::ERROR, __('Your account is waiting for approval.', 'nucleo'));
         }
@@ -61,16 +65,20 @@ final class PendingUsers
 
         $user->set_role($role);
         delete_user_meta($userId, self::META);
-        DevMail::send(
-            $user->user_email,
-            __('Your account has been approved', 'nucleo'),
-            sprintf(
+        // Testi e pagina di accesso del modulo che ha registrato l'utente (ADR-014); senza, quelli di serie.
+        $mail = get_user_meta($userId, self::MAIL_META, true);
+        $mail = is_array($mail) ? $mail : [];
+        delete_user_meta($userId, self::MAIL_META);
+        $link = is_string($mail['loginUrl'] ?? null) && $mail['loginUrl'] !== '' ? $mail['loginUrl'] : wp_login_url();
+        $subject = is_string($mail['subject'] ?? null) && $mail['subject'] !== '' ? $mail['subject'] : __('Your account has been approved', 'nucleo');
+        $body = is_string($mail['body'] ?? null) && $mail['body'] !== ''
+            ? strtr($mail['body'], ['{link}' => $link, '{site}' => get_bloginfo('name')])
+            : sprintf(
                 /* translators: %s: login page URL */
                 __("Your account has been approved. You can now log in here: %s", 'nucleo'),
-                wp_login_url()
-            ),
-            ['Content-Type: text/plain; charset=UTF-8']
-        );
+                $link
+            );
+        DevMail::send($user->user_email, $subject, $body, ['Content-Type: text/plain; charset=UTF-8']);
 
         return true;
     }

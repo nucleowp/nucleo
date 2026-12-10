@@ -68,6 +68,20 @@ final class LinkRefs
     }
 
     /**
+     * URL del bersaglio con i parametri e l'ancora del riferimento: "page:ricerca?p_q=x#lista" → <url>?p_q=x#lista.
+     *
+     * @param array{fragment:string,query?:string} $ref
+     */
+    public static function href(array $ref, string $url): string
+    {
+        $query = (string) ($ref['query'] ?? '');
+
+        return $url
+            . ($query !== '' ? (str_contains($url, '?') ? '&' : '?') . $query : '')
+            . ($ref['fragment'] !== '' ? '#' . $ref['fragment'] : '');
+    }
+
+    /**
      * "media:<file>": nome del file originale nella Libreria media (brochure.pdf). Un tipo a sé, fuori da parse():
      * menu e redirect dei moduli conoscono solo pagine, articoli e termini.
      * @return array{kind:'media',type:string,slug:string,fragment:string}|null
@@ -191,10 +205,7 @@ final class LinkRefs
         if ($ref !== null) {
             $hit = $lookup($ref);
             if ($hit !== null) {
-                $query = (string) ($ref['query'] ?? '');
-                $value = $hit['url']
-                    . ($query !== '' ? (str_contains($hit['url'], '?') ? '&' : '?') . $query : '')
-                    . ($ref['fragment'] !== '' ? '#' . $ref['fragment'] : '');
+                $value = self::href($ref, $hit['url']);
                 if ($hit['dep'] !== null) {
                     $deps[] = $hit['dep'];
                 }

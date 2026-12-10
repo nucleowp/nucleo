@@ -133,7 +133,8 @@ final class BindTranslator
 
         $template = $bind['template'] ?? null;
         if (is_string($template)) {
-            $expr .= ' | template:' . Lit::string($template);
+            // {value} in un parametro dell'URL: come nel percorso vecchio (BindTransform), il valore si codifica.
+            $expr .= (\Nucleo\Expr\Eval\Builtins::queryTemplate($template) ? ' | urlencode' : '') . ' | template:' . Lit::string($template);
         } elseif (is_array($template)) {
             $expr .= self::plural($template, $expr, $t);
         } elseif ($template !== null) {

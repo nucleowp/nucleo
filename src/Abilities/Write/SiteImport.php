@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Site\SiteImporter;
+use Nucleo\Site\SitePrune;
 use Nucleo\Storage\AuditLog;
 
 /** nucleo/site-import: importa i file di un sito, crea o aggiorna per slug. */
@@ -34,6 +35,7 @@ final class SiteImport implements AbilityDefinition
                         'additionalProperties' => ['type' => 'string'],
                     ],
                     'dryRun' => ['type' => 'boolean', 'default' => false],
+                    'prune' => ['type' => 'string', 'enum' => ['list', 'apply'], 'description' => 'Nucleo documents and menus with no file in files: "list" reports them in prune, "apply" also trashes the documents and deletes the menus (only without dryRun and without errors). Menus assigned to a theme location or used by a document stay, with a warning.'],
                     'force' => [
                         'type' => ['boolean', 'array'],
                         'items' => ['type' => 'string'],
@@ -101,12 +103,13 @@ final class SiteImport implements AbilityDefinition
                         'items' => ['type' => 'object', 'properties' => ['file' => ['type' => 'string'], 'message' => ['type' => 'string']]],
                     ],
                     'ids' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer']],
+                    'prune' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With prune: paths of the documents and menus with no file (with "apply": those removed).'],
                     'base' => ['type' => 'object', 'description' => 'File path → fingerprint of the saved document: the new site.json base.', 'additionalProperties' => ['type' => 'string']],
                     'tokensBase' => ['type' => 'string', 'description' => 'Fingerprint of the site tokens after the import: the new site.json tokensBase.'],
                 ],
             ],
             'meta' => [
-                'annotations' => ['readonly' => false, 'destructive' => false, 'idempotent' => true],
+                'annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => true],
             ],
         ];
     }
@@ -115,6 +118,10 @@ final class SiteImport implements AbilityDefinition
     {
         $files = $input['files'] ?? null;
         $dryRun = $input['dryRun'] ?? false;
+        $prune = $input['prune'] ?? null;
+        if ($prune !== null && $prune !== 'list' && $prune !== 'apply') {
+            return new \WP_Error('invalid_input', __('Invalid prune field: "list" or "apply".', 'nucleo'));
+        }
         $force = $input['force'] ?? false;
         $forceList = is_array($force) && array_is_list($force) && array_filter($force, static fn ($p): bool => !is_string($p)) === [];
         if (!is_array($files) || !is_bool($dryRun) || (!is_bool($force) && !$forceList)) {
@@ -143,6 +150,17 @@ final class SiteImport implements AbilityDefinition
         $run = static fn (): array => SiteImporter::import($clean, $dryRun, $force, $acknowledge, array_values($pending));
         $report = $dryRun && is_array($model) ? ModelRepository::preview($model, $run) : $run();
         AuditLog::record('site-import', 0, $report['errors'] === [], $dryRun ? 'dry-run' : 'import');
+
+        if ($prune !== null) {
+            $plan = SitePrune::plan($clean);
+            $report['warnings'] = [...$report['warnings'], ...$plan['kept']];
+            if ($prune === 'apply' && !$dryRun && $report['errors'] === []) {
+                $report['prune'] = SitePrune::apply($plan['remove']);
+                AuditLog::record('site-prune', 0, true, implode(', ', $report['prune']));
+            } else {
+                $report['prune'] = array_column($plan['remove'], 'path');
+            }
+        }
 
         return $report;
     }

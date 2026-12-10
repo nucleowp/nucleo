@@ -31,8 +31,12 @@ final class UserProfileAction
         $messages = FormMessages::all();
 
         // Anche all'invio, per un documento scritto senza la validazione: solo valori compilati dal visitatore.
+        if (!UserActions::allowed($submission, $action, $user)) {
+            return UserActions::fail($labels['denied']);
+        }
+
         foreach (is_array($action['fields'] ?? null) ? $action['fields'] : [] as $template) {
-            if (UserActionRules::typedField($template, $submission->config->fields) === '') {
+            if (!UserActionRules::typedTemplate($template, $submission->config->fields)) {
                 return UserActions::internal('value not typed by the visitor');
             }
         }

@@ -68,8 +68,14 @@ final class FormConfig
         'otpLimitMessage' => 'otpLimit',
         'rateLimitMessage' => 'rateLimit',
         'loginFailedMessage' => 'loginFailed',
+        'inactiveMessage' => 'inactive',
+        'activationMailSubject' => 'activationMailSubject',
+        'activationMailBody' => 'activationMailBody',
+        'approvedMailSubject' => 'approvedMailSubject',
+        'approvedMailBody' => 'approvedMailBody',
         'pendingMessage' => 'pending',
         'loginBlockedMessage' => 'loginBlocked',
+        'deniedMessage' => 'denied',
         'registerClosedMessage' => 'registerClosed',
     ];
 
@@ -492,9 +498,17 @@ final class FormConfig
             'otpLimit' => __('Too many codes were requested for this address. Try again later.', 'nucleo'),
             'rateLimit' => __('Too many attempts in a short time. Wait a minute and try again.', 'nucleo'),
             'loginFailed' => __('The email, the username or the password is not correct.', 'nucleo'),
+            'inactive' => __('Your account is not active yet. Open the link in the email we sent you.', 'nucleo'),
+            'activationMailSubject' => __('Activate your account', 'nucleo'),
+            /* translators: {site} and {link} stay as they are: they become the site name and the activation link. */
+            'activationMailBody' => __("Open this link to activate your account on {site}:\n\n{link}\n\nThe link expires in 48 hours. If you did not register, ignore this message.", 'nucleo'),
+            'approvedMailSubject' => __('Your account has been approved', 'nucleo'),
+            /* translators: {site} and {link} stay as they are: they become the site name and the login page. */
+            'approvedMailBody' => __("Your account on {site} has been approved. You can now log in here: {link}", 'nucleo'),
             'pending' => __('Your account is waiting for approval. We will email you when it is active.', 'nucleo'),
             'loginBlocked' => __('This account cannot sign in from this form. Sign in from the site login page.', 'nucleo'),
             'registerClosed' => __('Registration is closed on this site.', 'nucleo'),
+            'denied' => __('Your account cannot use this form.', 'nucleo'),
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

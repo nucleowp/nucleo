@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Admin\Access;
 use Nucleo\Forms\Captcha;
+use Nucleo\Users\Registration;
 
 /** nucleo/settings-get: opzioni di Nucleo senza interfaccia, primo avvio e integrazioni rilevate. */
 final class SettingsGet implements AbilityDefinition
@@ -23,7 +24,7 @@ final class SettingsGet implements AbilityDefinition
         return [
             'label' => __('Get settings', 'nucleo'),
             'description' => 'Nucleo settings: editor, performance, CSS purge mode, font subsets, quality rules, '
-                . 'captcha of the native forms (provider, siteKey, secretSet, threshold), onboarding state of the current user, and the detected integrations. These are the settings of the Nucleo plugin, written with nucleo/settings-set. The WordPress site options are not here: nucleo/site-describe returns the site name and the date formats, nucleo/site-options-set writes title, tagline, homepage, formats and icons.',
+                . 'captcha of the native forms (provider, siteKey, secretSet, threshold), where user.register opens (users.registration), onboarding state of the current user, and the detected integrations. These are the settings of the Nucleo plugin, written with nucleo/settings-set. The WordPress site options are not here: nucleo/site-describe returns the site name and the date formats, nucleo/site-options-set writes title, tagline, homepage, formats and icons.',
             'input_schema' => ['type' => 'object', 'additionalProperties' => false],
             'output_schema' => [
                 'type' => 'object',
@@ -63,6 +64,12 @@ final class SettingsGet implements AbilityDefinition
                                 'properties' => [
                                     'nonForcible' => ['type' => 'array', 'items' => ['type' => 'string']],
                                     'thinWords' => ['type' => 'object', 'additionalProperties' => ['type' => 'integer']],
+                                ],
+                            ],
+                            'users' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'registration' => ['type' => 'string'],
                                 ],
                             ],
                             'captcha' => [
@@ -156,6 +163,7 @@ final class SettingsGet implements AbilityDefinition
                 'thinWords' => $thinWords === [] ? new \stdClass() : $thinWords,
             ],
             'captcha' => Captcha::settings(),
+            'users' => ['registration' => Registration::mode()],
             'onboarding' => [
                 'dismissed' => (bool) get_user_meta(get_current_user_id(), 'nucleo_onboarding_dismissed', true),
             ],

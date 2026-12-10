@@ -24,9 +24,9 @@ final class CatalogGet implements AbilityDefinition
 
     /**
      * Caratteri JSON massimi di una risposta con names. Un client MCP rifiuta i risultati oltre circa 25.000 token,
-     * e alcuni inviano il risultato due volte (testo e structuredContent): 27.000 caratteri restano lontani dal limite.
+     * e alcuni inviano il risultato due volte (testo e structuredContent): 28.000 caratteri restano lontani dal limite.
      */
-    public const NAMES_BUDGET = 27000;
+    public const NAMES_BUDGET = 28000;
 
     /** Valore di "number" più frequente nelle chiavi di stile: con names si omette. */
     private const NUMBER_PX = 'a number gets px';

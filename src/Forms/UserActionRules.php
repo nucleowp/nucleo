@@ -7,6 +7,8 @@ namespace Nucleo\Forms;
 defined('ABSPATH') || exit;
 
 use Nucleo\Compiler\DocumentService;
+use Nucleo\Expr\Wp\Destination;
+use Nucleo\Expr\Wp\Expr;
 use Nucleo\Schema\ValidationError;
 use Nucleo\Users\RolePolicy;
 use Nucleo\Users\UserFields;
@@ -29,6 +31,79 @@ final class UserActionRules
         }
 
         return self::typedByVisitor($match[1], $fields, self::NOT_TYPED) ? $match[1] : '';
+    }
+
+    /**
+     * Valore di fields che user.update può scrivere: un solo {field:x} compilato dal visitatore o un valore derivato.
+     * @param array<mixed> $fields
+     */
+    public static function typedTemplate(mixed $template, array $fields): bool
+    {
+        return self::typedField($template, $fields) !== '' || (is_array($template) && self::derivedProblem($template, $fields) === null);
+    }
+
+    /**
+     * Valore derivato di fields ({"expr": "..."}): legge solo form.<campo> di campi compilati dal visitatore, e i suoi
+     * testi fissi sono separatori (spazi e punteggiatura, al massimo 3 caratteri). Null se va bene, altrimenti il motivo.
+     * @param array<mixed> $template
+     * @param array<mixed> $fields
+     */
+    public static function derivedProblem(array $template, array $fields): ?string
+    {
+        $source = $template['expr'] ?? null;
+        if (array_keys($template) !== ['expr'] || !is_string($source) || trim($source) === '') {
+            return 'write the value as {"expr": "..."}';
+        }
+        try {
+            $ast = Expr::service()->compile($source, FormExpr::scope(array_values($fields)), Destination::for('user.field'))->ast;
+        } catch (\Throwable $e) {
+            return $e->getMessage();
+        }
+        $roots = 0;
+        $read = 0;
+        foreach (FormExpr::nodes($ast) as $node) {
+            $kind = $node['k'] ?? null;
+            $name = FormExpr::formMember($node);
+            if ($kind === 'root') {
+                ++$roots;
+            } elseif ($name !== null) {
+                if (!self::typedByVisitor($name, $fields, self::NOT_TYPED)) {
+                    return "form.$name is not typed by the visitor";
+                }
+                ++$read;
+            } elseif (
+                $kind === 'lit' && (is_array($node['v'] ?? null)
+                || (is_string($node['v'] ?? null) && preg_match('/^[\s\p{P}]{0,3}$/u', $node['v']) !== 1))
+            ) {
+                return 'fixed text can only be a separator, such as a space or a comma';
+            }
+        }
+
+        return $roots === $read ? null : 'read only form.<field>';
+    }
+
+    /**
+     * allow ({"expr": "..."}): condizione sull'utente dopo la password (user.login) o sull'utente collegato
+     * (user.update). Le altre azioni non la ammettono.
+     * @param array<string,mixed> $action
+     * @param array<string,mixed> $settings
+     */
+    private static function allowRule(array $action, string $base, array $settings): ?ValidationError
+    {
+        if (!array_key_exists('allow', $action)) {
+            return null;
+        }
+        $allow = $action['allow'];
+        if (!in_array($action['type'] ?? null, ['user.login', 'user.update'], true)) {
+            return self::error("$base/allow", __('allow is available only on user.login and user.update', 'nucleo'), $allow, __('remove allow', 'nucleo'), 'allow_not_supported');
+        }
+        $source = is_array($allow) ? ($allow['expr'] ?? null) : null;
+        if (!is_array($allow) || array_keys($allow) !== ['expr'] || !is_string($source) || trim($source) === '') {
+            return self::error("$base/allow", __('allow must be an expression object', 'nucleo'), $allow, 'write {"expr": "not (\'pending\' in user.roles)"}', 'invalid_allow');
+        }
+        $fields = is_array($settings['fields'] ?? null) ? array_values($settings['fields']) : [];
+
+        return Expr::service()->check($source, FormExpr::scope($fields), Destination::for('form.when'), "$base/allow/expr")[0] ?? null;
     }
 
     /**
@@ -56,6 +131,11 @@ final class UserActionRules
      */
     public static function validate(array $action, string $base, array $types, array $settings): array
     {
+        $allow = self::allowRule($action, $base, $settings);
+        if ($allow !== null) {
+            return [$allow];
+        }
+
         return match ($action['type'] ?? null) {
             'user.login' => self::login($action, $base, $types),
             'user.lostPassword' => self::lostPassword($action, $base, $types),
@@ -102,19 +182,42 @@ final class UserActionRules
         return [
             ...self::present([
                 self::ref($action['email'] ?? null, "$base/email", $types, ['email']),
-                array_key_exists('password', $action) ? self::error(
-                    "$base/password",
-                    __('user.register does not take a password', 'nucleo'),
-                    $action['password'],
-                    __('remove password: the user receives a link to choose one', 'nucleo'),
-                    'password_not_allowed',
+                // Con la password l'account nasce inattivo fino al link della mail (ADR-014).
+                self::optional($action, 'password', $base, $types, ['password']),
+                array_key_exists('loginUrl', $action) && (!is_string($action['loginUrl']) || trim($action['loginUrl']) === '') ? self::error(
+                    "$base/loginUrl",
+                    __('loginUrl must be a link: home, page:<slug> or a URL', 'nucleo'),
+                    $action['loginUrl'],
+                    __('use page:<slug> of the login page, or remove loginUrl', 'nucleo'),
+                    'invalid_login_url',
                 ) : null,
                 self::role($action, $base, $types, $settings),
                 self::approval($action, $base),
                 self::promotion($action, $base),
             ]),
             ...self::undeclared($action, $base),
+            ...self::derivedValues($action, $base, $settings),
         ];
+    }
+
+    /**
+     * user.register: i valori derivati seguono la regola di user.update; gli altri template restano liberi.
+     * @param array<string,mixed> $action
+     * @param array<string,mixed> $settings
+     * @return list<ValidationError>
+     */
+    private static function derivedValues(array $action, string $base, array $settings): array
+    {
+        $fields = is_array($settings['fields'] ?? null) ? $settings['fields'] : [];
+        $errors = [];
+        foreach (is_array($action['fields'] ?? null) ? $action['fields'] : [] as $key => $template) {
+            $problem = is_array($template) ? self::derivedProblem($template, $fields) : null;
+            if ($problem !== null) {
+                $errors[] = self::error("$base/fields/$key", __('derived value not allowed', 'nucleo'), $template, $problem, 'value_not_typed');
+            }
+        }
+
+        return $errors;
     }
 
     /**
@@ -174,12 +277,13 @@ final class UserActionRules
         $fields = is_array($settings['fields'] ?? null) ? $settings['fields'] : [];
         $errors = [];
         foreach (is_array($action['fields'] ?? null) ? $action['fields'] : [] as $key => $template) {
-            if (self::typedField($template, $fields) === '') {
+            if (!self::typedTemplate($template, $fields)) {
+                $problem = is_array($template) ? self::derivedProblem($template, $fields) : null;
                 $errors[] = self::error(
                     "$base/fields/$key",
                     __('user.update writes only values typed by the visitor', 'nucleo'),
                     $template,
-                    __('use {field:<name>} of a text, email, url, tel, number, date or choice field with no value', 'nucleo'),
+                    $problem ?? __('use {field:<name>} of a text, email, url, tel, number, date or choice field with no value, or {"expr": "..."} on such fields', 'nucleo'),
                     'value_not_typed',
                 );
             }
@@ -401,7 +505,7 @@ final class UserActionRules
                     "$base/fields/$name",
                     __('field not allowed in a user action', 'nucleo'),
                     $name,
-                    __('use first_name, last_name, description, user_url or meta:<key> registered with show_in_rest', 'nucleo'),
+                    __('use first_name, last_name, display_name, description, user_url or meta:<key> registered with show_in_rest', 'nucleo'),
                     'user_field_not_allowed',
                 );
             }

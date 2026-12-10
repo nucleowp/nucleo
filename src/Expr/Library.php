@@ -40,6 +40,7 @@ final class Library
         'plural' => ['args' => ['number', 'literal:text', 'literal:text', 'literal:text?'], 'returns' => 'text'],
         'template' => ['args' => ['text', 'literal:text'], 'returns' => 'text'],
         'truncate' => ['args' => ['text', 'literal:number'], 'returns' => 'text'],
+        'urlencode' => ['args' => ['text'], 'returns' => 'text'],
         'default' => ['args' => ['any', 'literal:text'], 'returns' => 'text'],
     ];
 }

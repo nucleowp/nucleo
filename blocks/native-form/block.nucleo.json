@@ -33,8 +33,14 @@
     "rateLimitMessage": { "type": "string", "translatable": true, "description": "Testo quando dallo stesso IP arrivano troppi invii o verifiche in un minuto." },
     "loginFailedMessage": { "type": "string", "translatable": true, "description": "user.login: testo per credenziali sbagliate, uguale per utente inesistente e password errata." },
     "pendingMessage": { "type": "string", "translatable": true, "description": "user.login: testo per un account in attesa di approvazione." },
+    "inactiveMessage": { "type": "string", "translatable": true, "description": "user.login: testo per un account registrato con password e non ancora attivato dal link della mail." },
+    "activationMailSubject": { "type": "string", "translatable": true, "description": "user.register con password: oggetto della mail di attivazione." },
+    "activationMailBody": { "type": "string", "translatable": true, "description": "user.register con password: corpo della mail di attivazione, testo semplice; {link} e {site} diventano il link e il nome del sito." },
+    "approvedMailSubject": { "type": "string", "translatable": true, "description": "user.register con approval: oggetto della mail di approvazione." },
+    "approvedMailBody": { "type": "string", "translatable": true, "description": "user.register con approval: corpo della mail di approvazione; {link} diventa loginUrl dell'azione o la pagina di accesso di WordPress." },
     "loginBlockedMessage": { "type": "string", "translatable": true, "description": "user.login: testo quando un plugin di sicurezza (2FA, blocco tentativi) ferma l'accesso dal modulo." },
-    "registerClosedMessage": { "type": "string", "translatable": true, "description": "user.register: testo quando il sito non accetta registrazioni." }
+    "registerClosedMessage": { "type": "string", "translatable": true, "description": "user.register: testo quando il sito non accetta registrazioni." },
+    "deniedMessage": { "type": "string", "translatable": true, "description": "user.login, user.update: testo quando la condizione allow rifiuta l'utente." }
   },
   "settings": {
     "fields": {
@@ -137,7 +143,9 @@
           "currentPassword": { "type": "string", "description": "user.update: field:<nome> del campo password con la password attuale; obbligatorio con email o password." },
           "role": { "type": "string", "description": "user.register: slug di un ruolo con sole capacità read, oppure field:<nome> con roles. Vuoto: default_role del sito." },
           "roles": { "type": "array", "items": { "type": "string" }, "description": "user.register: ruoli ammessi quando role è field:<nome>." },
-          "approval": { "type": "boolean", "description": "user.register: l'utente resta senza ruolo e non accede finché un amministratore non lo approva." }
+          "approval": { "type": "boolean", "description": "user.register: l'utente resta senza ruolo e non accede finché un amministratore non lo approva." },
+          "loginUrl": { "type": "string", "description": "user.register: pagina di accesso (home, page:<slug> o URL) per il ritorno dall'attivazione e la mail di approvazione." },
+          "allow": { "type": "object", "description": "user.login, user.update: {\"expr\": \"...\"}, condizione sull'utente valutata dopo la password; falsa, l'azione mostra deniedMessage." }
         }
       }
     },

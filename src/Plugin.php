@@ -30,6 +30,7 @@ final class Plugin
 
         // Utenti in attesa (ADR-013): il rifiuto vale per ogni ingresso (wp-login.php, REST, XML-RPC, login di terzi).
         // Callable a stringhe: la classe si carica solo quando qualcuno si autentica.
+        // Un solo aggancio per gli account non ancora attivi e per quelli in attesa (RuntimeBudgetTest).
         add_filter('authenticate', ['Nucleo\\Users\\PendingUsers', 'authenticate'], 99);
 
         // Abilities register when something reads the registry. Core always initialises
@@ -49,6 +50,7 @@ final class Plugin
             self::call('Nucleo\\Forms\\FormRest');
             self::call('Nucleo\\Forms\\FormPreview');
             self::call('Nucleo\\Users\\EmailChange');
+            self::call('Nucleo\\Users\\UserActivation');
             self::pendingRoles();
         }, 5);
 

@@ -58,7 +58,7 @@ final class Builtins
         // L'ultimo ramo è default: i nomi sono già stati controllati contro Library::FILTERS.
         return match ($name) {
             'date' => self::date($subject, $args),
-            'lower', 'upper', 'capitalize', 'template', 'truncate' => self::textFilter($name, $subject, $args, $r),
+            'lower', 'upper', 'capitalize', 'template', 'truncate', 'urlencode' => self::textFilter($name, $subject, $args, $r),
             'map' => self::map($subject, $args[0], $r),
             'plural' => self::plural($subject, $args),
             default => self::blank($subject) ? self::literal($args[0]) : $subject,
@@ -284,12 +284,24 @@ final class Builtins
             'capitalize' => mb_strtoupper(mb_substr($text, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($text, 1, null, 'UTF-8'),
             'template' => self::fill((string) $args[0], $text),
             'truncate' => self::truncate($text, (int) $args[0]),
+            'urlencode' => rawurlencode($text),
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per sviluppatori, mai stampato in HTML.
             default => throw new \LogicException(sprintf('Expr: text filter "%s" is not implemented.', $name)),
         };
     }
 
     /** Sostituisce {value} nel modello; null se il risultato supererebbe Stringify::MAX_TEXT byte. */
+    /**
+     * Template di un parametro dell'URL: ogni {value} segue "?chiave=" o "&chiave=" (page:ricerca?p_q={value}).
+     * Lì il valore va codificato con urlencode: un & o uno spazio del valore romperebbe la query.
+     */
+    public static function queryTemplate(string $form): bool
+    {
+        $count = substr_count($form, '{value}');
+
+        return $count > 0 && preg_match_all('/[?&][A-Za-z0-9_.~%-]+=\{value\}/', $form) === $count;
+    }
+
     private static function fill(string $form, string $value): ?string
     {
         $count = substr_count($form, '{value}');

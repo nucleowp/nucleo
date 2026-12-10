@@ -12,7 +12,7 @@ defined('ABSPATH') || exit;
  */
 final class UserFields
 {
-    public const FIXED = ['first_name', 'last_name', 'description', 'user_url'];
+    public const FIXED = ['first_name', 'last_name', 'display_name', 'description', 'user_url'];
 
     /** La chiave si può dichiarare in fields di user.register e user.update (controllo al salvataggio). */
     public static function declarable(string $key): bool

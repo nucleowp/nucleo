@@ -18,10 +18,12 @@ use Nucleo\Tokens\TokenResolver;
  */
 final class StyleCompiler
 {
+    /** Limiti delle soglie di settings.containerBreakpoints, in px. */
+    public const CONTAINER_MIN = 120;
+    public const CONTAINER_MAX = 3000;
+
     /** Separa il selettore dalla dichiarazione per le chiavi con selettore (PropertyMap::selector). */
     private const SELECTOR_SEP = "\x1F";
-
-
 
     /** Nessun caricamento di risorse esterne dai valori di style.custom. */
     private const CUSTOM_URL = '/url\s*\(/i';
@@ -38,7 +40,7 @@ final class StyleCompiler
     public function compile(Node $root, string $scope = ''): CssResult
     {
         $entries = [];
-        $this->collect($root, false, $entries);
+        $this->collect($root, null, $entries);
 
         $counts = array_count_values(array_column($entries, 'sig'));
 
@@ -62,27 +64,32 @@ final class StyleCompiler
         }
         $hidden = '';
 
-        foreach ([false, true] as $inContainer) {
-            foreach (array_slice(Breakpoints::KEYS, 1) as $key) {
-                $inner = '';
-                foreach ($rules as $name => $entry) {
-                    if ($entry['container'] !== $inContainer) {
-                        continue;
-                    }
-                    if ($entry['decls'][$key] !== []) {
-                        $inner .= self::rule($name, $entry['decls'][$key]);
-                    }
-                    $inner .= self::customCss($name, $entry['custom'][$key] ?? []);
+        // Media query per breakpoint, poi container query raggruppate per larghezza crescente: ogni container può avere
+        // soglie proprie (settings.containerBreakpoints), crescenti, quindi l'ordine resta mobile-first per ogni regola.
+        foreach (array_slice(Breakpoints::KEYS, 1) as $key) {
+            $inner = '';
+            foreach ($rules as $name => $entry) {
+                if ($entry['container'] === null) {
+                    $inner .= $this->breakpointCss($name, $entry, $key);
                 }
-                if ($inner === '') {
-                    continue;
+            }
+            if ($inner !== '') {
+                $css .= '@media (min-width:' . $this->minWidth($key) . 'px){' . $inner . '}';
+            }
+        }
+        $byWidth = [];
+        foreach (array_slice(Breakpoints::KEYS, 1) as $key) {
+            foreach ($rules as $name => $entry) {
+                if ($entry['container'] !== null) {
+                    $width = $entry['container'][$key] ?? $this->minWidth($key);
+                    $byWidth[$width] = ($byWidth[$width] ?? '') . $this->breakpointCss($name, $entry, $key);
                 }
-
-                $minWidth = $this->breakpoints->minWidths[$key]
-                    // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
-                    ?? throw new \InvalidArgumentException("Missing min-width for breakpoint: $key");
-                $at = $inContainer ? '@container' : '@media';
-                $css .= $at . ' (min-width:' . $minWidth . 'px){' . $inner . '}';
+            }
+        }
+        ksort($byWidth, SORT_NUMERIC);
+        foreach ($byWidth as $width => $inner) {
+            if ($inner !== '') {
+                $css .= '@container (min-width:' . $width . 'px){' . $inner . '}';
             }
         }
 
@@ -164,9 +171,10 @@ final class StyleCompiler
     /**
      * Depth-first, document order. Appends an entry for each node that has declarations.
      *
-     * @param list<array{id:string,sig:string,container:bool,decls:array<string,list<string>>,hide:list<array{0:string,1:?string}>,custom:array<string,array<string,list<string>>>}> $entries
+     * @param list<array{id:string,sig:string,container:?array<string,int>,decls:array<string,list<string>>,hide:list<array{0:string,1:?string}>,custom:array<string,array<string,list<string>>>}> $entries
+     * @param ?array<string,int> $inContainer soglie del container più vicino, null fuori da un container
      */
-    private function collect(Node $node, bool $inContainer, array &$entries): void
+    private function collect(Node $node, ?array $inContainer, array &$entries): void
     {
         $decls = array_fill_keys(Breakpoints::KEYS, []);
         $style = $node->style;
@@ -188,6 +196,7 @@ final class StyleCompiler
         }
 
         $isContainer = ($node->settings['responsiveMode'] ?? null) === 'container';
+        $ownContainer = $isContainer ? $this->containerWidths($node->settings['containerBreakpoints'] ?? null) : null;
         if ($isContainer) {
             $decls['base'][] = 'container-type:inline-size';
         }
@@ -216,7 +225,8 @@ final class StyleCompiler
         }
 
         foreach ($node->children as $child) {
-            $this->collect($child, $inContainer || $isContainer, $entries);
+            // I discendenti misurano il container più vicino: le sue soglie prendono il posto di quelle esterne.
+            $this->collect($child, $ownContainer ?? $inContainer, $entries);
         }
     }
 
@@ -340,22 +350,63 @@ final class StyleCompiler
         return $ranges;
     }
 
-    /** display:none per la classe tra due breakpoint; senza limiti è una regola semplice. */
-    private function hideRule(string $name, string $from, ?string $to, bool $inContainer): string
+    /**
+     * display:none per la classe tra due breakpoint; senza limiti è una regola semplice.
+     * @param ?array<string,int> $inContainer
+     */
+    private function hideRule(string $name, string $from, ?string $to, ?array $inContainer): string
     {
+        $width = fn (string $key): int => $inContainer[$key] ?? $this->minWidth($key);
         $conditions = [];
         if ($from !== 'base') {
-            $conditions[] = '(min-width:' . $this->minWidth($from) . 'px)';
+            $conditions[] = '(min-width:' . $width($from) . 'px)';
         }
         if ($to !== null) {
-            $conditions[] = '(max-width:' . ($this->minWidth($to) - 0.02) . 'px)';
+            $conditions[] = '(max-width:' . ($width($to) - 0.02) . 'px)';
         }
         $rule = self::rule($name, ['display:none!important']);
         if ($conditions === []) {
             return $rule;
         }
 
-        return ($inContainer ? '@container ' : '@media ') . implode(' and ', $conditions) . '{' . $rule . '}';
+        return ($inContainer !== null ? '@container ' : '@media ') . implode(' and ', $conditions) . '{' . $rule . '}';
+    }
+
+    /**
+     * Regole di un breakpoint per una classe: dichiarazioni del nodo, poi le sue regole custom.
+     * @param array{decls:array<string,list<string>>,custom:array<string,array<string,list<string>>>} $entry
+     */
+    private function breakpointCss(string $name, array $entry, string $key): string
+    {
+        $css = $entry['decls'][$key] !== [] ? self::rule($name, $entry['decls'][$key]) : '';
+
+        return $css . self::customCss($name, $entry['custom'][$key] ?? []);
+    }
+
+    /**
+     * Soglie di un container: quelle del sito, sostituite dalle chiavi md, lg, xl di settings.containerBreakpoints
+     * (interi da CONTAINER_MIN a CONTAINER_MAX). Se il risultato non cresce da md a xl valgono quelle del sito.
+     *
+     * @return array<string,int> breakpoint → larghezza minima del container in px
+     */
+    private function containerWidths(mixed $custom): array
+    {
+        $widths = array_slice($this->breakpoints->minWidths, 1, null, true);
+        if (!is_array($custom)) {
+            return $widths;
+        }
+        $merged = $widths;
+        foreach (array_keys($widths) as $key) {
+            $value = $custom[$key] ?? null;
+            if (is_int($value) && $value >= self::CONTAINER_MIN && $value <= self::CONTAINER_MAX) {
+                $merged[$key] = $value;
+            }
+        }
+        $values = array_values($merged);
+        $sorted = $values;
+        sort($sorted, SORT_NUMERIC);
+
+        return $values === $sorted && count(array_unique($values)) === count($values) ? $merged : $widths;
     }
 
     private function minWidth(string $key): int
@@ -435,14 +486,17 @@ final class StyleCompiler
         return $unknown || $resolved === null ? null : (string) preg_replace('/\s+/', ' ', $resolved);
     }
 
-    /** @param array<string,list<string>> $decls */
-    private static function signature(array $decls, bool $inContainer): string
+    /**
+     * @param array<string,list<string>> $decls
+     * @param ?array<string,int> $inContainer
+     */
+    private static function signature(array $decls, ?array $inContainer): string
     {
         $parts = [];
         foreach (Breakpoints::KEYS as $key) {
             $sorted = $decls[$key];
             sort($sorted, SORT_STRING);
-            $context = $key !== 'base' && $inContainer ? 'c' : 'm';
+            $context = $key !== 'base' && $inContainer !== null ? 'c' . ($inContainer[$key] ?? '') : 'm';
             $parts[] = $key . $context . '[' . implode(';', $sorted) . ']';
         }
 

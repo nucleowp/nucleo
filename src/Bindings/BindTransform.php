@@ -72,7 +72,7 @@ final class BindTransform
             $template = self::pluralForm($template, $value);
         }
         if (is_string($template)) {
-            $value = str_replace('{value}', $value, $template);
+            $value = str_replace('{value}', \Nucleo\Expr\Eval\Builtins::queryTemplate($template) ? rawurlencode($value) : $value, $template);
         }
 
         return $value;

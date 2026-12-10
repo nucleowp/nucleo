@@ -7,7 +7,9 @@ namespace Nucleo\Forms;
 defined('ABSPATH') || exit;
 
 use Nucleo\Users\PendingUsers;
+use Nucleo\Users\Registration;
 use Nucleo\Users\RolePolicy;
+use Nucleo\Users\UserActivation;
 use Nucleo\Users\UserFields;
 use WP_Error;
 use WP_User;
@@ -29,8 +31,12 @@ final class UserAuthActions
     /** Registrazioni per IP. */
     public const REGISTER_LIMIT = 5;
     public const REGISTER_WINDOW = 3600;
+    /** Intervallo minimo tra due link di attivazione per lo stesso account. */
+    public const ACTIVATION_RESEND = 600;
     /** Lunghezza minima di una password scelta in un modulo, oltre a minLength del campo. */
     public const MIN_PASSWORD = 8;
+    /** Codice dell'accesso rifiutato dalla condizione allow. */
+    public const DENIED = 'nucleo_user_denied';
 
     /**
      * @param array<string,mixed> $action
@@ -54,6 +60,12 @@ final class UserAuthActions
         // e ne farebbe una sessione con cookie, che wp-login.php rifiuta e che la revoca non chiude.
         $noAppPasswords = static fn (): bool => false;
         add_filter('application_password_is_api_request', $noAppPasswords, PHP_INT_MAX);
+        // allow si valuta dopo la password e dopo l'attesa (PendingUsers, 99): prima del cookie, e chi non conosce
+        // la password non ne vede l'esito.
+        $guard = static fn (mixed $user): mixed => $user instanceof WP_User && !UserActions::allowed($submission, $action, $user)
+            ? new WP_Error(self::DENIED, 'denied')
+            : $user;
+        add_filter('authenticate', $guard, 100);
         try {
             $user = wp_signon([
                 'user_login' => $login,
@@ -62,11 +74,18 @@ final class UserAuthActions
             ], is_ssl());
         } finally {
             remove_filter('application_password_is_api_request', $noAppPasswords, PHP_INT_MAX);
+            remove_filter('authenticate', $guard, 100);
         }
         if ($user instanceof WP_Error) {
             $code = $user->get_error_code();
             if ($code === PendingUsers::ERROR) {
                 return UserActions::fail($labels['pending']);
+            }
+            if ($code === UserActivation::ERROR) {
+                return UserActions::fail($labels['inactive']);
+            }
+            if ($code === self::DENIED) {
+                return UserActions::fail($labels['denied']);
             }
 
             // Stesso messaggio per utente inesistente e password sbagliata. Un altro codice viene da un plugin di
@@ -88,7 +107,7 @@ final class UserAuthActions
     {
         $labels = $submission->config->labels;
         $messages = FormMessages::all();
-        if (!get_option('users_can_register') || is_multisite()) {
+        if (!Registration::open()) {
             return UserActions::fail($labels['registerClosed']);
         }
         if (!UserActions::allow('register|' . $submission->ip, self::REGISTER_LIMIT, self::REGISTER_WINDOW)) {
@@ -103,10 +122,22 @@ final class UserAuthActions
         if ($role === '') {
             return UserActions::internal('role not allowed');
         }
-        // Nessuna password scelta in registrazione: il link di impostazione nella mail prova la casella.
-        if (email_exists($email)) {
-            // Chi risponde come a una riuscita: il titolare dell'account riceve l'avviso.
-            self::notifyOwner($email);
+        // Con la password l'account nasce inattivo: il link della mail di attivazione prova la casella (ADR-014).
+        // Senza, il link di WordPress per impostarla fa la stessa prova.
+        $password = UserActions::secret($submission, $action, 'password');
+        if ($password !== '' && mb_strlen($password) < self::MIN_PASSWORD) {
+            return UserActions::fail($labels['error'], [UserActions::fieldName($action, 'password') => $messages['passwordShort']]);
+        }
+        // Solo pagine del sito: il link finisce nelle mail di attivazione e di approvazione.
+        $loginUrl = is_string($action['loginUrl'] ?? null) ? wp_validate_redirect(FormRest::redirectUrl($action['loginUrl']) ?? '', '') : '';
+        $existing = email_exists($email);
+        if ($existing !== false) {
+            // Risposta come a una riuscita: un account mai attivato riceve un nuovo link, gli altri l'avviso al titolare.
+            if (UserActivation::isInactive((int) $existing)) {
+                self::restartActivation((int) $existing);
+            } else {
+                self::notifyOwner($email);
+            }
 
             return null;
         }
@@ -136,7 +167,7 @@ final class UserAuthActions
         $userId = wp_insert_user(array_merge([
             'user_login' => $login,
             'user_email' => $email,
-            'user_pass' => wp_generate_password(24),
+            'user_pass' => $password !== '' ? $password : wp_generate_password(24),
             'role' => $approval ? '' : $role,
             'display_name' => $name !== '' ? $name : $login,
         ], $fixed));
@@ -145,11 +176,23 @@ final class UserAuthActions
         }
         if ($approval) {
             update_user_meta($userId, PendingUsers::META, $role);
+            // L'approvazione arriva dopo, fuori dal modulo: testi e pagina di accesso si salvano già risolti.
+            update_user_meta($userId, PendingUsers::MAIL_META, [
+                'subject' => $labels['approvedMailSubject'],
+                'body' => $labels['approvedMailBody'],
+                'loginUrl' => $loginUrl,
+            ]);
         }
         if ($meta !== []) {
             self::writeMeta($userId, $meta);
         }
-        wp_new_user_notification($userId, null, 'both');
+        if ($password !== '') {
+            UserActions::allow('activation|' . $userId, 1, self::ACTIVATION_RESEND);
+            UserActivation::start($userId, $labels['activationMailSubject'], $labels['activationMailBody'], $loginUrl ?: home_url('/'));
+            wp_new_user_notification($userId, null, 'admin');
+        } else {
+            wp_new_user_notification($userId, null, 'both');
+        }
 
         return null;
     }
@@ -196,6 +239,22 @@ final class UserAuthActions
         $offered = in_array($chosen, array_filter($roles, 'is_string'), true);
 
         return $offered && RolePolicy::allowed($chosen) ? $chosen : '';
+    }
+
+    /**
+     * Nuova registrazione sull'email di un account mai attivato. Nessuna password inviata vale: chiunque può inviarne
+     * una, e il titolare attiverebbe quella di un altro. La password diventa casuale, il link di attivazione decade
+     * e la casella riceve il link di WordPress per sceglierne una: decide solo chi la legge.
+     * Un invio ogni ACTIVATION_RESEND secondi per account: dentro l'intervallo non cambia nulla.
+     */
+    private static function restartActivation(int $userId): void
+    {
+        if (!UserActions::allow('activation|' . $userId, 1, self::ACTIVATION_RESEND)) {
+            return;
+        }
+        wp_set_password(wp_generate_password(24), $userId);
+        delete_user_meta($userId, UserActivation::META);
+        wp_new_user_notification($userId, null, 'user');
     }
 
     /** Avviso al titolare di un indirizzo già registrato: accesso o recupero password. */
