@@ -29,10 +29,17 @@ final class Preview
      * @param int $postId post del documento: binding, link salvati e lingua come nel salvataggio; 0 senza contesto
      * @param int $contextPostId post su cui riempire gli slot dinamici (es. un prodotto per un layout); 0: slot vuoti
      * @param Persona|null $persona punto di vista: il rendering gira come quel visitatore; gli slot senza contextPostId si riempiono su $postId
+     * @param array{s?:string, page?:int, get?:array<string,string>}|null $request contesto della richiesta (ricerca, pagina, parametri GET)
      * @return array{ok:true,html:string,css:string,errors?:list<array<string,mixed>>}|array{ok:false,error:array<string,mixed>}
      */
-    public static function render(array $doc, bool $markIds = false, int $postId = 0, int $contextPostId = 0, ?Persona $persona = null): array
+    public static function render(array $doc, bool $markIds = false, int $postId = 0, int $contextPostId = 0, ?Persona $persona = null, ?array $request = null): array
     {
+        if ($request !== null) {
+            // Contesto di una richiesta (ricerca, pagina, parametri GET): gli slot si riempiono come sulla pagina pubblica.
+            return self::withRequest($request, static fn (): array => $persona === null
+                ? self::build($doc, $markIds, $postId, $contextPostId, true)
+                : self::render($doc, $markIds, $postId, $contextPostId, $persona));
+        }
         if ($persona === null) {
             return self::build($doc, $markIds, $postId, $contextPostId);
         }
@@ -99,6 +106,42 @@ final class Preview
         }
 
         return ['ok' => true, 'html' => $html, 'css' => $compiled->css];
+    }
+
+    /**
+     * Esegue $run come in una richiesta con quei parametri: $_GET con get, s e paged; con s o page la query principale
+     * diventa quella ricerca o quella pagina. Poi ripristina $_GET, query e post globali.
+     * @param array{s?:string, page?:int, get?:array<string,string>} $request
+     * @template T
+     * @param callable():T $run
+     * @return T
+     */
+    private static function withRequest(array $request, callable $run): mixed
+    {
+        global $wp_query, $wp_the_query, $post;
+        $saved = [$_GET, $wp_query, $wp_the_query, $post];
+        $get = $request['get'] ?? [];
+        $args = ['post_status' => 'publish'];
+        if (isset($request['s'])) {
+            $get['s'] = $request['s'];
+            $args['s'] = $request['s'];
+        }
+        if (isset($request['page'])) {
+            $get['paged'] = (string) $request['page'];
+            $args['paged'] = $request['page'];
+        }
+        $_GET = array_map('wp_slash', $get);
+        if (count($args) > 1) {
+            $query = new \WP_Query($args);
+            $wp_query = $query;
+            $wp_the_query = $query;
+        }
+        try {
+            return $run();
+        } finally {
+            [$_GET, $wp_query, $wp_the_query, $post] = $saved;
+            wp_reset_postdata();
+        }
     }
 
     /**

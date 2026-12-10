@@ -33,6 +33,16 @@ final class DocPreview implements AbilityDefinition
                     'document' => ['type' => 'object', 'description' => 'Nucleo document to compile.'],
                     'postId' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Saved document to compile.'],
                     'contextPostId' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Post whose page fills the dynamic slots, for example a product id from content-list with type "product". Without it the slots stay empty.'],
+                    'query' => [
+                        'type' => 'object',
+                        'additionalProperties' => false,
+                        'description' => 'Request the page is compiled for, as on the public site: s is the search (query.search, nc/search, the main query), page the page number (query.page), get the URL parameters read by param(), prefill "param.<name>" and nc/search with a target. With contextPostId the main query stays on that post.',
+                        'properties' => [
+                            's' => ['type' => 'string', 'maxLength' => 200],
+                            'page' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 1000],
+                            'get' => ['type' => 'object', 'maxProperties' => 20, 'additionalProperties' => ['type' => 'string', 'maxLength' => 200]],
+                        ],
+                    ],
                     'viewAs' => ['type' => 'string', 'pattern' => Persona::PATTERN, 'description' => 'Point of view: "anonymous", "role:<slug>" (a role without data) or "user:<id>" (a test user marked as such). Without it the preview is shown to the requester.'],
                 ],
                 'additionalProperties' => false,
@@ -84,6 +94,14 @@ final class DocPreview implements AbilityDefinition
             return new \WP_Error('invalid_input', __('contextPostId must be the id of an existing post.', 'nucleo'));
         }
 
+        $request = null;
+        if (isset($input['query'])) {
+            $request = self::request($input['query']);
+            if ($request === null) {
+                return new \WP_Error('invalid_input', __('query must be an object with s (text), page (1-1000) and get (up to 20 text parameters with names of letters, digits, _ and -).', 'nucleo'));
+            }
+        }
+
         $persona = null;
         if (isset($input['viewAs'])) {
             $persona = is_string($input['viewAs']) ? Persona::parse($input['viewAs']) : null;
@@ -98,7 +116,7 @@ final class DocPreview implements AbilityDefinition
         }
 
         $doc = is_int($postId) ? $postId : 0;
-        $result = Preview::render($document, false, $doc, $context, $persona);
+        $result = Preview::render($document, false, $doc, $context, $persona, $request);
         if ($persona !== null) {
             AuditLog::record('nucleo/doc-preview', $doc, ($result['ok'] ?? false) === true, 'viewAs ' . $persona->toString());
             $result['viewAs'] = $persona->describe();
@@ -109,10 +127,10 @@ final class DocPreview implements AbilityDefinition
             }
         }
         if (($result['ok'] ?? false) === true) {
-            if (is_int($postId) && $context === 0) {
+            if (is_int($postId) && $context === 0 && $request === null) {
                 $result['previewUrl'] = Preview::signedUrl(Preview::issue($postId, 1800, $persona), $postId);
             } else {
-                // Senza post, o con gli slot riempiti su un altro post: html e css restano nel transient per 30 minuti.
+                // Senza post, con gli slot riempiti su un altro post o con una richiesta: html e css restano nel transient per 30 minuti.
                 $token = Preview::issue(0, 1800, $persona);
                 Preview::store($token, $result['html'], $result['css'], 1800, Preview::lastScripts());
                 $result['previewUrl'] = Preview::signedUrl($token, 0);
@@ -120,6 +138,45 @@ final class DocPreview implements AbilityDefinition
         }
 
         return $result;
+    }
+
+    /**
+     * Contesto della richiesta validato, null se non valido.
+     * @return array{s?:string, page?:int, get?:array<string,string>}|null
+     */
+    private static function request(mixed $raw): ?array
+    {
+        if (!is_array($raw) || array_diff(array_keys($raw), ['s', 'page', 'get']) !== []) {
+            return null;
+        }
+        $request = [];
+        if (isset($raw['s'])) {
+            if (!is_string($raw['s']) || mb_strlen($raw['s']) > 200) {
+                return null;
+            }
+            $request['s'] = sanitize_text_field($raw['s']);
+        }
+        if (isset($raw['page'])) {
+            if (!is_int($raw['page']) || $raw['page'] < 1 || $raw['page'] > 1000) {
+                return null;
+            }
+            $request['page'] = $raw['page'];
+        }
+        if (isset($raw['get'])) {
+            if (!is_array($raw['get']) || count($raw['get']) > 20) {
+                return null;
+            }
+            $get = [];
+            foreach ($raw['get'] as $name => $value) {
+                if (!is_string($name) || preg_match('/\A[A-Za-z0-9_-]{1,40}\z/', $name) !== 1 || !is_string($value) || mb_strlen($value) > 200) {
+                    return null;
+                }
+                $get[$name] = $value;
+            }
+            $request['get'] = $get;
+        }
+
+        return $request;
     }
 
     public function permitted(array $input): bool
