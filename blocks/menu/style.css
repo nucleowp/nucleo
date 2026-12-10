@@ -26,6 +26,77 @@
   display: none;
 }
 
+/* Voce corrente nascosta (nc/menu, hideCurrent). */
+.nc-menu--hide-current .nc-menu__item:has(> .nc-menu__link.is-current) {
+  display: none;
+}
+
+/* Frecce di nc/menu con linkArrows: come le frecce mobili, ma a ogni larghezza e in ogni orientamento. */
+.nc-menu--link-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.nc-menu--link-arrows > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+  content: "";
+  flex: none;
+  width: var(--nc-menu-arrow-size, 0.5rem);
+  height: var(--nc-menu-arrow-size, 0.5rem);
+  margin-left: auto;
+  border-top: 2px solid var(--nc-menu-arrow-color, currentColor);
+  border-right: 2px solid var(--nc-menu-arrow-color, currentColor);
+  transform: rotate(45deg);
+}
+
+/* linkArrows con "arrow": il carattere → al posto della chevron; arrowSize è la dimensione del carattere. */
+.nc-menu--link-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+  position: relative;
+  box-sizing: border-box;
+  padding-right: calc(var(--nc-menu-arrow-size, 1em) + 0.75rem);
+}
+
+.nc-menu--link-arrows.nc-menu--arrow-symbol > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+  content: "\2192";
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  transform: translateY(-50%);
+  font-size: var(--nc-menu-arrow-size, 1em);
+  line-height: 1;
+  color: var(--nc-menu-arrow-color, currentColor);
+}
+
+/* linkArrows con il nome di un'icona: lo svg in .nc-menu__arrow al posto della chevron; arrowSize è il lato. */
+.nc-menu--link-arrows.nc-menu--arrow-icon > .nc-menu__list > .nc-menu__item > .nc-menu__link {
+  position: relative;
+  box-sizing: border-box;
+  padding-right: calc(var(--nc-menu-arrow-size, 1em) + 0.75rem);
+}
+
+.nc-menu--link-arrows.nc-menu--arrow-icon > .nc-menu__list > .nc-menu__item > .nc-menu__link::after {
+  content: none;
+}
+
+.nc-menu--link-arrows.nc-menu--arrow-icon > .nc-menu__list > .nc-menu__item > .nc-menu__link > .nc-menu__arrow {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: flex;
+  width: var(--nc-menu-arrow-size, 1em);
+  height: var(--nc-menu-arrow-size, 1em);
+  color: var(--nc-menu-arrow-color, currentColor);
+  transform: translateY(-50%);
+}
+
+.nc-menu--link-arrows.nc-menu--arrow-icon > .nc-menu__list > .nc-menu__item > .nc-menu__link > .nc-menu__arrow svg {
+  width: 100%;
+  height: 100%;
+}
+
 /* Contenuto di nc/menu-extra: visibile solo dentro il pannello mobile (regole sotto i breakpoint). */
 .nc-menu__extra {
   display: none;

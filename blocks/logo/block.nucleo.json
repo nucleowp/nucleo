@@ -7,6 +7,9 @@
   "aiHints": "Use it only once, usually in the header.",
   "content": {},
   "settings": {},
+  "parts": {
+    "img": " img"
+  },
   "supports": {
     "style": ["size", "spacing", "motion"],
     "responsive": true,

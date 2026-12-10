@@ -135,6 +135,14 @@
 	content: counter(nc-group, decimal);
 }
 
+/* groupNumbering marker: nessun numero, la legend ha solo il ::before vuoto; la part number ci disegna un segno. */
+:where(.nc-native-form[data-numbering="marker"]) .nc-native-form__group > legend::before {
+	content: "";
+	display: inline-block;
+	flex: none;
+	margin-inline-end: 0.5em;
+}
+
 /* Con --nc-form-legend-line la legend è una riga: il testo, poi una linea di quel colore fino al bordo. */
 .nc-native-form legend {
 	display: flex;
@@ -155,6 +163,18 @@
 	height: 1px;
 	margin-inline-start: 0.75rem;
 	background: var(--nc-form-legend-line, transparent);
+}
+
+/* legendLayout block: la legend di gruppi e passaggi va a capo a tutta larghezza; il contenuto che segue inizia sotto. */
+.nc-native-form--legend-block .nc-native-form__group > legend,
+.nc-native-form--legend-block .nc-native-form__step > legend {
+	float: left;
+	width: 100%;
+}
+
+.nc-native-form--legend-block .nc-native-form__group > legend + *,
+.nc-native-form--legend-block .nc-native-form__step > legend + * {
+	clear: left;
 }
 
 .nc-native-form__field,
@@ -351,6 +371,40 @@
 	mask: var(--nc-form-select-icon) center / contain no-repeat;
 }
 
+/* Etichetta dei pulsanti in uno span: lo script ne cambia il testo senza toccare l'icona. Part buttonLabel. */
+.nc-native-form__button-label {
+	vertical-align: baseline;
+}
+
+/* Icona di un pulsante (submitIcon, nextIcon, backIcon) prima o dopo l'etichetta, secondo buttonIconPosition. */
+.nc-native-form__button-icon {
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	vertical-align: -0.125em;
+}
+
+.nc-native-form__button-icon:first-child {
+	margin-inline: 0 0.4em;
+}
+
+.nc-native-form__button-icon:last-child {
+	margin-inline: 0.4em 0;
+}
+
+/* nextIcon e backIcon: stesse misure dell'icona di invio; parts nextIcon e backIcon per stilarle a parte. */
+.nc-native-form__next-icon,
+.nc-native-form__back-icon {
+	flex: none;
+}
+
+.nc-native-form__button-icon svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	fill: currentColor;
+}
+
 /* Icona dentro il pulsante di invio (settings.submitIcon). */
 .nc-native-form__submit-icon {
 	display: inline-block;
@@ -446,6 +500,33 @@
 	display: flex;
 	flex-direction: column;
 	gap: 0.35rem;
+}
+
+/* layout inline: campi e pulsanti su una riga che va a capo se non c'è spazio, allineati in basso. La nav non cresce. */
+.nc-native-form--inline,
+.nc-native-form--inline .nc-native-form__step,
+.nc-native-form--inline .nc-native-form__group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 1rem;
+}
+
+.nc-native-form--inline .nc-native-form__step[hidden] {
+	display: none;
+}
+
+.nc-native-form--inline .nc-native-form__step,
+.nc-native-form--inline .nc-native-form__group {
+	flex: 1 1 auto;
+}
+
+.nc-native-form--inline .nc-native-form__field {
+	flex: 1 1 12rem;
+}
+
+.nc-native-form--inline .nc-native-form__nav {
+	flex: 0 0 auto;
 }
 
 /* Pulsanti del modulo, incluso l'invio: gruppo buttons. */
@@ -545,8 +626,9 @@
 	height: 100%;
 }
 
-.nc-native-form__control-wrap > input,
-.nc-native-form__control-wrap > textarea {
+/* Stessi :not della regola dei controlli: senza, il padding di base vince e il testo finisce sotto l'icona. */
+.nc-native-form .nc-native-form__control-wrap > input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.nc-native-form .nc-native-form__control-wrap > textarea {
 	padding-inline-start: 2.2rem;
 }
 

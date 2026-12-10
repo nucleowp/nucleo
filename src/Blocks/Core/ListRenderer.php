@@ -18,7 +18,9 @@ final class ListRenderer implements Renderer
         $icon = is_string($icon) ? $icon : '';
 
         $items = $node->content['items'] ?? [];
-        $class = htmlspecialchars(trim($ctx->classes($node)), ENT_QUOTES, 'UTF-8');
+        // marker "dot": pallino decorativo (part dot) al posto del marcatore del browser.
+        $dot = ($node->settings['marker'] ?? 'default') === 'dot' ? ' nc-list--dot' : '';
+        $class = htmlspecialchars(trim($ctx->classes($node) . $dot), ENT_QUOTES, 'UTF-8');
 
         $html = '<ul class="' . $class . '">';
         if (is_array($items)) {

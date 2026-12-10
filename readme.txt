@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.7
+Stable tag: 0.6.8
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,15 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.8 =
+
+* New: Keyed parts style a single element. In the native form, field:<name> styles one field and group:<key> one group.
+* New: The native form has icons on the Next and Back buttons, with a choice of icon position. It also has fields and buttons on one row, legends that wrap as a block, a decorative mark before groups and new styleable parts.
+* New: Icons in the search button and field, and in the calendar links.
+* New: The menu can show the arrow after links at every width and hide the item of the current page.
+* New: A decorative dot in lists. New styleable parts for logo, slider, text and collection.
+* Fixed: In the native form, the text of a field with an icon no longer runs under the icon.
 
 = 0.6.7 =
 

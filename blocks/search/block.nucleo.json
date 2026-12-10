@@ -4,7 +4,7 @@
   "title": "Search form",
   "category": "navigation",
   "description": "Site search form. Shows the current query in the results. Dynamic.",
-  "aiHints": "Place it in the header or menu. One search per page. content.label is the field label (settings.hideLabel keeps it for screen readers only), content.buttonLabel the button text, content.placeholder the hint inside the field. Style group controls (controlBackground, controlColor, controlBorder, controlRadius, controlPadding, controlFocus) styles the field; group buttons (buttonBackground, buttonColor, buttonBorder, buttonRadius, buttonPadding) styles the button. Its parts for style.parts are label, input and button, for example style.parts.label.fontWeight 600.",
+  "aiHints": "Place it in the header or menu. One search per page. content.label is the field label (settings.hideLabel keeps it for screen readers only), content.buttonLabel the button text, content.placeholder the hint inside the field. Style group controls (controlBackground, controlColor, controlBorder, controlRadius, controlPadding, controlFocus) styles the field; group buttons (buttonBackground, buttonColor, buttonBorder, buttonRadius, buttonPadding) styles the button. Its parts for style.parts are label, input, button, buttonIcon, inputIcon and control, for example style.parts.label.fontWeight 600. settings.buttonIcon and settings.inputIcon take the name of an icon (built-in or added with nucleo-icons-set); settings.buttonIconOnly keeps the button text for screen readers only when the button has an icon.",
   "content": {
     "label": { "type": "string", "translatable": true, "default": "Search" },
     "buttonLabel": { "type": "string", "translatable": true, "default": "Search" },
@@ -12,7 +12,20 @@
   },
   "settings": {
     "hideLabel": { "type": "boolean", "default": false },
-    "target": { "type": "string" }
+    "target": { "type": "string" },
+    "buttonIcon": {
+      "type": "string",
+      "description": "Nome di un'icona (nc/icon) nel pulsante, prima del testo. Vuoto nessuna icona."
+    },
+    "buttonIconOnly": {
+      "type": "boolean",
+      "default": false,
+      "description": "Con un'icona nel pulsante il testo resta solo per i lettori di schermo. Senza icona il testo resta sempre visibile."
+    },
+    "inputIcon": {
+      "type": "string",
+      "description": "Nome di un'icona (nc/icon) a sinistra nel campo. Vuoto nessuna icona."
+    }
   },
   "supports": {
     "style": ["typography", "color", "spacing", "size", "controls", "buttons", "motion"],
@@ -23,7 +36,10 @@
   "parts": {
     "label": " .nc-search__label",
     "input": " .nc-search__field",
-    "button": " .nc-search__button"
+    "button": " .nc-search__button",
+    "buttonIcon": " .nc-search__button-icon",
+    "inputIcon": " .nc-search__input-icon",
+    "control": " .nc-search__control"
   },
   "children": false,
   "parents": null,

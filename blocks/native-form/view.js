@@ -497,11 +497,21 @@
 		const conditional = Array.from(form.querySelectorAll('[data-nc-when]'));
 		const nav = form.querySelector('.nc-native-form__nav');
 		const back = form.querySelector('[data-action="back"]');
-		const backDefault = back ? back.textContent : '';
+		// Il testo del pulsante sta nello span .nc-native-form__button-label se c'è (con l'icona accanto), altrimenti nel pulsante.
+		const buttonText = (button) => {
+			const span = button.querySelector('.nc-native-form__button-label');
+			return span ? span.textContent : button.textContent;
+		};
+		const setButtonText = (button, text) => {
+			const span = button.querySelector('.nc-native-form__button-label');
+			if (span) span.textContent = text;
+			else button.textContent = text;
+		};
+		const backDefault = back ? buttonText(back) : '';
 		const counter = form.querySelector('.nc-native-form__counter');
 		// Testo di Indietro: quello del passo o del codice, altrimenti backLabel.
 		const setBackLabel = (label) => {
-			if (back) back.textContent = label || backDefault;
+			if (back) setButtonText(back, label || backDefault);
 		};
 		const next = form.querySelector('[data-action="next"]');
 		const submit = form.querySelector('button[type="submit"]');
@@ -509,7 +519,7 @@
 			error: form.getAttribute('data-error-label') || '',
 			sendCode: form.getAttribute('data-send-label') || '',
 			verify: form.getAttribute('data-verify-label') || '',
-			next: next ? next.textContent : '',
+			next: next ? buttonText(next) : '',
 		};
 		const otp = form.querySelector('.nc-native-form__otp');
 		const otpInput = form.querySelector('input[name="_nc_code"]');
@@ -640,7 +650,7 @@
 
 		// Etichetta di Avanti secondo l'azione del passo corrente.
 		function syncNext() {
-			if (next) next.textContent = api.nextLabel(phaseNow(), labels);
+			if (next) setButtonText(next, api.nextLabel(phaseNow(), labels));
 		}
 
 		// Barra dei passaggi per la fase: il passaggio, il codice o la fine.

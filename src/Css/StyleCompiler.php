@@ -184,13 +184,14 @@ final class StyleCompiler
         }
         $this->addDeclarations($style, null, $decls);
 
-        // Le parti: solo quelle dichiarate per il tipo di blocco; il selettore della parte entra nelle dichiarazioni.
+        // Le parti: solo quelle dichiarate per il tipo di blocco (anche con chiave, vedi KeyedParts); il selettore della parte entra nelle dichiarazioni.
         $partSelectors = $this->parts[$node->type] ?? [];
         $partStyles = $node->style['parts'] ?? [];
         if (is_array($partStyles)) {
             foreach ($partStyles as $part => $partStyle) {
-                if (is_array($partStyle) && isset($partSelectors[$part])) {
-                    $this->addDeclarations($partStyle, $partSelectors[$part], $decls);
+                $partSelector = KeyedParts::resolve($partSelectors, (string) $part);
+                if (is_array($partStyle) && $partSelector !== null) {
+                    $this->addDeclarations($partStyle, $partSelector, $decls);
                 }
             }
         }

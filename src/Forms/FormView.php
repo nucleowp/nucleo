@@ -116,10 +116,19 @@ final class FormView
         $submitSvg = $config->submitIcon !== '' ? IconRenderer::svg($config->submitIcon) : '';
         $errorSvg = $config->errorIcon !== '' ? IconRenderer::svg($config->errorIcon) : '';
         $selectSvg = $config->selectIcon !== '' ? IconRenderer::svg($config->selectIcon) : '';
+        $nextSvg = $config->nextIcon !== '' ? IconRenderer::svg($config->nextIcon) : '';
+        $backSvg = $config->backIcon !== '' ? IconRenderer::svg($config->backIcon) : '';
+        $iconEnd = $config->buttonIconPosition === 'end';
         $rootClass = 'nc-native-form ' . $class;
         $rootStyle = '';
         if ($config->checks === 'custom') {
             $rootClass .= ' nc-native-form--custom-checks';
+        }
+        if ($config->legendLayout === 'block') {
+            $rootClass .= ' nc-native-form--legend-block';
+        }
+        if ($config->layout === 'inline') {
+            $rootClass .= ' nc-native-form--inline';
         }
         if ($errorSvg !== '') {
             $rootClass .= ' nc-native-form--error-icon';
@@ -130,8 +139,7 @@ final class FormView
             $rootStyle .= '--nc-form-select-icon:url("data:image/svg+xml,' . rawurlencode(self::standaloneSvg($selectSvg)) . '");';
         }
         $styleAttr = $rootStyle === '' ? '' : ' style="' . esc_attr($rootStyle) . '"';
-        $submitIcon = $submitSvg === '' ? '' : '<span class="nc-native-form__submit-icon" aria-hidden="true">' . $submitSvg . '</span>';
-        $submit = '<button type="submit" class="nc-native-form__submit">' . $submitIcon . esc_html($labels['submit']) . '</button>';
+        $submit = '<button type="submit" class="nc-native-form__submit">' . self::buttonContent('submit', $labels['submit'], $submitSvg, $iconEnd) . '</button>';
 
         // Il controllo del browser non sostituisce quello dello script: i messaggi sono nel modulo.
         $html = '<form class="' . esc_attr(trim($rootClass)) . '" method="post" novalidate'
@@ -183,8 +191,8 @@ final class FormView
             $html .= '<div class="nc-native-form__nav">'
                 . '<button type="button" class="nc-native-form__back" data-action="back"'
                 . ($labels['codeBack'] === '' ? '' : ' data-code-label="' . esc_attr($labels['codeBack']) . '"')
-                . ' hidden>' . esc_html($labels['back']) . '</button>'
-                . '<button type="button" class="nc-native-form__next" data-action="next" hidden>' . esc_html($labels['next']) . '</button>'
+                . ' hidden>' . self::buttonContent('back', $labels['back'], $backSvg, $iconEnd) . '</button>'
+                . '<button type="button" class="nc-native-form__next" data-action="next" hidden>' . self::buttonContent('next', $labels['next'], $nextSvg, $iconEnd) . '</button>'
                 . $submit
                 . '</div>';
         } else {
@@ -392,6 +400,20 @@ final class FormView
             . esc_html($title) . '</li>';
     }
 
+    /**
+     * Etichetta di un pulsante in uno span, con l'icona prima o dopo (buttonIconPosition). Senza icona solo lo span.
+     */
+    private static function buttonContent(string $kind, string $label, string $svg, bool $iconEnd): string
+    {
+        $text = '<span class="nc-native-form__button-label">' . esc_html($label) . '</span>';
+        if ($svg === '') {
+            return $text;
+        }
+        $icon = '<span class="nc-native-form__button-icon nc-native-form__' . $kind . '-icon" aria-hidden="true">' . $svg . '</span>';
+
+        return $iconEnd ? $text . $icon : $icon . $text;
+    }
+
     private static function step(int $index, ?string $title, string $text, bool $hidden, string $fields, string $back = ''): string
     {
         $legend = $title === null ? '' : '<legend>' . esc_html($title) . '</legend>';
@@ -416,12 +438,17 @@ final class FormView
         $inner = '';
         // groupAnchor: id del fieldset dato dal primo campo del gruppo che lo ha.
         $anchor = '';
+        // Posizione del gruppo nel passo, da 1: data-group del fieldset quando il gruppo non ha ancora un anchor.
+        $position = 0;
         foreach ($fields as $field) {
             if ($field['group'] !== $open) {
-                $html .= $open === '' ? $inner : self::fieldGroup($open, $inner, $anchor);
+                $html .= $open === '' ? $inner : self::fieldGroup($open, $inner, $anchor, $position);
                 $inner = '';
                 $open = $field['group'];
                 $anchor = '';
+                if ($open !== '') {
+                    $position++;
+                }
             }
             if ($anchor === '' && is_string($field['groupAnchor'] ?? null)) {
                 $anchor = $field['groupAnchor'];
@@ -429,14 +456,18 @@ final class FormView
             $inner .= self::field($field, $node, $labels, $fill);
         }
 
-        return $html . ($open === '' ? $inner : self::fieldGroup($open, $inner, $anchor));
+        return $html . ($open === '' ? $inner : self::fieldGroup($open, $inner, $anchor, $position));
     }
 
-    private static function fieldGroup(string $group, string $fields, string $anchor): string
+    /**
+     * data-group: l'anchor se c'è, altrimenti la posizione del gruppo nel passo (da 1). Serve alla part group:*.
+     */
+    private static function fieldGroup(string $group, string $fields, string $anchor, int $position): string
     {
         $id = $anchor !== '' ? ' id="' . esc_attr($anchor) . '"' : '';
+        $key = $anchor !== '' ? $anchor : (string) $position;
 
-        return '<fieldset class="nc-native-form__group"' . $id . '><legend>' . esc_html($group) . '</legend>' . $fields . '</fieldset>';
+        return '<fieldset class="nc-native-form__group"' . $id . ' data-group="' . esc_attr($key) . '"><legend>' . esc_html($group) . '</legend>' . $fields . '</fieldset>';
     }
 
     /**

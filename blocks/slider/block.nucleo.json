@@ -36,6 +36,12 @@
     "strategy": "visible"
   },
   "semantics": {},
+  "parts": {
+    "track": " .nc-slider__track",
+    "slide": " .nc-slider__slide",
+    "controls": " .nc-slider__controls",
+    "dots": " .nc-slider__dots"
+  },
   "renderer": "Nucleo\\Blocks\\Core\\SliderRenderer",
   "migrations": {}
 }

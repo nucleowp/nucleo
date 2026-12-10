@@ -166,9 +166,37 @@
     },
     "groupNumbering": {
       "type": "string",
-      "enum": ["none", "letters", "numbers", "letters-box", "numbers-box"],
+      "enum": ["none", "letters", "numbers", "letters-box", "numbers-box", "marker"],
       "default": "none",
-      "description": "Numera le legend dei gruppi di campi: none, letters (A., B.), numbers (1., 2.). letters-box e numbers-box mettono la lettera o la cifra in un riquadro, senza punto (stili numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight)."
+      "description": "Numera le legend dei gruppi di campi: none, letters (A., B.), numbers (1., 2.). letters-box e numbers-box mettono la lettera o la cifra in un riquadro, senza punto (stili numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight). marker non scrive numeri: la legend ha solo un segno (part number, con ::before) da disegnare con gli stili."
+    },
+    "nextIcon": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante Avanti. Vuoto nessuna icona."
+    },
+    "backIcon": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante Indietro. Vuoto nessuna icona."
+    },
+    "buttonIconPosition": {
+      "type": "string",
+      "enum": ["start", "end"],
+      "default": "start",
+      "description": "Dove va l'icona dei pulsanti (submitIcon, nextIcon, backIcon): start prima dell'etichetta, end dopo."
+    },
+    "legendLayout": {
+      "type": "string",
+      "enum": ["border", "block"],
+      "default": "border",
+      "description": "Stile delle legend di gruppi e passaggi: border come oggi, block va a capo come blocco a tutta larghezza."
+    },
+    "layout": {
+      "type": "string",
+      "enum": ["stack", "inline"],
+      "default": "stack",
+      "description": "Disposizione: stack campi uno sotto l'altro (default), inline campi e pulsanti su una riga, che va a capo se non c'è spazio. Pensato per i moduli di un solo passaggio."
     },
     "submitIcon": {
       "type": "string",
@@ -238,6 +266,7 @@
     "groupLegend": " .nc-native-form__group > legend",
     "choiceLegend": " .nc-native-form__choice > legend",
     "number": " .nc-native-form__group > legend::before",
+    "marker": " .nc-native-form__group > legend::before",
     "legendLine": " legend::after",
     "mark": " .nc-native-form__mark",
     "optional": " .nc-native-form__optional",
@@ -259,6 +288,14 @@
     "back": " .nc-native-form__back",
     "next": " .nc-native-form__next",
     "submitIcon": " .nc-native-form__submit-icon",
+    "buttonIcon": " .nc-native-form__button-icon",
+    "buttonLabel": " .nc-native-form__button-label",
+    "nextIcon": " .nc-native-form__next-icon",
+    "backIcon": " .nc-native-form__back-icon",
+    "noteText": " .nc-native-form__note-text",
+    "otp": " .nc-native-form__otp",
+    "field:*": " .nc-native-form__field[data-field=\"{key}\"]",
+    "group:*": " .nc-native-form__group[data-group=\"{key}\"]",
     "message": " .nc-native-form__message",
     "messageError": " .nc-native-form__message--error",
     "messageSuccess": " .nc-native-form__message--done",

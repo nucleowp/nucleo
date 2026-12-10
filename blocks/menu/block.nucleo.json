@@ -17,7 +17,9 @@
     "breakpoint": { "type": "string", "enum": ["md", "lg", "xl"], "default": "md" },
     "panelSide": { "type": "string", "enum": ["left", "right"], "default": "left" },
     "mobileArrows": { "type": "boolean", "default": false },
-    "mobileArrowIcon": { "type": "string", "default": "chevron" }
+    "mobileArrowIcon": { "type": "string", "default": "chevron" },
+    "linkArrows": { "type": "boolean", "default": false, "description": "Shows an arrow after top-level links at every width and orientation, not only in the mobile panel. Uses the same icon as mobileArrowIcon." },
+    "hideCurrent": { "type": "boolean", "default": false, "description": "Hides the current menu item (the link with is-current)." }
   },
   "supports": {
     "style": ["typography", "color", "spacing", "layout", "border", "motion", "menu"],

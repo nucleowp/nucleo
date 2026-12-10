@@ -86,7 +86,7 @@ final class NativeFormRenderer implements Renderer, NodeValidator
                 'bad_anchor',
             );
         }
-        foreach (['submitIcon', 'errorIcon', 'selectIcon'] as $key) {
+        foreach (['submitIcon', 'nextIcon', 'backIcon', 'errorIcon', 'selectIcon'] as $key) {
             if (array_key_exists($key, $settings) && !self::isIconName($settings[$key])) {
                 $errors[] = $this->error(
                     "$path/settings/$key",

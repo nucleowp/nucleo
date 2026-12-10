@@ -15,6 +15,7 @@ use Nucleo\Compiler\DocumentService;
 use Nucleo\Compiler\ExprScopes;
 use Nucleo\Compiler\LinkRefs;
 use Nucleo\Css\Breakpoints;
+use Nucleo\Css\KeyedParts;
 use Nucleo\Css\Motion;
 use Nucleo\Css\CustomRules;
 use Nucleo\Css\PropertyMap;
@@ -688,7 +689,7 @@ final class DocumentValidator
         foreach ($parts as $name => $partStyle) {
             $name = (string) $name;
             $partAt = "$base/$name";
-            if (!in_array($name, $declared, true)) {
+            if (KeyedParts::resolve($manifest->parts, $name) === null) {
                 $errors[] = new ValidationError(
                     $partAt,
                     sprintf(/* translators: %s: part name */ __('part not declared in the block: %s', 'nucleo'), $name),

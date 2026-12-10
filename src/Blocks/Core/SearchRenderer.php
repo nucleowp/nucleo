@@ -23,6 +23,9 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             'placeholder' => self::text($node->content['placeholder'] ?? null, ''),
             'hideLabel' => ($node->settings['hideLabel'] ?? false) === true,
             'target' => self::text($node->settings['target'] ?? null, ''),
+            'buttonIcon' => self::text($node->settings['buttonIcon'] ?? null, ''),
+            'buttonIconOnly' => ($node->settings['buttonIconOnly'] ?? false) === true,
+            'inputIcon' => self::text($node->settings['inputIcon'] ?? null, ''),
         ], '');
     }
 
@@ -35,6 +38,8 @@ final class SearchRenderer implements Renderer, DynamicRenderer
         $placeholder = is_string($data['placeholder'] ?? null) ? $data['placeholder'] : '';
         $labelClass = ($data['hideLabel'] ?? false) === true ? 'nc-search__label screen-reader-text' : 'nc-search__label';
         $id = wp_unique_id('nc-search-');
+        $buttonIcon = self::iconSpan('nc-search__button-icon', is_string($data['buttonIcon'] ?? null) ? $data['buttonIcon'] : '');
+        $inputIcon = self::iconSpan('nc-search__input-icon', is_string($data['inputIcon'] ?? null) ? $data['inputIcon'] : '');
 
         // Target valido: il form resta sulla pagina corrente e il campo ha il nome del parametro della collezione.
         $target = is_string($data['target'] ?? null) ? $data['target'] : '';
@@ -53,13 +58,30 @@ final class SearchRenderer implements Renderer, DynamicRenderer
         // Ricerca del sito: il campo lingua di WPML (se presente) tiene la ricerca nella lingua corrente.
         $languageField = $targeted ? '' : (string) \Nucleo\Support\Optional::call('Nucleo\\Integrations\\Wpml\\Api', 'searchLanguageField');
 
+        // Con un'icona il testo del pulsante resta solo per i lettori di schermo se buttonIconOnly; senza icona e' sempre visibile.
+        $buttonText = esc_html($button);
+        if ($buttonIcon !== '' && ($data['buttonIconOnly'] ?? false) === true) {
+            $buttonText = '<span class="nc-search__button-text screen-reader-text">' . $buttonText . '</span>';
+        }
+
+        $input = '<input class="nc-search__field" type="search" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"'
+            . ($placeholder !== '' ? ' placeholder="' . esc_attr($placeholder) . '"' : '') . '>';
+        $field = $inputIcon !== '' ? '<span class="nc-search__control">' . $inputIcon . $input . '</span>' : $input;
+
         return '<form role="search" method="get"' . $action . $targetAttr . ' class="' . esc_attr($class) . '">'
             . '<label class="' . $labelClass . '" for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'
-            . '<input class="nc-search__field" type="search" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"'
-            . ($placeholder !== '' ? ' placeholder="' . esc_attr($placeholder) . '"' : '') . '>'
-            . '<button class="nc-search__button" type="submit">' . esc_html($button) . '</button>'
+            . $field
+            . '<button class="nc-search__button" type="submit">' . $buttonIcon . $buttonText . '</button>'
             . $languageField
             . '</form>';
+    }
+
+    /** Span decorativo con lo svg dell'icona; vuoto se il nome non è un'icona nota. */
+    private static function iconSpan(string $class, string $name): string
+    {
+        $svg = $name !== '' ? IconRenderer::svg($name) : '';
+
+        return $svg !== '' ? '<span class="' . $class . '" aria-hidden="true">' . $svg . '</span>' : '';
     }
 
     private static function text(mixed $value, string $default): string

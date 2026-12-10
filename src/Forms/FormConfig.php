@@ -42,7 +42,13 @@ final class FormConfig
     private const PREFILL_TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'number', 'date', 'select', 'radio', 'checkbox'];
     private const CONTEXT_FROM = ['post.id', 'post.title', 'post.url'];
     private const ACTION_TYPES = ['otp', 'save', 'email', 'webhook', 'create-post', 'component', ...UserActions::TYPES];
-    private const NUMBERINGS = ['none', 'letters', 'numbers', 'letters-box', 'numbers-box'];
+    private const NUMBERINGS = ['none', 'letters', 'numbers', 'letters-box', 'numbers-box', 'marker'];
+    /** Posizione dell'icona dei pulsanti: prima (start) o dopo (end) l'etichetta. */
+    private const BUTTON_ICON_POSITIONS = ['start', 'end'];
+    /** Stile delle legend dei gruppi e dei passaggi: bordo (border) o a capo come blocco (block). */
+    private const LEGEND_LAYOUTS = ['border', 'block'];
+    /** Disposizione del modulo: a colonna (stack) o campi e pulsanti su una riga (inline). */
+    private const LAYOUTS = ['stack', 'inline'];
     /** Chiave in content => chiave in labels. */
     private const LABEL_KEYS = [
         'submitLabel' => 'submit',
@@ -103,6 +109,11 @@ final class FormConfig
      * @param int $resendAfter settings.resendAfter: secondi prima di un nuovo invio del codice, 0..600
      * @param string $validateOn settings.validateOn: submit o blur
      * @param int $otpDailyLimit settings.otpDailyLimit: codici al giorno per indirizzo su questo modulo, 0 nessun tetto
+     * @param string $nextIcon settings.nextIcon: nome di un'icona nel pulsante Avanti; '' se assente
+     * @param string $backIcon settings.backIcon: nome di un'icona nel pulsante Indietro; '' se assente
+     * @param string $buttonIconPosition settings.buttonIconPosition: start o end
+     * @param string $legendLayout settings.legendLayout: border o block
+     * @param string $layout settings.layout: stack o inline
      */
     public function __construct(
         public readonly string $node,
@@ -123,6 +134,11 @@ final class FormConfig
         public readonly int $resendAfter = 0,
         public readonly string $validateOn = 'submit',
         public readonly int $otpDailyLimit = 0,
+        public readonly string $nextIcon = '',
+        public readonly string $backIcon = '',
+        public readonly string $buttonIconPosition = 'start',
+        public readonly string $legendLayout = 'border',
+        public readonly string $layout = 'stack',
     ) {
     }
 
@@ -151,6 +167,11 @@ final class FormConfig
             self::resendAfter($settings['resendAfter'] ?? null),
             self::validateOn($settings['validateOn'] ?? null),
             self::otpDailyLimit($settings['otpDailyLimit'] ?? null),
+            self::iconName($settings['nextIcon'] ?? null),
+            self::iconName($settings['backIcon'] ?? null),
+            self::choice($settings['buttonIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, 'start'),
+            self::choice($settings['legendLayout'] ?? null, self::LEGEND_LAYOUTS, 'border'),
+            self::choice($settings['layout'] ?? null, self::LAYOUTS, 'stack'),
         );
     }
 
@@ -183,6 +204,11 @@ final class FormConfig
             self::resendAfter($data['resendAfter'] ?? null),
             self::validateOn($data['validateOn'] ?? null),
             self::otpDailyLimit($data['otpDailyLimit'] ?? null),
+            self::iconName($data['nextIcon'] ?? null),
+            self::iconName($data['backIcon'] ?? null),
+            self::choice($data['buttonIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, 'start'),
+            self::choice($data['legendLayout'] ?? null, self::LEGEND_LAYOUTS, 'border'),
+            self::choice($data['layout'] ?? null, self::LAYOUTS, 'stack'),
         );
     }
 
@@ -234,6 +260,21 @@ final class FormConfig
         }
         if ($this->otpDailyLimit > 0) {
             $data['otpDailyLimit'] = $this->otpDailyLimit;
+        }
+        if ($this->nextIcon !== '') {
+            $data['nextIcon'] = $this->nextIcon;
+        }
+        if ($this->backIcon !== '') {
+            $data['backIcon'] = $this->backIcon;
+        }
+        if ($this->buttonIconPosition !== 'start') {
+            $data['buttonIconPosition'] = $this->buttonIconPosition;
+        }
+        if ($this->legendLayout !== 'border') {
+            $data['legendLayout'] = $this->legendLayout;
+        }
+        if ($this->layout !== 'stack') {
+            $data['layout'] = $this->layout;
         }
 
         return $data;
@@ -388,6 +429,15 @@ final class FormConfig
     private static function validateOn(mixed $raw): string
     {
         return $raw === 'blur' ? 'blur' : 'submit';
+    }
+
+    /**
+     * Valore dell'elenco se è ammesso, altrimenti il default.
+     * @param list<string> $allowed
+     */
+    private static function choice(mixed $raw, array $allowed, string $default): string
+    {
+        return is_string($raw) && in_array($raw, $allowed, true) ? $raw : $default;
     }
 
     /** Segmentato solo per radio e checkboxes, altrimenti ''. */

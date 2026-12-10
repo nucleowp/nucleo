@@ -25,3 +25,18 @@
   outline: 2px solid var(--nc-color-accent);
   outline-offset: 2px;
 }
+
+/* icon: icona in ogni link, prima o dopo il testo (iconPosition). Part icon: per esempio un cerchio con width, height, background e borderRadius. */
+.nc-calendar__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.nc-calendar__icon svg {
+  width: 100%;
+  height: 100%;
+}

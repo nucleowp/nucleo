@@ -9,7 +9,8 @@
     "items": { "type": "array", "translatable": true, "items": { "type": "string" }, "required": true }
   },
   "settings": {
-    "icon": { "type": "string" }
+    "icon": { "type": "string" },
+    "marker": { "type": "string", "enum": ["default", "dot"], "default": "default", "description": "Marcatore delle voci senza icona: default quello del browser, dot un pallino decorativo stilabile con la part dot (width, height, background, borderRadius, top, left)." }
   },
   "supports": {
     "style": ["typography", "color", "spacing", "motion"],
@@ -18,6 +19,7 @@
   },
   "parts": {
     "item": " li",
+    "dot": " li::before",
     "icon": " li > svg",
     "marker": " li::marker"
   },

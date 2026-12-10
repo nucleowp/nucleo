@@ -127,6 +127,8 @@
     "bind": []
   },
   "parts": {
+    "items": " .nc-collection__items",
+    "item": " .nc-collection__item",
     "filter": " .nc-collection__filter",
     "search": " .nc-collection__search",
     "header": " .nc-collection__header",

@@ -256,6 +256,11 @@
   list-style: none;
 }
 
+/* Le voci non allargano la griglia oltre la colonna (testi lunghi, immagini). Part item per stilarle. */
+.nc-collection__item {
+  min-width: 0;
+}
+
 .nc-collection[data-view="grid"] .nc-collection__items {
   /* resultsColumns fissa il numero di colonne, anche per breakpoint; senza, le colonne si adattano alla larghezza. */
   grid-template-columns: var(--nc-collection-columns, repeat(auto-fill, minmax(16rem, 1fr)));

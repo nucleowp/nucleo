@@ -26,6 +26,8 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
     {
         $class = trim($ctx->classes($node));
         $services = $this->services($node);
+        $icon = self::text($node->settings['icon'] ?? null);
+        $iconEnd = ($node->settings['iconPosition'] ?? 'start') === 'end';
         $content = [];
         $binds = [];
         foreach (self::FIELDS as $key) {
@@ -46,10 +48,12 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
                 'services' => $services,
                 'content' => $content,
                 'binds' => $binds,
+                'icon' => $icon,
+                'iconEnd' => $iconEnd,
             ], '');
         }
 
-        return $this->build($class, $services, $content);
+        return $this->build($class, $services, $content, $icon, $iconEnd);
     }
 
     public function renderSlot(array $data): string
@@ -67,14 +71,20 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
             static fn (mixed $s): bool => is_string($s) && in_array($s, self::SERVICES, true),
         ));
 
-        return $this->build(is_string($data['class'] ?? null) ? $data['class'] : '', $services, $content);
+        return $this->build(
+            is_string($data['class'] ?? null) ? $data['class'] : '',
+            $services,
+            $content,
+            is_string($data['icon'] ?? null) ? $data['icon'] : '',
+            ($data['iconEnd'] ?? false) === true,
+        );
     }
 
     /**
      * @param list<string> $services
      * @param array<mixed> $content
      */
-    private function build(string $class, array $services, array $content): string
+    private function build(string $class, array $services, array $content, string $icon, bool $iconEnd): string
     {
         $tz = wp_timezone();
         $title = self::text($content['title'] ?? null);
@@ -94,13 +104,14 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
         $description = self::text($content['description'] ?? null);
         $url = self::text($content['url'] ?? null);
         $details = implode("\n", array_filter([$description, $url], static fn (string $v): bool => $v !== ''));
+        $iconHtml = self::iconSpan($icon);
 
         $links = '';
         foreach ($services as $service) {
             $links .= match ($service) {
-                'google' => $this->webLink('google', self::label($content, 'googleLabel', __('Google Calendar', 'nucleo')), $this->googleUrl($title, $details, $location, $startAt, $endAt, $allDay)),
-                'outlook' => $this->webLink('outlook', self::label($content, 'outlookLabel', __('Outlook', 'nucleo')), $this->outlookUrl($title, $details, $location, $startAt, $endAt, $allDay)),
-                default => $this->icsLink($title, self::label($content, 'icsLabel', __('Apple Calendar (.ics)', 'nucleo')), self::ics($title, $details, $location, $startAt, $endAt, $allDay)),
+                'google' => $this->webLink('google', self::label($content, 'googleLabel', __('Google Calendar', 'nucleo')), $this->googleUrl($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
+                'outlook' => $this->webLink('outlook', self::label($content, 'outlookLabel', __('Outlook', 'nucleo')), $this->outlookUrl($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
+                default => $this->icsLink($title, self::label($content, 'icsLabel', __('Apple Calendar (.ics)', 'nucleo')), self::ics($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
             };
         }
 
@@ -121,18 +132,32 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
         return $services;
     }
 
-    private function webLink(string $service, string $label, string $href): string
+    private function webLink(string $service, string $label, string $href, string $icon, bool $iconEnd): string
     {
-        return '<a class="nc-calendar__link nc-calendar__link--' . $service . '" href="' . esc_url($href) . '" target="_blank" rel="noopener">' . esc_html($label) . '</a>';
+        return '<a class="nc-calendar__link nc-calendar__link--' . $service . '" href="' . esc_url($href) . '" target="_blank" rel="noopener">' . self::linkText($label, $icon, $iconEnd) . '</a>';
     }
 
-    private function icsLink(string $title, string $label, string $ics): string
+    private function icsLink(string $title, string $label, string $ics, string $icon, bool $iconEnd): string
     {
         $href = 'data:text/calendar;charset=utf-8,' . rawurlencode($ics);
         $name = sanitize_title($title);
         $file = ($name !== '' ? $name : 'event') . '.ics';
 
-        return '<a class="nc-calendar__link nc-calendar__link--ics" href="' . esc_attr($href) . '" download="' . esc_attr($file) . '">' . esc_html($label) . '</a>';
+        return '<a class="nc-calendar__link nc-calendar__link--ics" href="' . esc_attr($href) . '" download="' . esc_attr($file) . '">' . self::linkText($label, $icon, $iconEnd) . '</a>';
+    }
+
+    /** Span decorativo con lo svg dell'icona; vuoto se il nome non è un'icona nota. */
+    private static function iconSpan(string $name): string
+    {
+        $svg = $name !== '' ? IconRenderer::svg($name) : '';
+
+        return $svg !== '' ? '<span class="nc-calendar__icon" aria-hidden="true">' . $svg . '</span>' : '';
+    }
+
+    /** Testo del link con l'icona prima o dopo; senza icona resta il solo testo. */
+    private static function linkText(string $label, string $icon, bool $iconEnd): string
+    {
+        return $iconEnd ? esc_html($label) . $icon : $icon . esc_html($label);
     }
 
     private function googleUrl(string $title, string $details, string $location, DateTimeImmutable $start, DateTimeImmutable $end, bool $allDay): string

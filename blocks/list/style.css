@@ -22,3 +22,26 @@
   margin-top: 0.2em;
   color: var(--nc-color-primary);
 }
+
+/* marker "dot": pallino decorativo al posto del marcatore; misura, colore e posizione dalla part dot. */
+.nc-list--dot {
+  padding-left: 0;
+}
+
+.nc-list--dot > li:not(:has(> svg)) {
+  position: relative;
+  padding-left: 1.25em;
+  list-style: none;
+}
+
+.nc-list--dot > li:not(:has(> svg))::before {
+  content: "";
+  position: absolute;
+  top: 0.75em;
+  left: 0;
+  width: 0.4em;
+  height: 0.4em;
+  border-radius: 50%;
+  background: currentColor;
+  transform: translateY(-50%);
+}

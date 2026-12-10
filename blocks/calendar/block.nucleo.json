@@ -4,7 +4,7 @@
   "title": "Add to calendar",
   "category": "action",
   "description": "Links that add an event to Google Calendar, Outlook or an .ics file.",
-  "aiHints": "Start and end accept Y-m-d for all-day events, Y-m-d H:i, Y-m-d\\TH:i (seconds optional), ISO 8601 with offset or a unix timestamp; without offset the site timezone applies, and without end the event lasts one hour (one day when all-day).",
+  "aiHints": "Start and end accept Y-m-d for all-day events, Y-m-d H:i, Y-m-d\\TH:i (seconds optional), ISO 8601 with offset or a unix timestamp; without offset the site timezone applies, and without end the event lasts one hour (one day when all-day). settings.icon takes the name of an icon (built-in or added with nucleo-icons-set) shown in every link; settings.iconPosition start (default) or end sets its side. Style part icon sets the icon.",
   "content": {
     "title": { "type": "string", "translatable": true, "required": true },
     "start": { "type": "string", "required": true },
@@ -21,6 +21,16 @@
       "type": "array",
       "items": { "type": "string", "enum": ["google", "outlook", "ics"] },
       "default": ["google", "ics"]
+    },
+    "icon": {
+      "type": "string",
+      "description": "Nome di un'icona (nc/icon) in ogni link. Vuoto nessuna icona."
+    },
+    "iconPosition": {
+      "type": "string",
+      "enum": ["start", "end"],
+      "default": "start",
+      "description": "Icona prima (start) o dopo (end) il testo del link."
     }
   },
   "supports": {
@@ -30,7 +40,8 @@
     "bind": ["content.title", "content.start", "content.end", "content.location", "content.description", "content.url"]
   },
   "parts": {
-    "link": " .nc-calendar__link"
+    "link": " .nc-calendar__link",
+    "icon": " .nc-calendar__icon"
   },
   "children": false,
   "parents": null,
