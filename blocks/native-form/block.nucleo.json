@@ -38,6 +38,8 @@
     "activationMailBody": { "type": "string", "translatable": true, "description": "user.register con password: corpo della mail di attivazione, testo semplice; {link} e {site} diventano il link e il nome del sito." },
     "approvedMailSubject": { "type": "string", "translatable": true, "description": "user.register con approval: oggetto della mail di approvazione." },
     "approvedMailBody": { "type": "string", "translatable": true, "description": "user.register con approval: corpo della mail di approvazione; {link} diventa loginUrl dell'azione o la pagina di accesso di WordPress." },
+    "existingMailSubject": { "type": "string", "translatable": true, "description": "user.register su un indirizzo già registrato: oggetto dell'avviso al titolare. Segnaposto {site}, {login}, {lostpassword}, {user.*}." },
+    "existingMailBody": { "type": "string", "translatable": true, "description": "user.register su un indirizzo già registrato: corpo dell'avviso al titolare, testo semplice. {site} è il nome del sito, {login} la pagina di accesso, {lostpassword} il recupero password." },
     "loginBlockedMessage": { "type": "string", "translatable": true, "description": "user.login: testo quando un plugin di sicurezza (2FA, blocco tentativi) ferma l'accesso dal modulo." },
     "registerClosedMessage": { "type": "string", "translatable": true, "description": "user.register: testo quando il sito non accetta registrazioni." },
     "deniedMessage": { "type": "string", "translatable": true, "description": "user.login, user.update: testo quando la condizione allow rifiuta l'utente." }

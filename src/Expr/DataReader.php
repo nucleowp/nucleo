@@ -33,4 +33,7 @@ interface DataReader
 
     /** Ora corrente nel fuso del sito (today e now). */
     public function now(): \DateTimeImmutable;
+
+    /** Parametro GET della richiesta corrente, ripulito; null se manca o è vuoto. */
+    public function param(string $name): ?string;
 }

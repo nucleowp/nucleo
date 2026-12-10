@@ -37,7 +37,7 @@ final class UserActivation
 
     /**
      * Nuovo token per $userId (sostituisce quello precedente), salvato in hash con scadenza e $redirect; invia la mail.
-     * $subject e $body sono testi semplici; nel corpo {link} diventa il link di attivazione e {site} il nome del sito.
+     * $subject e $body sono testi semplici risolti con MailText; nel corpo {link} diventa il link di attivazione.
      * False se l'utente non esiste o l'invio fallisce.
      */
     public static function start(int $userId, string $subject, string $body, string $redirect): bool
@@ -58,9 +58,9 @@ final class UserActivation
             ['user' => $userId, 'key' => $token],
             rest_url('nucleo/v1' . self::ROUTE),
         );
-        $message = strtr($body, ['{link}' => $link, '{site}' => get_bloginfo('name')]);
+        $message = MailText::render($body, $userId, ['link' => $link]);
 
-        return DevMail::send($user->user_email, $subject, $message, ['Content-Type: text/plain; charset=UTF-8']);
+        return DevMail::send($user->user_email, MailText::render($subject, $userId), $message, ['Content-Type: text/plain; charset=UTF-8']);
     }
 
     public static function isInactive(int $userId): bool

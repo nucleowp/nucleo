@@ -161,6 +161,7 @@ final class Signatures
         return match ($kind) {
             'text' => $arg instanceof Literal && is_string($arg->value),
             'number' => $arg instanceof Literal && is_int($arg->value) && $arg->value >= 1,
+            'int' => $arg instanceof Literal && is_int($arg->value),
             'map' => $arg instanceof MapExpr && self::onlyLiterals($arg),
             default => false,
         };
@@ -183,6 +184,7 @@ final class Signatures
         return match ($kind) {
             'text' => $name === 'date' ? 'a format string in quotes' : 'a quoted text',
             'number' => 'a whole number from 1',
+            'int' => 'a whole number',
             'map' => 'a map with literal values',
             default => 'a literal ' . $kind,
         };
@@ -212,6 +214,7 @@ final class Signatures
     {
         return match (substr($spec, 8)) {
             'number' => '10',
+            'int' => '0',
             'map' => "{'a': 'A'}",
             default => "'text'",
         };

@@ -91,6 +91,22 @@ final class WpDataReader implements DataReader
         return current_datetime();
     }
 
+    public function param(string $name): ?string
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- lettura di un parametro dell'URL, nessuna azione.
+        if (!isset($_GET[$name]) || !is_string($_GET[$name])) {
+            return null;
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- come sopra.
+        $value = sanitize_text_field(wp_unslash($_GET[$name]));
+        if ($value === '') {
+            return null;
+        }
+        self::noPageCache();
+
+        return mb_substr($value, 0, 200, 'UTF-8');
+    }
+
     private function authorRoot(): ?Entity
     {
         if ($this->ctx->postId === null) {
@@ -487,11 +503,11 @@ final class WpDataReader implements DataReader
             'name' => get_bloginfo('name'),
             'description' => get_bloginfo('description'),
             'url' => home_url('/'),
-            'login_url' => $this->stringOrNull(wp_login_url()),
+            'login_url' => $this->stringOrNull(\Nucleo\Users\UserPages::url('login') ?? wp_login_url()),
             'logout_url' => $this->logoutUrl(),
             // Con la registrazione chiusa il link non esiste: null, non un URL di registrazione inutile.
             'register_url' => get_option('users_can_register') ? $this->stringOrNull(wp_registration_url()) : null,
-            'lost_password_url' => $this->stringOrNull(wp_lostpassword_url()),
+            'lost_password_url' => $this->stringOrNull(\Nucleo\Users\UserPages::url('lostPassword') ?? wp_lostpassword_url()),
             default => null,
         };
     }
@@ -693,7 +709,7 @@ final class WpDataReader implements DataReader
         }
         self::noPageCache();
 
-        return $this->stringOrNull(wp_logout_url());
+        return $this->stringOrNull(\Nucleo\Users\UserPages::logoutUrl());
     }
 
     /** Il dato di chi guarda non va nella cache di pagina condivisa. */

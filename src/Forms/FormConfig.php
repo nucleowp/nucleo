@@ -73,6 +73,8 @@ final class FormConfig
         'activationMailBody' => 'activationMailBody',
         'approvedMailSubject' => 'approvedMailSubject',
         'approvedMailBody' => 'approvedMailBody',
+        'existingMailSubject' => 'existingMailSubject',
+        'existingMailBody' => 'existingMailBody',
         'pendingMessage' => 'pending',
         'loginBlockedMessage' => 'loginBlocked',
         'deniedMessage' => 'denied',
@@ -509,6 +511,10 @@ final class FormConfig
             'loginBlocked' => __('This account cannot sign in from this form. Sign in from the site login page.', 'nucleo'),
             'registerClosed' => __('Registration is closed on this site.', 'nucleo'),
             'denied' => __('Your account cannot use this form.', 'nucleo'),
+            /* translators: {site}, {login} and {lostpassword} stay as they are: they become the site name, the login page and the password reset page. */
+            'existingMailSubject' => __('A registration was attempted with your email address', 'nucleo'),
+            /* translators: {site}, {login} and {lostpassword} stay as they are: they become the site name, the login page and the password reset page. */
+            'existingMailBody' => __('Someone tried to register on {site} with your email address. If it was you, log in at {login} or reset your password at {lostpassword}. If it was not you, ignore this message.', 'nucleo'),
         ];
         foreach (self::LABEL_KEYS as $contentKey => $key) {
             $value = trim(self::str($source[$fromContent ? $contentKey : $key] ?? null));

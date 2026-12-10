@@ -6,11 +6,13 @@ namespace Nucleo\Forms;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Users\MailText;
 use Nucleo\Users\PendingUsers;
 use Nucleo\Users\Registration;
 use Nucleo\Users\RolePolicy;
 use Nucleo\Users\UserActivation;
 use Nucleo\Users\UserFields;
+use Nucleo\Users\UserPages;
 use WP_Error;
 use WP_User;
 
@@ -136,7 +138,7 @@ final class UserAuthActions
             if (UserActivation::isInactive((int) $existing)) {
                 self::restartActivation((int) $existing);
             } else {
-                self::notifyOwner($email);
+                self::notifyOwner($submission, (int) $existing, $email);
             }
 
             return null;
@@ -178,8 +180,8 @@ final class UserAuthActions
             update_user_meta($userId, PendingUsers::META, $role);
             // L'approvazione arriva dopo, fuori dal modulo: testi e pagina di accesso si salvano già risolti.
             update_user_meta($userId, PendingUsers::MAIL_META, [
-                'subject' => $labels['approvedMailSubject'],
-                'body' => $labels['approvedMailBody'],
+                'subject' => $submission->fill($labels['approvedMailSubject']),
+                'body' => $submission->fill($labels['approvedMailBody']),
                 'loginUrl' => $loginUrl,
             ]);
         }
@@ -188,7 +190,12 @@ final class UserAuthActions
         }
         if ($password !== '') {
             UserActions::allow('activation|' . $userId, 1, self::ACTIVATION_RESEND);
-            UserActivation::start($userId, $labels['activationMailSubject'], $labels['activationMailBody'], $loginUrl ?: home_url('/'));
+            UserActivation::start(
+                $userId,
+                $submission->fill($labels['activationMailSubject']),
+                $submission->fill($labels['activationMailBody']),
+                $loginUrl ?: (UserPages::url('login') ?? home_url('/')),
+            );
             wp_new_user_notification($userId, null, 'admin');
         } else {
             wp_new_user_notification($userId, null, 'both');
@@ -257,17 +264,13 @@ final class UserAuthActions
         wp_new_user_notification($userId, null, 'user');
     }
 
-    /** Avviso al titolare di un indirizzo già registrato: accesso o recupero password. */
-    private static function notifyOwner(string $email): void
+    /** Avviso al titolare di un indirizzo già registrato: accesso o recupero password, testi dal modulo. */
+    private static function notifyOwner(FormSubmission $submission, int $userId, string $email): void
     {
-        $body = sprintf(
-            /* translators: 1: site name, 2: login URL, 3: password reset URL */
-            __('Someone tried to register on %1$s with your email address. If it was you, log in at %2$s or reset your password at %3$s. If it was not you, ignore this message.', 'nucleo'),
-            get_bloginfo('name'),
-            wp_login_url(),
-            wp_lostpassword_url(),
-        );
-        DevMail::send($email, __('A registration was attempted with your email address', 'nucleo'), $body, ['Content-Type: text/plain; charset=UTF-8']);
+        $labels = $submission->config->labels;
+        $subject = MailText::render($submission->fill($labels['existingMailSubject']), $userId);
+        $body = MailText::render($submission->fill($labels['existingMailBody']), $userId);
+        DevMail::send($email, $subject, $body, ['Content-Type: text/plain; charset=UTF-8']);
     }
 
     /** Login dalla parte locale dell'email, con -2, -3… se occupato o non valido. */

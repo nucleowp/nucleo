@@ -71,8 +71,9 @@ final class PendingUsers
         delete_user_meta($userId, self::MAIL_META);
         $link = is_string($mail['loginUrl'] ?? null) && $mail['loginUrl'] !== '' ? $mail['loginUrl'] : wp_login_url();
         $subject = is_string($mail['subject'] ?? null) && $mail['subject'] !== '' ? $mail['subject'] : __('Your account has been approved', 'nucleo');
+        $subject = MailText::render($subject, $userId);
         $body = is_string($mail['body'] ?? null) && $mail['body'] !== ''
-            ? strtr($mail['body'], ['{link}' => $link, '{site}' => get_bloginfo('name')])
+            ? MailText::render($mail['body'], $userId, ['link' => $link])
             : sprintf(
                 /* translators: %s: login page URL */
                 __("Your account has been approved. You can now log in here: %s", 'nucleo'),

@@ -25,6 +25,11 @@ final class LinkTargets
         if ($ref['kind'] === 'home') {
             return ['url' => home_url('/'), 'dep' => null];
         }
+        if ($ref['kind'] === 'archive') {
+            $url = post_type_exists($ref['type']) && is_post_type_viewable($ref['type']) ? get_post_type_archive_link($ref['type']) : false;
+
+            return is_string($url) ? ['url' => $url, 'dep' => null] : null;
+        }
         if ($ref['kind'] === 'media') {
             $id = ContentRefs::attachmentByFile($ref['slug']);
             $url = $id === null ? false : wp_get_attachment_url($id);

@@ -321,6 +321,12 @@ final class Codec
             if ($node->name === 'refs') {
                 self::refs($node->args[0], self::at($path, 'args') . '[0]');
             }
+            if ($node->name === 'param') {
+                $arg = $node->args[0];
+                if (!$arg instanceof Literal || !is_string($arg->value) || preg_match('/^[a-z0-9_-]{1,40}$/', $arg->value) !== 1) {
+                    self::fail(self::at($path, 'args') . '[0]', "argument of 'param' must be a literal name: lowercase letters, digits, _ and -");
+                }
+            }
         } elseif ($node instanceof Filter) {
             // Il soggetto è il primo parametro della firma: gli argomenti del filtro sono i successivi.
             $params = array_slice(Library::FILTERS[$node->name]['args'], 1);
@@ -333,6 +339,13 @@ final class Codec
                 $arg = $node->args[0];
                 if (!$arg instanceof Literal || !is_int($arg->value) || $arg->value < 1) {
                     self::fail($where, "argument of filter 'truncate' must be an int >= 1");
+                }
+            }
+            if ($node->name === 'slice') {
+                foreach ($node->args as $i => $arg) {
+                    if (!$arg instanceof Literal || !is_int($arg->value)) {
+                        self::fail(self::at($path, 'args') . "[$i]", "arguments of filter 'slice' must be integers");
+                    }
                 }
             }
         }

@@ -6,9 +6,11 @@ namespace Nucleo\Compiler;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Expr\Wp\Destination;
+
 /**
  * Riferimenti interni nei campi link: "home", "page:<slug>", "post:<slug>", "<post-type>:<slug>",
- * "term:<tassonomia>/<slug>", con "#ancora" facoltativa, e "media:<file>" per un file della Libreria media. Il documento salvato conserva il simbolo;
+ * "term:<tassonomia>/<slug>", "archive:<post-type>" per l'archivio di un tipo, con "#ancora" facoltativa, e "media:<file>" per un file della Libreria media. Il documento salvato conserva il simbolo;
  * resolve() lo sostituisce con l'URL prima della validazione e della compilazione.
  * Funzioni pure: il lookup su WordPress arriva come callable.
  */
@@ -23,7 +25,7 @@ final class LinkRefs
     /** Schemi di URL e nomi riservati: non sono riferimenti interni. */
     private const RESERVED = [
         'http', 'https', 'mailto', 'tel', 'sms', 'ftp', 'file', 'data',
-        'javascript', 'vbscript', 'section', 'menu', 'media', 'author', 'term',
+        'javascript', 'vbscript', 'section', 'menu', 'media', 'author', 'term', 'archive',
     ];
 
     private const TYPE = '[a-z0-9_-]{1,20}';
@@ -32,8 +34,8 @@ final class LinkRefs
     private const QUERY = '[A-Za-z0-9_.~%+-]+(?:=[A-Za-z0-9_.~%+-]*)?(?:&[A-Za-z0-9_.~%+-]+(?:=[A-Za-z0-9_.~%+-]*)?)*';
 
     /**
-     * @return array{kind:'home'|'post'|'term',type:string,slug:string,fragment:string,query:string}|null
-     *         type: tipo di post ("page", "post", ...) o tassonomia; vuoto per home. query: parametri dopo "?", senza "?".
+     * @return array{kind:'home'|'post'|'term'|'archive',type:string,slug:string,fragment:string,query:string}|null
+     *         type: tipo di post ("page", "post", ...) o tassonomia; vuoto per home. slug vuoto per archive. query: parametri dopo "?", senza "?".
      *         null se il valore non è un riferimento.
      */
     public static function parse(string $value): ?array
@@ -57,6 +59,10 @@ final class LinkRefs
 
         if (preg_match('/^term:(' . self::TYPE . ')[\/:](' . self::SEGMENT . ')$/D', $base, $m) === 1) {
             return ['kind' => 'term', 'type' => $m[1], 'slug' => $m[2], 'fragment' => $fragment, 'query' => $query];
+        }
+
+        if (preg_match('/^archive:(' . self::TYPE . ')$/D', $base, $m) === 1) {
+            return ['kind' => 'archive', 'type' => $m[1], 'slug' => '', 'fragment' => $fragment, 'query' => $query];
         }
 
         $post = '/^(' . self::TYPE . '):(' . self::SEGMENT . '(?:\/' . self::SEGMENT . ')*)$/D';
@@ -158,6 +164,19 @@ final class LinkRefs
 
         if (isset($node['settings']) && is_array($node['settings'])) {
             $node['settings'] = self::resolveTree($node['settings'], $id, $lookup, $deps, $missing, $paths);
+        }
+
+        // Il fallback di un bind con destinazione URL è un link come gli altri: si risolve al salvataggio.
+        if (isset($node['bind']) && is_array($node['bind'])) {
+            foreach ($node['bind'] as $path => $spec) {
+                if (
+                    is_string($path) && is_array($spec) && is_string($spec['fallback'] ?? null)
+                    && (self::parse($spec['fallback']) ?? self::parseMedia($spec['fallback'])) !== null
+                    && Destination::for($path)->escape === 'url'
+                ) {
+                    $node['bind'][$path]['fallback'] = self::resolveValue($spec['fallback'], $id, $lookup, $deps, $missing, $paths);
+                }
+            }
         }
 
         if (isset($node['children']) && is_array($node['children'])) {

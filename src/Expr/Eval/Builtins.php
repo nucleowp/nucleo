@@ -36,8 +36,20 @@ final class Builtins
             'join' => self::joinTexts($args[0], self::literal($args[1] ?? ', '), $r),
             'first' => self::firstItem($args[0]),
             'meta' => self::meta($args[0], self::literal($args[1]), $r),
+            'param' => self::param($args[0], $r),
             default => self::refsTo($args[0], array_slice($args, 1), $r),
         };
+    }
+
+    /** param('nome'): il parametro GET della richiesta; il nome è lettera minuscola, cifra, '_' o '-', fino a 40 caratteri. */
+    private static function param(mixed $name, DataReader $r): ?string
+    {
+        if (!is_string($name) || preg_match('/^[a-z0-9_-]{1,40}$/', $name) !== 1) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per sviluppatori, mai stampato in HTML.
+            throw new \LogicException('Expr: "param" takes a name of 1 to 40 lowercase letters, digits, "_" or "-".');
+        }
+
+        return $r->param($name);
     }
 
     /** @param list<mixed> $args argomenti senza il soggetto */
@@ -58,7 +70,7 @@ final class Builtins
         // L'ultimo ramo è default: i nomi sono già stati controllati contro Library::FILTERS.
         return match ($name) {
             'date' => self::date($subject, $args),
-            'lower', 'upper', 'capitalize', 'template', 'truncate', 'urlencode' => self::textFilter($name, $subject, $args, $r),
+            'lower', 'upper', 'capitalize', 'template', 'truncate', 'slice', 'urlencode' => self::textFilter($name, $subject, $args, $r),
             'map' => self::map($subject, $args[0], $r),
             'plural' => self::plural($subject, $args),
             default => self::blank($subject) ? self::literal($args[0]) : $subject,
@@ -284,6 +296,7 @@ final class Builtins
             'capitalize' => mb_strtoupper(mb_substr($text, 0, 1, 'UTF-8'), 'UTF-8') . mb_substr($text, 1, null, 'UTF-8'),
             'template' => self::fill((string) $args[0], $text),
             'truncate' => self::truncate($text, (int) $args[0]),
+            'slice' => mb_substr($text, (int) $args[0], isset($args[1]) ? (int) $args[1] : null, 'UTF-8'),
             'urlencode' => rawurlencode($text),
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per sviluppatori, mai stampato in HTML.
             default => throw new \LogicException(sprintf('Expr: text filter "%s" is not implemented.', $name)),

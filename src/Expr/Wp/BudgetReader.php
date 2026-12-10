@@ -60,6 +60,13 @@ final class BudgetReader implements DataReader
         return $this->inner->now();
     }
 
+    public function param(string $name): ?string
+    {
+        $this->tick();
+
+        return $this->inner->param($name);
+    }
+
     private function tick(): void
     {
         ++$this->calls;

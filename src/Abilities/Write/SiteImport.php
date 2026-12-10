@@ -109,7 +109,8 @@ final class SiteImport implements AbilityDefinition
                 ],
             ],
             'meta' => [
-                'annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => true],
+                // Non idempotente per WordPress: distruttiva e idempotente vorrebbe il metodo DELETE, e la CLI chiama in POST (#244).
+                'annotations' => ['readonly' => false, 'destructive' => true, 'idempotent' => false],
             ],
         ];
     }

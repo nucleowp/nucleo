@@ -101,7 +101,9 @@ final class WpExprService implements ExprService
         }
 
         $plan = ReadPlanner::plan($node, $built);
-        $constant = $plan->isConstant();
+        $ast = Codec::toArray($node);
+        // param() legge la richiesta corrente: mai valutata al salvataggio, come site.logout_url
+        $constant = $plan->isConstant() && !self::readsParam($ast);
         $value = null;
         if ($constant) {
             // espressione senza letture: nessuna radice, nessuna keyword, nessun refs()
@@ -130,12 +132,17 @@ final class WpExprService implements ExprService
                 {
                     return current_datetime();
                 }
+
+                public function param(string $name): ?string
+                {
+                    return null;
+                }
             });
         }
 
         return new CompiledExpr(
             $source,
-            Codec::toArray($node),
+            $ast,
             $type->name(),
             $plan->cost,
             Deps::fromPlan($plan),
@@ -143,6 +150,21 @@ final class WpExprService implements ExprService
             $value,
             !$constant && self::pageOnly($plan),
         );
+    }
+
+    /** @param array<string,mixed> $ast */
+    private static function readsParam(array $ast): bool
+    {
+        if (($ast['k'] ?? null) === 'call' && ($ast['name'] ?? null) === 'param') {
+            return true;
+        }
+        foreach ($ast as $value) {
+            if (is_array($value) && self::readsParam($value)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** Radici che su una pagina leggono la pagina stessa (anche i campi di ACF, Meta Box, JetEngine) o il sito: vedi CompiledExpr::pageOnly. */

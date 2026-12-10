@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.3
+Stable tag: 0.6.4
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,16 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.4 =
+
+* New: archive:<type> references work wherever a link works (settings.href, links in text, templates and bind fallbacks), not only in menus.
+* New: The slice:start,length filter extracts part of a text, for example the initial of a name.
+* New: The param('<name>') function reads a URL parameter of the request, for example the result of an account activation.
+* New: The users.pages setting of nucleo/settings-set sets the login page, the password recovery page and the page after logout. site.login_url, site.lost_password_url, site.logout_url and the email links use it.
+* New: user.register emails accept {user.*}, {field:<name>}, {login} and {lostpassword}. The notice for an email already registered also has its own texts in the form.
+* Fixed: Pushing from the CLI failed with error 405 on site-import; css-optimize-off and js-optimize-off answer POST again too.
+* Fixed: A fallback such as page:ricerca in a link computed by a bind gave an empty link. Without a fallback, an empty bind uses the value written in the node.
 
 = 0.6.3 =
 

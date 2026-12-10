@@ -28,6 +28,7 @@ final class Library
         'first' => ['args' => ['list<T>'], 'returns' => 'T'],
         'refs' => ['args' => ['literal:text', 'ref?'], 'returns' => 'list<ref>'],
         'meta' => ['args' => ['any', 'literal:text'], 'returns' => 'any'],
+        'param' => ['args' => ['literal:text'], 'returns' => 'text'],
     ];
 
     /** Il soggetto del filtro è il primo elemento di args. @var array<string,array{args:list<string>,returns:string}> */
@@ -38,6 +39,7 @@ final class Library
         'capitalize' => ['args' => ['text'], 'returns' => 'text'],
         'map' => ['args' => ['any', 'literal:map'], 'returns' => 'text'],
         'plural' => ['args' => ['number', 'literal:text', 'literal:text', 'literal:text?'], 'returns' => 'text'],
+        'slice' => ['args' => ['text', 'literal:int', 'literal:int?'], 'returns' => 'text'],
         'template' => ['args' => ['text', 'literal:text'], 'returns' => 'text'],
         'truncate' => ['args' => ['text', 'literal:number'], 'returns' => 'text'],
         'urlencode' => ['args' => ['text'], 'returns' => 'text'],

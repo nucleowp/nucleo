@@ -94,6 +94,16 @@ final class GuardedReader implements DataReader
         return $this->inner->now();
     }
 
+    public function param(string $name): ?string
+    {
+        if (self::isProtected($name)) {
+            return null;
+        }
+        $this->tick();
+
+        return $this->inner->param($name);
+    }
+
     private function tick(): void
     {
         ++$this->calls;

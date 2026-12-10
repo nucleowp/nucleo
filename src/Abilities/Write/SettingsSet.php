@@ -10,6 +10,7 @@ use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Abilities\Read\SettingsGet;
 use Nucleo\Forms\Captcha;
 use Nucleo\Users\Registration;
+use Nucleo\Users\UserPages;
 
 /** nucleo/settings-set: salva le impostazioni di Nucleo in modo parziale, validando tutto prima di scrivere. */
 final class SettingsSet implements AbilityDefinition
@@ -77,6 +78,16 @@ final class SettingsSet implements AbilityDefinition
                                 'type' => 'object',
                                 'properties' => [
                                     'registration' => ['type' => 'string', 'enum' => Registration::MODES, 'description' => 'Where user.register of the native forms creates accounts: "wordpress" only when WordPress allows registrations (users_can_register), "form" also when it does not. wp-login.php?action=register always follows the WordPress option.'],
+                                    'pages' => [
+                                        'type' => 'object',
+                                        'description' => 'Pages of the user actions. afterLogout is the page the logout goes to when the request has no redirect_to. Each value is a link reference (page:<slug>, home, archive:…) or a site URL; empty string removes it. Keys left out are kept.',
+                                        'properties' => [
+                                            'login' => ['type' => 'string'],
+                                            'lostPassword' => ['type' => 'string'],
+                                            'afterLogout' => ['type' => 'string'],
+                                        ],
+                                        'additionalProperties' => false,
+                                    ],
                                 ],
                                 'additionalProperties' => false,
                             ],
@@ -252,6 +263,15 @@ final class SettingsSet implements AbilityDefinition
             // phpcs:ignore WordPress.WP.CapitalPDangit.MisspelledInText -- valore dell'impostazione.
             return __('users.registration must be "wordpress" or "form".', 'nucleo');
         }
+        if (array_key_exists('users', $settings) && array_key_exists('pages', $settings['users'])) {
+            if (!is_array($settings['users']['pages'])) {
+                return __('"pages" must be an object.', 'nucleo');
+            }
+            $error = UserPages::check($settings['users']['pages']);
+            if ($error !== null) {
+                return $error;
+            }
+        }
 
         if (array_key_exists('captcha', $settings)) {
             $error = Captcha::check($settings['captcha']);
@@ -346,6 +366,9 @@ final class SettingsSet implements AbilityDefinition
         }
         if (is_string($settings['users']['registration'] ?? null)) {
             Registration::save($settings['users']['registration']);
+        }
+        if (is_array($settings['users']['pages'] ?? null)) {
+            UserPages::save($settings['users']['pages']);
         }
 
         $onboarding = $settings['onboarding'] ?? [];

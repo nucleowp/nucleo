@@ -381,10 +381,13 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
             ) {
                 continue;
             }
+            // Senza fallback esplicito vale il valore statico dello stesso campo, se non è vuoto.
+            $bag = $m[1] === 'content' ? $content : $settings;
+            $implicit = is_string($bag[$m[2]] ?? null) ? $bag[$m[2]] : '';
             $expr = ExprScopes::source($spec);
             if ($expr !== null) {
                 $dest = Destination::for($path);
-                $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '';
+                $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : $implicit;
                 try {
                     $compiled = Expr::service()->compile($expr, $this->scope, $dest);
                 } catch (ExprException) {
@@ -426,7 +429,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                     $this->addDep("bind:{$part['source']}:{$part['field']}");
                 }
                 $separator = is_string($spec['separator'] ?? null) ? $spec['separator'] : ' · ';
-                $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '';
+                $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : $implicit;
                 // Una parte con via si legge sempre a runtime: il contenuto collegato può cambiare.
                 $statics = array_map(fn (array $part): ?string => isset($part['via']) ? null : $this->bindings?->staticValue($part['source'], $part['field']), $parts);
                 if (in_array(null, $statics, true)) {
@@ -457,7 +460,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                 if (!is_string($source) || !is_string($field)) {
                     continue;
                 }
-                $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '';
+                $fallback = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : $implicit;
                 // Con format, la data del post si legge grezza (Y-m-d): quella formattata dal sito non si riformatta.
                 if ($source === 'post' && $field === 'date' && is_string($spec['format'] ?? null)) {
                     $field = 'date.raw';
