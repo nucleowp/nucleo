@@ -83,4 +83,36 @@ final class PostContentRenderer implements Renderer, DynamicRenderer
 
         return is_string($out) ? $out : $html;
     }
+
+    /**
+     * Titoli con id (come headingIds) dei livelli scelti, in ordine di pagina. Il testo è senza tag e senza entità.
+     * @param list<string> $levels
+     * @return list<array{id:string,text:string,level:string}>
+     */
+    public static function headings(string $html, array $levels): array
+    {
+        $ids = self::headingIds($html);
+        if (preg_match_all('/<h([2-4])(\s[^>]*)?>(.*?)<\/h\1>/is', $ids, $m, PREG_SET_ORDER) === 0) {
+            return [];
+        }
+
+        $allowed = array_flip($levels);
+        $headings = [];
+        foreach ($m as $h) {
+            $level = 'h' . $h[1];
+            if (!isset($allowed[$level])) {
+                continue;
+            }
+            if (preg_match('/\sid\s*=\s*["\']([^"\']+)["\']/i', $h[2] ?? '', $idMatch) !== 1) {
+                continue;
+            }
+            $headings[] = [
+                'id' => $idMatch[1],
+                'text' => html_entity_decode(wp_strip_all_tags($h[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                'level' => $level,
+            ];
+        }
+
+        return $headings;
+    }
 }

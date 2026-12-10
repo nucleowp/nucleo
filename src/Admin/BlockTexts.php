@@ -50,7 +50,7 @@ final class BlockTexts
             ],
             'nc/collection-count' => [
                 'title' => __('Collection count', 'nucleo'),
-                'description' => __('Number of results of a nc/collection. Only inside nc/collection.', 'nucleo'),
+                'description' => __('Number of results of a nc/collection. Only inside nc/collection. The text takes {count}, {search} and {remaining}.', 'nucleo'),
             ],
             'nc/collection-empty' => [
                 'title' => __('Collection empty state', 'nucleo'),

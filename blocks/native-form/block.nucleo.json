@@ -78,6 +78,20 @@
               }
             }
           },
+          "optionsFrom": {
+            "type": "object",
+            "required": ["postType"],
+            "description": "Solo select, radio e checkboxes: le scelte sono i post pubblicati del tipo indicato, dopo le options statiche. Valore id o slug, etichetta il titolo.",
+            "properties": {
+              "postType": { "type": "string", "description": "Tipo di post ammesso come in nc/query." },
+              "where": { "type": "object", "description": "Condizione {\"expr\": \"...\"} come in nc/query." },
+              "orderBy": { "type": "string", "enum": ["title", "date", "menu_order"], "default": "title" },
+              "order": { "type": "string", "enum": ["asc", "desc"], "description": "Vuoto: asc con title e menu_order, desc con date." },
+              "value": { "type": "string", "enum": ["id", "slug"], "default": "id" },
+              "label": { "type": "string", "enum": ["title"], "default": "title" },
+              "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 }
+            }
+          },
           "value": { "type": ["string", "number"] },
           "from": { "type": "string", "enum": ["post.id", "post.title", "post.url"] },
           "width": { "type": "string", "enum": ["full", "half"], "default": "full" },

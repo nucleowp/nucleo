@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Compiler\ContentLocale;
 use Nucleo\Forms\FormPreview;
+use Nucleo\Runtime\Collection\CollectionIndex;
 use Nucleo\Runtime\Persona;
 use Nucleo\Runtime\SlotRenderer;
 use Nucleo\Runtime\Slots;
@@ -97,6 +98,8 @@ final class Preview
         self::$lastScripts = $compiled->assets['scripts'];
         $html = $compiled->html;
         if (($slotPostId > 0 || $fillWithoutPost) && $compiled->slots !== []) {
+            CollectionIndex::reset();
+            CollectionIndex::add($postId, $compiled->slots);
             $fill = static fn (): string => (new SlotRenderer())->fill(
                 $compiled->html,
                 $compiled->slots,

@@ -20,6 +20,9 @@
   "parts": {
     "item": " li",
     "dot": " li::before",
+    "strong": " strong",
+    "em": " em",
+    "link": " a",
     "icon": " li > svg",
     "marker": " li::marker"
   },

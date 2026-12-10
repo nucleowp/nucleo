@@ -23,18 +23,19 @@
   color: var(--nc-color-primary);
 }
 
-/* marker "dot": pallino decorativo al posto del marcatore; misura, colore e posizione dalla part dot. */
-.nc-list--dot {
+/* marker "dot": pallino decorativo al posto del marcatore; misura, colore e posizione dalla part dot.
+   :where() tiene la specificità a zero, così le parts dot e item vincono. */
+:where(.nc-list--dot) {
   padding-left: 0;
 }
 
-.nc-list--dot > li:not(:has(> svg)) {
+:where(.nc-list--dot > li:not(:has(> svg))) {
   position: relative;
   padding-left: 1.25em;
   list-style: none;
 }
 
-.nc-list--dot > li:not(:has(> svg))::before {
+:where(.nc-list--dot > li:not(:has(> svg)))::before {
   content: "";
   position: absolute;
   top: 0.75em;

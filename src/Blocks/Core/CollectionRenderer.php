@@ -247,6 +247,16 @@ final class CollectionRenderer implements Renderer, NodeValidator
     }
 
     /**
+     * Filtri che una collection di termini non accetta: tutti tranne search (#275).
+     * @param list<mixed> $filters
+     * @return list<mixed>
+     */
+    private static function nonSearchFilters(array $filters): array
+    {
+        return array_values(array_filter($filters, static fn ($f): bool => !is_array($f) || ($f['type'] ?? null) !== 'search'));
+    }
+
+    /**
      * Sorgente terms: tassonomia ammessa, parent esistente (slug, oppure "0" o vuoto), orderby ammesso, nessun
      * filtro né ordinamento.
      * @param array<string,mixed> $settings
@@ -289,12 +299,12 @@ final class CollectionRenderer implements Renderer, NodeValidator
             );
         }
 
-        if (self::items($settings['filters'] ?? null) !== [] || self::items($settings['sorts'] ?? null) !== []) {
+        if (self::nonSearchFilters(self::items($settings['filters'] ?? null)) !== [] || self::items($settings['sorts'] ?? null) !== []) {
             $errors[] = $this->error(
                 "$path/settings/filters",
-                __('a terms collection has no filters and no sorts', 'nucleo'),
+                __('a terms collection accepts only the search filter and no sorts', 'nucleo'),
                 null,
-                __('remove the filters and sorts; use orderby instead', 'nucleo'),
+                __('keep at most a filter of type search (it searches the term name); use orderby instead of sorts', 'nucleo'),
                 'terms_no_filters',
             );
         }

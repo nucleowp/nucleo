@@ -193,7 +193,13 @@ final class FormValidator
      */
     private static function optionValues(array $field): array
     {
-        return array_column($field['options'], 'value');
+        $options = $field['options'];
+        // optionsFrom: anche le scelte dai post, così un valore dinamico è accettato.
+        if (isset($field['optionsFrom'])) {
+            $options = [...$options, ...OptionsSource::resolve($field['optionsFrom'])];
+        }
+
+        return array_column($options, 'value');
     }
 
     /**

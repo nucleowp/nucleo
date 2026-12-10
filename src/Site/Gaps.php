@@ -173,6 +173,76 @@ final class Gaps
     }
 
     /**
+     * Chiave stabile di una lacuna: blocco e bisogno senza maiuscole, come il confronto di report(). 10 caratteri esadecimali.
+     * @param array{need:string,block:string} $gap
+     */
+    public static function key(array $gap): string
+    {
+        return substr(md5($gap['block'] . "\n" . mb_strtolower(trim($gap['need']))), 0, 10);
+    }
+
+    /**
+     * True se la lacuna non è arrivata al team ed è stata segnalata con una versione precedente: non parte più da sola,
+     * perché può essere già risolta. Si conferma con confirm() o si scarta con discard().
+     * @param array{sent:?string,issue:?string,version:string} $gap
+     */
+    public static function isStale(array $gap): bool
+    {
+        return $gap['issue'] === null && $gap['version'] !== self::version();
+    }
+
+    /**
+     * Toglie le lacune con queste chiavi. Restituisce le chiavi tolte.
+     * @param list<string> $keys
+     * @return list<string>
+     */
+    public static function discard(array $keys): array
+    {
+        $kept = [];
+        $removed = [];
+        foreach (self::stored() as $gap) {
+            $key = self::key($gap);
+            if (in_array($key, $keys, true)) {
+                $removed[] = $key;
+            } else {
+                $kept[] = $gap;
+            }
+        }
+        if ($removed !== []) {
+            update_option(self::OPTION, $kept, false);
+        }
+
+        return $removed;
+    }
+
+    /**
+     * Conferma che le lacune con queste chiavi valgono ancora sulla versione installata: registra la versione e azzera i
+     * tentativi, così partono subito. Quelle che hanno già un'issue restano come sono. Restituisce le lacune confermate.
+     * @param list<string> $keys
+     * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int,version:string}>
+     */
+    public static function confirm(array $keys): array
+    {
+        $gaps = self::stored();
+        $confirmed = [];
+        foreach ($gaps as $index => $gap) {
+            if ($gap['issue'] !== null || !in_array(self::key($gap), $keys, true)) {
+                continue;
+            }
+            $gap['version'] = self::version();
+            $gap['attempts'] = 0;
+            $gap['next'] = 0;
+            $gaps[$index] = $gap;
+            $confirmed[] = $gap;
+        }
+        if ($confirmed !== []) {
+            update_option(self::OPTION, $gaps, false);
+        }
+
+        return $confirmed;
+    }
+
+    /**
      * Lacune salvate, dalla più recente.
      * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int,version:string}>
      */

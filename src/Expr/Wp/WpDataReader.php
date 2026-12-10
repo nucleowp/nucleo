@@ -12,6 +12,7 @@ use Nucleo\Content\FieldValues;
 use Nucleo\Expr\DataReader;
 use Nucleo\Expr\Entity;
 use Nucleo\Expr\Limits;
+use Nucleo\Runtime\Collection\CollectionIndex;
 use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Persona;
 use Nucleo\Runtime\Viewer;
@@ -40,6 +41,7 @@ final class WpDataReader implements DataReader
             'item' => $this->itemRoot(),
             'woo' => $this->wooRoot(),
             'query' => $this->ctx->item === null ? new Entity('query', 0) : null,
+            'collection' => $this->ctx->item === null ? new Entity('collection', 0) : null,
             'form' => new Entity('row', 0, $this->ctx->formValues),
             'var' => $this->ctx->vars === [] ? null : new Entity('row', 0, $this->ctx->vars),
             'acf', 'metabox', 'jetengine' => $this->ctx->postId !== null
@@ -63,6 +65,7 @@ final class WpDataReader implements DataReader
             'site' => $this->siteField($name),
             'woo' => $this->wooField($owner->id, $name),
             'query' => $this->queryField($name),
+            'collection' => $this->collectionField($name),
             'row' => $this->rowField($owner, $name),
             default => null,
         };
@@ -194,6 +197,14 @@ final class WpDataReader implements DataReader
             'page' => max(1, (int) get_query_var('paged')),
             default => null,
         };
+    }
+
+    /** Radice collection.<prefix>: found, pages, page della collection di quel prefisso sulla pagina; null se non c'è. */
+    private function collectionField(string $prefix): ?Entity
+    {
+        $page = CollectionIndex::page($prefix);
+
+        return $page === null ? null : new Entity('row', 0, ['found' => $page->total, 'pages' => $page->pages, 'page' => $page->page]);
     }
 
     private function foundPosts(): int

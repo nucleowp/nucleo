@@ -126,7 +126,7 @@ final class CollectionConfig
             orderby: $orderby,
             order: self::enum($settings['order'] ?? null, ['asc', 'desc'], $terms ? 'asc' : 'desc'),
             prefix: $prefix,
-            filters: $terms ? [] : self::parseFilters(self::items($settings['filters'] ?? null), $fieldTypes),
+            filters: self::parseFilters($terms ? self::searchOnly(self::items($settings['filters'] ?? null)) : self::items($settings['filters'] ?? null), $fieldTypes),
             sorts: $terms ? [] : self::parseSorts(self::items($settings['sorts'] ?? null), $fieldTypes, $source),
             views: self::parseViews(self::items($settings['views'] ?? null)),
             paging: $paging,
@@ -330,6 +330,16 @@ final class CollectionConfig
         }
 
         return null;
+    }
+
+    /**
+     * Con sorgente termini resta solo il filtro di ricerca (per nome del termine).
+     * @param list<mixed> $raws
+     * @return list<mixed>
+     */
+    private static function searchOnly(array $raws): array
+    {
+        return array_values(array_filter($raws, static fn ($raw): bool => is_array($raw) && ($raw['type'] ?? null) === 'search'));
     }
 
     /**

@@ -8,7 +8,8 @@
   "content": {
     "label": { "type": "string", "translatable": true, "default": "Search" },
     "buttonLabel": { "type": "string", "translatable": true, "default": "Search" },
-    "placeholder": { "type": "string", "translatable": true }
+    "placeholder": { "type": "string", "translatable": true },
+    "clearLabel": { "type": "string", "translatable": true }
   },
   "settings": {
     "hideLabel": { "type": "boolean", "default": false },
@@ -25,6 +26,22 @@
     "inputIcon": {
       "type": "string",
       "description": "Nome di un'icona (nc/icon) a sinistra nel campo. Vuoto nessuna icona."
+    },
+    "inputIconPosition": {
+      "type": "string",
+      "enum": ["inside", "outside"],
+      "default": "inside",
+      "description": "Posizione dell'icona del campo: inside dentro il campo a sinistra, outside prima del campo nella riga del form."
+    },
+    "clearButton": {
+      "type": "boolean",
+      "default": false,
+      "description": "Pulsante per svuotare il campo, a destra nel campo. Compare solo quando il campo ha testo."
+    },
+    "clearIcon": {
+      "type": "string",
+      "default": "x",
+      "description": "Nome di un'icona (nc/icon) nel pulsante di svuotamento. Icona sconosciuta: il pulsante mostra ×."
     }
   },
   "supports": {
@@ -39,13 +56,14 @@
     "button": " .nc-search__button",
     "buttonIcon": " .nc-search__button-icon",
     "inputIcon": " .nc-search__input-icon",
-    "control": " .nc-search__control"
+    "control": " .nc-search__control",
+    "clear": " .nc-search__clear"
   },
   "children": false,
   "parents": null,
   "assets": {
     "style": "style.css",
-    "script": null
+    "script": "view.js"
   },
   "semantics": {},
   "migrations": {},

@@ -65,7 +65,7 @@ final class CollectionView
         }
         // Il conteggio c'è con il figlio nc/collection-count o quando ci sono filtri da riassumere.
         $countParagraph = is_array($data['count'] ?? null) || $config->filters !== []
-            ? '<p class="' . self::e(self::className($data, 'countClass', 'nc-collection-count')) . '">' . self::e(self::countText($data, $page->total)) . '</p>'
+            ? '<p class="' . self::e(self::className($data, 'countClass', 'nc-collection-count')) . '">' . self::e(self::countText($data, $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>'
             : '';
 
         return '<div class="' . self::e($class) . '"' . $attrs . '>'
@@ -180,17 +180,18 @@ final class CollectionView
      * senza testi propri, la forma plurale tradotta (_n). I testi passano da fill().
      * @param array<string,mixed> $data
      */
-    public static function countText(array $data, int $total): string
+    public static function countText(array $data, int $total, string $search = '', int $shown = 0): string
     {
+        $remaining = max(0, $total - $shown);
         $count = $data['count'] ?? null;
         if (is_array($count)) {
             $one = is_string($count['one'] ?? null) ? $count['one'] : '';
             $text = is_string($count['text'] ?? null) ? $count['text'] : '';
             if ($total === 1 && $one !== '') {
-                return self::fill($one, 1, false);
+                return self::fill($one, 1, false, $search, $remaining);
             }
             if ($text !== '') {
-                return self::fill($text, $total);
+                return self::fill($text, $total, true, $search, $remaining);
             }
         }
 
@@ -200,7 +201,7 @@ final class CollectionView
             return sprintf(_n('%d result', '%d results', $total, 'nucleo'), $total);
         }
 
-        return self::fill($label, $total);
+        return self::fill($label, $total, true, $search, $remaining);
     }
 
     /**
@@ -208,11 +209,12 @@ final class CollectionView
      * - Due forme "singolare|plurale" (un solo | non preceduto da \): la prima con 1 risultato, la seconda con gli altri.
      *   Con più di un | il testo è una forma sola. \| è un | letterale.
      * - {count} e %d diventano il numero; %% è un % letterale.
+     * - {search} diventa la ricerca della collezione (vuoto senza ricerca); {remaining} il numero non mostrato (minimo 0).
      * - Una forma senza segnaposto riceve il numero davanti ("prodotti" con 12 diventa "12 prodotti"). Fa eccezione
      *   la forma singolare quando la plurale ha un segnaposto: "Un prodotto|%d prodotti" con 1 resta "Un prodotto".
      *   Con $prefix false (count.one) il numero non va mai davanti.
      */
-    public static function fill(string $template, int $total, bool $prefix = true): string
+    public static function fill(string $template, int $total, bool $prefix = true, string $search = '', int $remaining = 0): string
     {
         $forms = preg_split('/(?<!\\\\)\|/', $template) ?: [$template];
         $text = $template;
@@ -230,13 +232,48 @@ final class CollectionView
             return $prefix ? trim($number . ' ' . $text) : $text;
         }
 
-        return (string) preg_replace_callback('/%%|%d|\{count\}/', static fn (array $m): string => $m[0] === '%%' ? '%' : $number, $text);
+        return (string) preg_replace_callback(
+            '/%%|%d|\{count\}|\{search\}|\{remaining\}/',
+            static fn (array $m): string => match ($m[0]) {
+                '%%' => '%',
+                '{search}' => $search,
+                '{remaining}' => (string) $remaining,
+                default => $number,
+            },
+            $text,
+        );
     }
 
-    /** {count} o %d non preceduto da un altro % (%%d è "%" seguito da "d"). */
+    /** {count}, {search}, {remaining} o %d non preceduto da un altro % (%%d è "%" seguito da "d"). */
     private static function hasPlaceholder(string $text): bool
     {
-        return str_contains($text, '{count}') || preg_match('/(?<!%)(?:%%)*%d/', $text) === 1;
+        return str_contains($text, '{count}') || str_contains($text, '{search}') || str_contains($text, '{remaining}')
+            || preg_match('/(?<!%)(?:%%)*%d/', $text) === 1;
+    }
+
+    /** Ricerca della collezione (filtro di tipo search) dallo stato; vuota senza ricerca. */
+    public static function searchText(CollectionConfig $config, CollectionState $state): string
+    {
+        foreach ($config->filters as $filter) {
+            if ($filter['type'] === 'search') {
+                $value = $state->values[$filter['key']] ?? [];
+
+                return is_array($value) && is_string($value[0] ?? null) ? $value[0] : '';
+            }
+        }
+
+        return '';
+    }
+
+    /** Schede mostrate nella pagina: gli elementi, o quelle dei gruppi. */
+    public static function shownCount(CollectionPage $page): int
+    {
+        $shown = count($page->items);
+        foreach ($page->groups as $group) {
+            $shown += count($group['items']);
+        }
+
+        return $shown;
     }
 
     /**

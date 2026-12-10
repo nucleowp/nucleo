@@ -165,15 +165,17 @@
 	background: var(--nc-form-legend-line, transparent);
 }
 
-/* legendLayout block: la legend di gruppi e passaggi va a capo a tutta larghezza; il contenuto che segue inizia sotto. */
+/* legendLayout block: la legend di gruppi, passaggi e scelte va a capo a tutta larghezza; il contenuto che segue inizia sotto. */
 .nc-native-form--legend-block .nc-native-form__group > legend,
-.nc-native-form--legend-block .nc-native-form__step > legend {
+.nc-native-form--legend-block .nc-native-form__step > legend,
+.nc-native-form--legend-block .nc-native-form__choice > legend {
 	float: left;
 	width: 100%;
 }
 
 .nc-native-form--legend-block .nc-native-form__group > legend + *,
-.nc-native-form--legend-block .nc-native-form__step > legend + * {
+.nc-native-form--legend-block .nc-native-form__step > legend + *,
+.nc-native-form--legend-block .nc-native-form__choice > legend + * {
 	clear: left;
 }
 

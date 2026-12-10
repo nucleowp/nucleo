@@ -48,7 +48,7 @@ final class ExprWhere
     private const MIRROR = ['lt' => 'gt', 'lte' => 'gte', 'gt' => 'lt', 'gte' => 'lte'];
     /** Negazione spinta in giù (De Morgan sugli atomi). */
     private const OPPOSITE = ['eq' => 'neq', 'neq' => 'eq', 'in' => 'not_in', 'not_in' => 'in', 'lt' => 'gte', 'gte' => 'lt', 'lte' => 'gt', 'gt' => 'lte'];
-    private const ITEM_KINDS = ['field', 'day', 'date', 'title', 'author', 'tax', 'meta'];
+    private const ITEM_KINDS = ['field', 'day', 'date', 'title', 'author', 'tax', 'meta', 'id', 'slug'];
     /**
      * Join in più che gli or di tutta la where possono chiedere. Sotto un OR il database non filtra tra una join e
      * l'altra: ogni join in più moltiplica le righe di un post per le sue meta (12 meta, 100 post su MariaDB: 0,4 s
@@ -197,6 +197,25 @@ final class ExprWhere
             if (isset($fragment[$key])) {
                 $args[$key] = array_values(array_unique([...($args[$key] ?? []), ...$fragment[$key]]));
             }
+        }
+        if (isset($fragment['post_name__in'])) {
+            if (!isset($args['post_name__in'])) {
+                $args['post_name__in'] = $fragment['post_name__in'];
+            } else {
+                $common = array_values(array_intersect($args['post_name__in'], $fragment['post_name__in']));
+                if ($common === []) {
+                    // Nessuno slug in comune: nessun risultato, con lo stesso [0] di post__in.
+                    unset($args['post_name__in']);
+                    $args['post__in'] = [0];
+                } else {
+                    $args['post_name__in'] = $common;
+                }
+            }
+        }
+        // Ordine della lista di id o slug: solo se la query non ha già un ordinamento proprio (il default date).
+        if (isset($fragment['orderby']) && ($args['orderby'] ?? 'date') === 'date') {
+            $args['orderby'] = $fragment['orderby'];
+            $args['order'] = $fragment['order'];
         }
         if (isset($fragment['nc_title'])) {
             $args['nc_title'] = [...($args['nc_title'] ?? []), ...$fragment['nc_title']];
@@ -511,6 +530,11 @@ final class ExprWhere
         foreach ($cond['k'] === 'and' ? $cond['items'] : [$cond] as $item) {
             $args = self::merge($args, self::atomArgs($item));
         }
+        // Lista di id o slug: WP_Query la ordina come la lista. merge() lo applica solo se l'ordine non è già scelto.
+        if (isset($args['post__in']) || isset($args['post_name__in'])) {
+            $args['orderby'] = isset($args['post__in']) ? 'post__in' : 'post_name__in';
+            $args['order'] = 'ASC';
+        }
 
         return $args;
     }
@@ -526,6 +550,8 @@ final class ExprWhere
             'tax' => ['tax_query' => self::group($atom['q'])],
             'date' => ['date_query' => self::group($atom['q'])],
             'title' => ['nc_title' => [$atom['q']]],
+            'id' => $atom['op'] === 'in' ? ['post__in' => $atom['ids']] : ['post__not_in' => $atom['ids']],
+            'slug' => ['post_name__in' => array_map('sanitize_title', $atom['slugs'])],
             default => $atom['op'] === 'in' ? ['author__in' => $atom['ids']] : ['author__not_in' => $atom['ids']],
         };
     }
@@ -608,6 +634,9 @@ final class ExprWhere
         }
         if ($left['kind'] === 'author') {
             return self::authorAtom($b, $cop, $right, $neg, $env, $errors);
+        }
+        if ($left['kind'] === 'id' || $left['kind'] === 'slug') {
+            return self::idAtom($b, $left['kind'], $cop, $right, $neg, $errors);
         }
         if ($left['kind'] === 'date') {
             return self::dateAtom($b, $cop, $right, $neg, $env, $errors);
@@ -786,6 +815,42 @@ final class ExprWhere
     }
 
     /**
+     * item.id: == != in not in con interi positivi, post__in o post__not_in. item.slug: solo == e in, post_name__in;
+     * negato non tradotto.
+     *
+     * @param array<string,mixed> $right
+     * @param list<ExprError> $errors
+     * @param-out list<ExprError> $errors
+     * @return array<string,mixed>|null
+     */
+    private static function idAtom(Binary $b, string $kind, string $cop, array $right, bool $neg, array &$errors): ?array
+    {
+        $isList = in_array($cop, ['in', 'not_in'], true);
+        $isIn = in_array($cop, ['eq', 'in'], true);
+        if ($kind === 'slug') {
+            if ($neg || !$isIn) {
+                return self::fail($b, $errors, 'item.slug accepts only == and in, not negated', "write item.slug == 'text' or item.slug in ['a', 'b']");
+            }
+            $ok = $isList ? $right['kind'] === 'list' && self::allStrings($right['value']) : $right['kind'] === 'lit' && is_string($right['value']) && $right['value'] !== '';
+            if (!$ok) {
+                return self::fail($b, $errors, 'item.slug compares with a text or a list of texts', "write item.slug == 'text'");
+            }
+
+            return ['k' => 'slug', 'slugs' => $isList ? array_values($right['value']) : [$right['value']]];
+        }
+
+        $ok = $isList
+            ? $right['kind'] === 'list' && $right['value'] !== [] && array_filter($right['value'], 'is_int') === $right['value'] && min($right['value']) > 0
+            : $right['kind'] === 'lit' && is_int($right['value']) && $right['value'] > 0;
+        if (!$ok) {
+            return self::fail($b, $errors, 'item.id compares with a positive whole number or a list of them', 'write item.id == 12 or item.id in [12, 15]');
+        }
+        $ids = $isList ? $right['value'] : [$right['value']];
+
+        return ['k' => 'id', 'op' => ($isIn !== $neg) ? 'in' : 'not_in', 'ids' => array_values(array_unique($ids))];
+    }
+
+    /**
      * @param array<string,mixed> $right
      * @param list<ExprError> $errors
      * @param-out list<ExprError> $errors
@@ -939,6 +1004,8 @@ final class ExprWhere
                 'title' => ['kind' => 'title'],
                 'date' => ['kind' => 'date'],
                 'author' => ['kind' => 'author'],
+                'id' => ['kind' => 'id'],
+                'slug' => ['kind' => 'slug'],
                 default => ['kind' => 'field', 'key' => $n->name],
             };
         }

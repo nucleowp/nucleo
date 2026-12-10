@@ -21,11 +21,15 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             'label' => self::text($node->content['label'] ?? null, ''),
             'button' => self::text($node->content['buttonLabel'] ?? null, ''),
             'placeholder' => self::text($node->content['placeholder'] ?? null, ''),
+            'clearLabel' => self::text($node->content['clearLabel'] ?? null, ''),
             'hideLabel' => ($node->settings['hideLabel'] ?? false) === true,
             'target' => self::text($node->settings['target'] ?? null, ''),
             'buttonIcon' => self::text($node->settings['buttonIcon'] ?? null, ''),
             'buttonIconOnly' => ($node->settings['buttonIconOnly'] ?? false) === true,
             'inputIcon' => self::text($node->settings['inputIcon'] ?? null, ''),
+            'inputIconPosition' => self::text($node->settings['inputIconPosition'] ?? null, 'inside'),
+            'clearButton' => ($node->settings['clearButton'] ?? false) === true,
+            'clearIcon' => self::text($node->settings['clearIcon'] ?? null, 'x'),
         ], '');
     }
 
@@ -40,6 +44,10 @@ final class SearchRenderer implements Renderer, DynamicRenderer
         $id = wp_unique_id('nc-search-');
         $buttonIcon = self::iconSpan('nc-search__button-icon', is_string($data['buttonIcon'] ?? null) ? $data['buttonIcon'] : '');
         $inputIcon = self::iconSpan('nc-search__input-icon', is_string($data['inputIcon'] ?? null) ? $data['inputIcon'] : '');
+        // Con inputIconPosition outside l'icona sta prima del controllo, nella riga del form; senza icona non cambia nulla.
+        $outside = ($data['inputIconPosition'] ?? '') === 'outside' && $inputIcon !== '';
+        $iconBefore = $outside ? $inputIcon : '';
+        $iconInside = $outside ? '' : $inputIcon;
 
         // Target valido: il form resta sulla pagina corrente e il campo ha il nome del parametro della collezione.
         $target = is_string($data['target'] ?? null) ? $data['target'] : '';
@@ -66,10 +74,27 @@ final class SearchRenderer implements Renderer, DynamicRenderer
 
         $input = '<input class="nc-search__field" type="search" id="' . esc_attr($id) . '" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '"'
             . ($placeholder !== '' ? ' placeholder="' . esc_attr($placeholder) . '"' : '') . '>';
-        $field = $inputIcon !== '' ? '<span class="nc-search__control">' . $inputIcon . $input . '</span>' : $input;
 
-        return '<form role="search" method="get"' . $action . $targetAttr . ' class="' . esc_attr($class) . '">'
+        // Pulsante di svuotamento: nascosto qui, lo mostra view.js quando il campo ha testo.
+        $clearButton = ($data['clearButton'] ?? false) === true;
+        $clear = '';
+        if ($clearButton) {
+            $clearLabel = is_string($data['clearLabel'] ?? null) && $data['clearLabel'] !== '' ? $data['clearLabel'] : __('Clear search', 'nucleo');
+            $clearIcon = is_string($data['clearIcon'] ?? null) ? $data['clearIcon'] : 'x';
+            $clearSvg = $clearIcon !== '' ? IconRenderer::svg($clearIcon) : '';
+            $clear = '<button class="nc-search__clear" type="button" aria-label="' . esc_attr($clearLabel) . '" hidden>'
+                . ($clearSvg !== '' ? $clearSvg : '&times;') . '</button>';
+        }
+
+        $field = $input;
+        if ($inputIcon !== '' || $clearButton) {
+            $field = '<span class="nc-search__control' . ($outside ? ' nc-search__control--outside' : '') . '">' . $iconInside . $input . $clear . '</span>';
+        }
+        $formClass = $outside ? trim($class . ' nc-search--icon-outside') : $class;
+
+        return '<form role="search" method="get"' . $action . $targetAttr . ' class="' . esc_attr($formClass) . '">'
             . '<label class="' . $labelClass . '" for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'
+            . $iconBefore
             . $field
             . '<button class="nc-search__button" type="submit">' . $buttonIcon . $buttonText . '</button>'
             . $languageField

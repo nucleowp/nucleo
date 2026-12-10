@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Content\PageSettings;
 use Nucleo\Layout\LayoutResolver;
 use Nucleo\Layout\RequestContext;
+use Nucleo\Runtime\Collection\CollectionIndex;
 use Nucleo\Storage\ArtifactStore;
 use Nucleo\Storage\ArtifactStoreFactory;
 
@@ -66,6 +67,7 @@ final class Areas
             Frontend::ensureTokens();
             self::enqueue($rt);
             Slots::setDocument((int) $hit['layout']);
+            CollectionIndex::add((int) $hit['layout'], self::slots($rt['slots'] ?? null));
             $html = MenuCurrent::apply(self::fill((string) ($layout['html'] ?? ''), $rt));
             self::$html[$area] = $html;
             self::$blocks[$area] = array_values(array_unique(array_column(self::slots($rt['slots'] ?? null), 'block')));

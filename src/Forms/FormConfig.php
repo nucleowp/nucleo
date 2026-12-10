@@ -378,6 +378,11 @@ final class FormConfig
             ) {
                 $field['prefill'] = $prefill;
             }
+            // optionsFrom: solo sui tipi a scelta; la spec è validata da OptionsSource.
+            $optionsFrom = in_array($type, ['select', 'radio', 'checkboxes'], true) ? OptionsSource::normalize($item['optionsFrom'] ?? null) : null;
+            if ($optionsFrom !== null) {
+                $field['optionsFrom'] = $optionsFrom;
+            }
             // Condizione vecchia normalizzata o condizione expr già compilata da NativeFormRenderer.
             $when = FormExpr::normalize($item['when'] ?? null);
             if ($when !== null) {

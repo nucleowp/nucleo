@@ -22,7 +22,7 @@ final class GapReport implements AbilityDefinition
     {
         return [
             'label' => __('Report a Nucleo gap', 'nucleo'),
-            'description' => 'Call this whenever Nucleo cannot do what the design needs, before any workaround. need: what is missing (1-500 characters), required unless resend is true. block: the nc/... block concerned, or a lowercase area word (cli, tokens, guide), if any. workaround: what you did instead (at most 1000 characters); the workaround goes in style.custom of the node, never in mu-plugins, theme code or wp_head. page: the page concerned (at most 200 characters). Repeating the same block and need increases the count. kind: limit (default, Nucleo cannot do it) or bug (Nucleo does it wrong). resend: true without need sends now the gaps waiting for a retry (up to 5) and returns them in sent as a list; with need it is ignored. Report only real, verified problems, one call per problem.'
+            'description' => 'Call this whenever Nucleo cannot do what the design needs, before any workaround. need: what is missing (1-500 characters), required unless resend is true. block: the nc/... block concerned, or a lowercase area word (cli, tokens, guide), if any. workaround: what you did instead (at most 1000 characters); the workaround goes in style.custom of the node, never in mu-plugins, theme code or wp_head. page: the page concerned (at most 200 characters). Repeating the same block and need increases the count. kind: limit (default, Nucleo cannot do it) or bug (Nucleo does it wrong). resend: true without need sends now the gaps waiting for a retry (up to 5) and returns them in sent as a list; with need it is ignored. resend can also be a list of gap keys (key from gap-list): it confirms those gaps on the installed version, also the stale ones of an older version that you checked are still true, and sends them now (up to 5, the rest by the site retry). discard: list of gap keys to remove from this site, for example stale gaps already fixed. A gap from an older Nucleo version is never sent on its own: check it, then resend it by key or discard it. Report only real, verified problems, one call per problem.'
                 ,
             'input_schema' => [
                 'type' => 'object',
@@ -32,7 +32,18 @@ final class GapReport implements AbilityDefinition
                     'workaround' => ['type' => 'string', 'maxLength' => 1000, 'description' => 'What was done instead, in style.custom of the node.'],
                     'page' => ['type' => 'string', 'maxLength' => 200, 'description' => 'Page concerned. Stays on this site.'],
                     'kind' => ['type' => 'string', 'enum' => ['limit', 'bug'], 'description' => 'limit (default) or bug.'],
-                    'resend' => ['type' => 'boolean', 'description' => 'true without need: send now the gaps waiting for a retry (up to 5). Ignored when need is given.'],
+                    'resend' => [
+                        'type' => ['boolean', 'array'],
+                        'items' => ['type' => 'string', 'pattern' => '^[a-f0-9]{10}$'],
+                        'maxItems' => 50,
+                        'description' => 'true without need: send now the gaps waiting for a retry (up to 5). A list of gap keys: confirm those gaps on the installed version and send them. Ignored when need is given.',
+                    ],
+                    'discard' => [
+                        'type' => 'array',
+                        'items' => ['type' => 'string', 'pattern' => '^[a-f0-9]{10}$'],
+                        'maxItems' => 200,
+                        'description' => 'Gap keys to remove from this site. Ignored when need is given.',
+                    ],
                 ],
                 'additionalProperties' => false,
             ],
@@ -42,6 +53,8 @@ final class GapReport implements AbilityDefinition
                 'properties' => [
                     'ok' => ['type' => 'boolean'],
                     'count' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Times this gap has been reported.'],
+                    'discarded' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Keys removed by discard.'],
+                    'unknown' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Keys of resend or discard that match no gap, or a gap that already has an issue.'],
                     'sent' => [
                         'type' => ['object', 'array'],
                         'description' => 'For a report: delivery to the Nucleo team. status: created, merged, duplicate, local (saved on this site only), off, unlicensed, rate_limited, not_activated (the license has no activation for this site address, for example after a change of domain or port: activate it again) or failed. rate_limited, not_activated and failed are retried later by the site. For resend: list of {need, status, issue}, in the same statuses.',
@@ -77,6 +90,31 @@ final class GapReport implements AbilityDefinition
     public function execute(array $input): array
     {
         $need = trim(is_string($input['need'] ?? null) ? $input['need'] : '');
+
+        $keysOf = static fn (mixed $raw): array => is_array($raw)
+            ? array_values(array_unique(array_filter($raw, static fn (mixed $k): bool => is_string($k) && preg_match('/^[a-f0-9]{10}$/D', $k) === 1)))
+            : [];
+        $resendKeys = $keysOf($input['resend'] ?? null);
+        $discardKeys = $keysOf($input['discard'] ?? null);
+        if ($need === '' && ($resendKeys !== [] || $discardKeys !== [])) {
+            $out = ['ok' => true];
+            $unknown = [];
+            if ($discardKeys !== []) {
+                $out['discarded'] = Gaps::discard($discardKeys);
+                $unknown = array_diff($discardKeys, $out['discarded']);
+            }
+            if ($resendKeys !== []) {
+                $confirmed = array_map([Gaps::class, 'key'], array_filter(Gaps::all(), static fn (array $gap): bool => $gap['issue'] === null));
+                $unknown = array_merge($unknown, array_diff($resendKeys, $confirmed));
+                $out['sent'] = GapSender::resendKeys($resendKeys);
+            }
+            if ($unknown !== []) {
+                $out['unknown'] = array_values(array_unique($unknown));
+            }
+            GapSender::ensureScheduled();
+
+            return $out;
+        }
 
         if ($need === '' && ($input['resend'] ?? false) === true) {
             $resent = GapSender::resend();

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.8
+Stable tag: 0.6.9
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,20 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.9 =
+
+* New: Expressions read the result count of each collection on the page, with collection.<prefix>.found, pages and page. The new sum() function adds counts together, for a total or a single empty state.
+* New: The count text of a collection accepts {search} and {remaining}. A terms collection accepts a search filter on the name.
+* New: The table of contents can be built from the headings of the content, with a choice of levels.
+* New: In the slider, dots, arrows and pause each have their own position.
+* New: The search field has a button that clears it, and its icon can sit inside or outside the field.
+* New: In the native form, the options of select, radio and checkboxes can come from the content of a post type.
+* New: Collection filters accept item.id and item.slug and, without another order, follow the order of the list.
+* New: New styleable parts in lists (bold, italic and links). The choices legend wraps like the others.
+* New: Reports made with an earlier version no longer send themselves: they are resent or discarded by key.
+* Fixed: After a section update, the last pages recompiled in a batch no longer lose the fields of their cards.
+* Fixed: The dot rules of lists no longer override the dot and item parts.
 
 = 0.6.8 =
 

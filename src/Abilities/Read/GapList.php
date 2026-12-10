@@ -22,7 +22,7 @@ final class GapList implements AbilityDefinition
     {
         return [
             'label' => __('Nucleo gaps', 'nucleo'),
-            'description' => 'Things the design needed that Nucleo could not do, reported with gap-report: need, block, workaround, page, count (times reported), first and last date (Y-m-d), kind (limit or bug), sent (status of the last delivery to the Nucleo team, null if never sent), issue (URL of the issue or null), issueNumber and version (the Nucleo version the gap was last reported with). A gap not yet delivered from an older Nucleo version is not sent again, since it may be fixed: check it on this version and report it again with gap-report if it is still true. Newest first. queue: waiting (gaps waiting to be sent again), nextRun (UTC time of the next retry, or null) and overdue (true if the retry is more than 15 minutes late, because WP-Cron did not run).',
+            'description' => 'Things the design needed that Nucleo could not do, reported with gap-report: need, block, workaround, page, count (times reported), first and last date (Y-m-d), kind (limit or bug), sent (status of the last delivery to the Nucleo team, null if never sent), issue (URL of the issue or null), issueNumber version (the Nucleo version the gap was last reported with), key (stable id for gap-report resend and discard) and stale (true when the gap has no issue and comes from an older Nucleo version). A stale gap is not sent again, since it may be fixed: check it on this version, then send it with gap-report resend: [key] or remove it with discard: [key]. Newest first. queue: waiting (gaps waiting to be sent again), nextRun (UTC time of the next retry, or null) and overdue (true if the retry is more than 15 minutes late, because WP-Cron did not run).',
             'input_schema' => [
                 'type' => 'object',
                 'additionalProperties' => false,
@@ -50,6 +50,8 @@ final class GapList implements AbilityDefinition
                                 'issue' => ['type' => ['string', 'null']],
                                 'issueNumber' => ['type' => ['integer', 'null'], 'minimum' => 1],
                                 'version' => ['type' => 'string'],
+                                'key' => ['type' => 'string'],
+                                'stale' => ['type' => 'boolean'],
                             ],
                         ],
                     ],
@@ -58,6 +60,7 @@ final class GapList implements AbilityDefinition
                         'required' => ['waiting', 'nextRun', 'overdue'],
                         'properties' => [
                             'waiting' => ['type' => 'integer', 'minimum' => 0],
+                            'stale' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Gaps not delivered from an older Nucleo version: check them, then resend or discard them.'],
                             'nextRun' => ['type' => ['string', 'null'], 'description' => 'ISO 8601 UTC, or null when no retry is scheduled.'],
                             'overdue' => ['type' => 'boolean'],
                         ],
@@ -79,6 +82,8 @@ final class GapList implements AbilityDefinition
             $gap['issueNumber'] = $gap['issue'] !== null && preg_match('~/issues/(\d+)$~', $gap['issue'], $match) === 1
                 ? (int) $match[1]
                 : null;
+            $gap['key'] = Gaps::key($gap);
+            $gap['stale'] = Gaps::isStale($gap);
 
             return $gap;
         }, Gaps::all());
@@ -90,6 +95,7 @@ final class GapList implements AbilityDefinition
             'gaps' => $gaps,
             'queue' => [
                 'waiting' => count(Gaps::due(PHP_INT_MAX, PHP_INT_MAX)),
+                'stale' => count(array_filter($gaps, static fn (array $gap): bool => $gap['stale'])),
                 'nextRun' => $next === false ? null : gmdate('Y-m-d\TH:i:s\Z', $next),
                 // WP-Cron gira alle visite del sito: un giro passato da oltre un quarto d'ora non è ancora partito.
                 'overdue' => $next !== false && $next < time() - 15 * MINUTE_IN_SECONDS,

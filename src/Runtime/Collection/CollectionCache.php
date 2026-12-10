@@ -17,24 +17,18 @@ final class CollectionCache
     /** Sorgente component senza ttl valido nello schema. */
     private const COMPONENT_TTL = 300;
 
+    /** Pagine già calcolate in questa richiesta, per chiave: una collection letta due volte fa una sola query. */
+    /** @var array<string,CollectionPage> */
+    private static array $memo = [];
+
     /**
      * @param array<string,mixed> $template
      * @param array{taxonomy: string, term: int}|null $context termine dell'archivio (settings.archive), null senza
      */
     public static function page(int $doc, CollectionConfig $config, CollectionState $state, array $template, ?array $context = null): CollectionPage
     {
-        $ttl = self::ttl($config);
-        // Ttl 0 o ricerca testuale attiva: nessuna lettura né scrittura della cache.
-        if ($ttl === 0 || self::hasText($config, $state)) {
-            return CollectionQuery::page($config, $state, $template, $context);
-        }
-
         // Clausole o preset di data: il risultato cambia con il giorno, e la voce scade a mezzanotte.
         $today = self::dependsOnToday($config);
-        if ($today) {
-            $ttl = min($ttl, self::secondsToMidnight());
-        }
-
         $key = 'nucleo_coll_' . md5((string) wp_json_encode([
             $doc,
             $config->toArray(),
@@ -49,6 +43,35 @@ final class CollectionCache
             // L'HTML delle schede contiene date ed etichette nella lingua della richiesta.
             determine_locale(),
         ]) . (CollectionQuery::perUser($config) ? '|user:' . get_current_user_id() : ''));
+
+        if (!isset(self::$memo[$key])) {
+            self::$memo[$key] = self::load($key, $doc, $config, $state, $template, $context, $today);
+        }
+
+        return self::$memo[$key];
+    }
+
+    /** Solo per i test: svuota il memo della richiesta. */
+    public static function resetMemo(): void
+    {
+        self::$memo = [];
+    }
+
+    /**
+     * @param array<string,mixed> $template
+     * @param array{taxonomy: string, term: int}|null $context
+     */
+    private static function load(string $key, int $doc, CollectionConfig $config, CollectionState $state, array $template, ?array $context, bool $today): CollectionPage
+    {
+        $ttl = self::ttl($config);
+        // Ttl 0 o ricerca testuale attiva: nessuna lettura né scrittura della cache.
+        if ($ttl === 0 || self::hasText($config, $state)) {
+            return CollectionQuery::page($config, $state, $template, $context);
+        }
+
+        if ($today) {
+            $ttl = min($ttl, self::secondsToMidnight());
+        }
 
         // Anteprima con un punto di vista simulato: niente cache, la voce non deve arrivare ai visitatori veri.
         if (Viewer::simulated()) {

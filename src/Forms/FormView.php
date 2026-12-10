@@ -498,6 +498,10 @@ final class FormView
                 . '</div>';
         }
 
+        // optionsFrom: le scelte statiche, poi quelle dai post.
+        if (isset($field['optionsFrom'])) {
+            $field['options'] = [...$field['options'], ...OptionsSource::resolve($field['optionsFrom'])];
+        }
         $id = 'nc-' . $node . '-' . $name;
         $errorId = $id . '-error';
         $message = self::errorText($fill, $name);

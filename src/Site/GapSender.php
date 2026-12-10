@@ -60,6 +60,17 @@ final class GapSender
         return self::sendAll(Gaps::due(PHP_INT_MAX, self::BATCH));
     }
 
+    /**
+     * Conferma le lacune con queste chiavi sulla versione installata e le invia subito, fino a BATCH. Le altre confermate
+     * partono con il cron. Chiamata da gap-report con resend e un elenco di chiavi.
+     * @param list<string> $keys
+     * @return list<array{need:string, status:string, issue:?string}>
+     */
+    public static function resendKeys(array $keys): array
+    {
+        return self::sendAll(array_slice(Gaps::confirm($keys), 0, self::BATCH));
+    }
+
     /** Cron: reinvia le lacune dovute e programma il giro successivo, se ce ne sono ancora in attesa. */
     public static function retry(): void
     {

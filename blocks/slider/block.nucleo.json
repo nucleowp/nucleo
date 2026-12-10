@@ -20,6 +20,9 @@
     "loop": { "type": "boolean", "default": true },
     "dots": { "type": "boolean", "default": false },
     "controlsPosition": { "type": "string", "enum": ["below", "bottom-left", "bottom-right", "bottom-center"], "default": "below" },
+    "dotsPosition": { "type": "string", "enum": ["below", "bottom-left", "bottom-right", "bottom-center"], "description": "Position of the dots. If missing or invalid, controlsPosition is used." },
+    "arrowsPosition": { "type": "string", "enum": ["below", "bottom-left", "bottom-right", "bottom-center"], "description": "Position of the prev and next arrows. If missing or invalid, controlsPosition is used." },
+    "pausePosition": { "type": "string", "enum": ["below", "bottom-left", "bottom-right", "bottom-center"], "description": "Position of the pause button. If missing or invalid, controlsPosition is used." },
     "speed": { "type": "integer", "min": 100, "max": 3000, "default": 500 },
     "pauseOnHover": { "type": "boolean", "default": true }
   },
@@ -40,7 +43,10 @@
     "track": " .nc-slider__track",
     "slide": " .nc-slider__slide",
     "controls": " .nc-slider__controls",
-    "dots": " .nc-slider__dots"
+    "dots": " .nc-slider__dots",
+    "arrows": " .nc-slider__arrows",
+    "pause": " .nc-slider__pause",
+    "ui": " .nc-slider__ui"
   },
   "renderer": "Nucleo\\Blocks\\Core\\SliderRenderer",
   "migrations": {}

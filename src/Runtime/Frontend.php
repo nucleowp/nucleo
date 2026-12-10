@@ -7,6 +7,7 @@ namespace Nucleo\Runtime;
 defined('ABSPATH') || exit;
 
 use Nucleo\Compiler\RebuildQueue;
+use Nucleo\Runtime\Collection\CollectionIndex;
 use Nucleo\Seo\HeadMeta;
 use Nucleo\Seo\StructuredData;
 use Nucleo\Storage\ArtifactStore;
@@ -71,6 +72,7 @@ final class Frontend
             // dentro Areas::prepare, e filterContent deve già riconoscere il post e i suoi slot.
             self::$postId = $postId;
             self::$slots = self::slots($rt['slots'] ?? null);
+            CollectionIndex::add($postId, self::$slots);
             remove_filter('the_content', 'wpautop');
             remove_filter('the_content', 'wptexturize');
         }

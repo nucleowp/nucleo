@@ -14,7 +14,7 @@ defined('ABSPATH') || exit;
  */
 final class Library
 {
-    public const ROOTS = ['post', 'item', 'param', 'term', 'author', 'user', 'site', 'form', 'acf', 'metabox', 'jetengine', 'woo', 'query', 'var'];
+    public const ROOTS = ['post', 'item', 'param', 'term', 'author', 'user', 'site', 'form', 'acf', 'metabox', 'jetengine', 'woo', 'query', 'var', 'collection'];
 
     /** Nomi di post che indicano il campo WordPress; un campo del modello con questi nomi si legge con post.field.<nome>. */
     public const POST_RESERVED = ['id', 'title', 'date', 'modified', 'excerpt', 'content', 'url', 'slug', 'type', 'image', 'author', 'parent', 'tax', 'field', 'menu_order'];
@@ -22,6 +22,7 @@ final class Library
     /** @var array<string,array{args:list<string>,returns:string}> */
     public const FUNCTIONS = [
         'count' => ['args' => ['list<any>'], 'returns' => 'number'],
+        'sum' => ['args' => ['list<number>'], 'returns' => 'number'],
         'filled' => ['args' => ['any'], 'returns' => 'boolean'],
         'empty' => ['args' => ['any'], 'returns' => 'boolean'],
         'join' => ['args' => ['list<any>', 'literal:text?'], 'returns' => 'text'],

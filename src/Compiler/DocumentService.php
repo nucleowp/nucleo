@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Bindings\WpBindingSource;
 use Nucleo\Blocks\Registry;
+use Nucleo\Expr\Wp\Expr;
 use Nucleo\Layout\LayoutConditions;
 use Nucleo\Layout\PostTypes;
 use Nucleo\Quality\Issue;
@@ -385,6 +386,10 @@ final class DocumentService
     {
         $previous = self::$writing;
         self::$writing = true;
+        if (!$previous) {
+            // Ogni documento parte con il suo budget di espressioni e lo schema aggiornato (#280).
+            Expr::renew();
+        }
         try {
             return $fn();
         } finally {

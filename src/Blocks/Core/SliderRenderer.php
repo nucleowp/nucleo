@@ -13,6 +13,8 @@ use Nucleo\Blocks\RenderContext;
 /** Carosello: scroll-snap (slide) o dissolvenza (fade). Nessuno script obbligatorio; view.js collega frecce, pallini e autoplay. */
 final class SliderRenderer implements Renderer
 {
+    private const POSITIONS = ['below', 'bottom-left', 'bottom-right', 'bottom-center'];
+
     public function render(Node $node, RenderContext $ctx): string
     {
         $label = is_string($node->content['label'] ?? null) && $node->content['label'] !== ''
@@ -45,6 +47,11 @@ final class SliderRenderer implements Renderer
             ? $controlsPosition
             : 'below';
 
+        // Ogni posizione ricade su controlsPosition se manca o non è valida.
+        $dotsPosition = self::position($node->settings['dotsPosition'] ?? null, $controlsPosition);
+        $pausePosition = self::position($node->settings['pausePosition'] ?? null, $controlsPosition);
+        $arrowsPosition = self::position($node->settings['arrowsPosition'] ?? null, $controlsPosition);
+
         $total = count($node->children);
         $slides = '';
         foreach ($node->children as $index => $child) {
@@ -68,34 +75,54 @@ final class SliderRenderer implements Renderer
             $dotsHtml .= '</div>';
         }
 
-        $controls = '';
-        if ($arrows || $autoplay > 0) {
-            $controls = '<div class="nc-slider__controls">';
-            if ($arrows) {
-                $controls .= '<button type="button" class="nc-slider__prev" aria-label="'
-                    . self::escape(self::text($node, 'prevLabel', __('Previous slide', 'nucleo'))) . '"><span aria-hidden="true">←</span></button>';
-            }
-            if ($autoplay > 0) {
-                // Dal server parte come "Pause carousel"; view.js lo passa a "Play carousel" con prefers-reduced-motion.
-                $pauseLabel = self::escape(self::text($node, 'pauseLabel', __('Pause carousel', 'nucleo')));
-                $playLabel = self::escape(self::text($node, 'playLabel', __('Play carousel', 'nucleo')));
-                $controls .= '<button type="button" class="nc-slider__toggle" aria-label="' . $pauseLabel . '"'
-                    . ' data-label-pause="' . $pauseLabel . '" data-label-play="' . $playLabel . '">'
-                    . '<span aria-hidden="true">❚❚</span></button>';
-            }
-            if ($arrows) {
-                $controls .= '<button type="button" class="nc-slider__next" aria-label="'
-                    . self::escape(self::text($node, 'nextLabel', __('Next slide', 'nucleo'))) . '"><span aria-hidden="true">→</span></button>';
-            }
-            $controls .= '</div>';
+        $prevHtml = '';
+        if ($arrows) {
+            $prevHtml = '<button type="button" class="nc-slider__prev" aria-label="'
+                . self::escape(self::text($node, 'prevLabel', __('Previous slide', 'nucleo'))) . '"><span aria-hidden="true">←</span></button>';
+        }
+
+        $pauseHtml = '';
+        if ($autoplay > 0) {
+            // Dal server parte come "Pause carousel"; view.js lo passa a "Play carousel" con prefers-reduced-motion.
+            $pauseLabel = self::escape(self::text($node, 'pauseLabel', __('Pause carousel', 'nucleo')));
+            $playLabel = self::escape(self::text($node, 'playLabel', __('Play carousel', 'nucleo')));
+            $pauseHtml = '<button type="button" class="nc-slider__toggle" aria-label="' . $pauseLabel . '"'
+                . ' data-label-pause="' . $pauseLabel . '" data-label-play="' . $playLabel . '">'
+                . '<span aria-hidden="true">❚❚</span></button>';
+        }
+
+        $nextHtml = '';
+        if ($arrows) {
+            $nextHtml = '<button type="button" class="nc-slider__next" aria-label="'
+                . self::escape(self::text($node, 'nextLabel', __('Next slide', 'nucleo'))) . '"><span aria-hidden="true">→</span></button>';
         }
 
         // Fuori da "below" punti e controlli stanno in un solo contenitore assoluto sopra le slide.
-        $overlay = '';
-        if ($controlsPosition !== 'below' && ($dotsHtml !== '' || $controls !== '')) {
-            $overlay = '<div class="nc-slider__ui nc-slider__ui--' . $controlsPosition . '">'
-                . $dotsHtml . $controls
-                . '</div>';
+        $after = '';
+        if ($dotsPosition === $pausePosition && $pausePosition === $arrowsPosition) {
+            $controls = ($arrows || $autoplay > 0)
+                ? '<div class="nc-slider__controls">' . $prevHtml . $pauseHtml . $nextHtml . '</div>'
+                : '';
+            $after = $dotsPosition === 'below'
+                ? $dotsHtml . $controls
+                : self::ui($dotsPosition, $dotsHtml . $controls);
+        } else {
+            // Posizioni diverse: un contenitore per posizione, con punti, poi pausa, poi frecce.
+            $pauseGroup = $pauseHtml === ''
+                ? ''
+                : '<div class="nc-slider__controls nc-slider__pause">' . $pauseHtml . '</div>';
+            $arrowsHtml = $prevHtml . $nextHtml;
+            $arrowsGroup = $arrowsHtml === ''
+                ? ''
+                : '<div class="nc-slider__controls nc-slider__arrows">' . $arrowsHtml . '</div>';
+            foreach (self::POSITIONS as $position) {
+                $after .= self::ui(
+                    $position,
+                    ($dotsPosition === $position ? $dotsHtml : '')
+                    . ($pausePosition === $position ? $pauseGroup : '')
+                    . ($arrowsPosition === $position ? $arrowsGroup : '')
+                );
+            }
         }
 
         $class = self::escape($ctx->classes($node));
@@ -109,8 +136,26 @@ final class SliderRenderer implements Renderer
             . ' data-pause-on-hover="' . ($pauseOnHover ? 'true' : 'false') . '"'
             . ' style="--nc-slider-speed:' . $speed . 'ms">'
             . '<div class="nc-slider__track">' . $slides . '</div>'
-            . ($controlsPosition === 'below' ? $dotsHtml . $controls : $overlay)
+            . $after
             . '</div>';
+    }
+
+    /**
+     * Posizione valida, altrimenti il predefinito.
+     */
+    private static function position(mixed $value, string $fallback): string
+    {
+        return is_string($value) && in_array($value, self::POSITIONS, true) ? $value : $fallback;
+    }
+
+    /**
+     * Contenitore di punti e controlli in una posizione; vuoto se non c'è nulla da mostrare.
+     */
+    private static function ui(string $position, string $inner): string
+    {
+        return $inner === ''
+            ? ''
+            : '<div class="nc-slider__ui nc-slider__ui--' . $position . '">' . $inner . '</div>';
     }
 
     /**

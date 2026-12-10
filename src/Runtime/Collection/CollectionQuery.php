@@ -240,6 +240,17 @@ final class CollectionQuery
     }
 
     /**
+     * Filtro search con sorgente termini: cerca nel nome del termine (#275).
+     * @return array<string,string>
+     */
+    private static function termSearchArgs(CollectionConfig $config, CollectionState $state): array
+    {
+        $search = trim(CollectionView::searchText($config, $state));
+
+        return $search === '' ? [] : ['name__like' => $search];
+    }
+
+    /**
      * Sorgente terms: i termini della tassonomia, ognuno disegnato come scheda. Niente filtri né conteggi.
      * @param array<string,mixed> $template
      */
@@ -260,6 +271,7 @@ final class CollectionQuery
             ['taxonomy' => $config->taxonomy, 'hide_empty' => $config->hideEmpty, 'hierarchical' => false],
             $parent,
             self::termOrderArgs($config),
+            self::termSearchArgs($config, $state),
         );
         $count = get_terms(array_merge($args, ['fields' => 'count']));
         $total = is_numeric($count) ? (int) $count : 0;

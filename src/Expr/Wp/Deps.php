@@ -13,7 +13,7 @@ final class Deps
 {
     private const POST_FIELDS = ['id', 'title', 'date', 'modified', 'excerpt', 'content', 'url', 'slug', 'type', 'image', 'parent', 'menu_order'];
 
-    private const ROOTS = ['author', 'site', 'term', 'user', 'acf', 'metabox', 'jetengine', 'woo', 'query'];
+    private const ROOTS = ['author', 'site', 'term', 'user', 'acf', 'metabox', 'jetengine', 'woo', 'query', 'collection'];
 
     /** @return list<string> */
     public static function fromPlan(ReadPlan $plan): array

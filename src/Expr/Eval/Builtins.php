@@ -31,6 +31,7 @@ final class Builtins
         // L'ultimo ramo è refs: i nomi sono già stati controllati contro Library::FUNCTIONS.
         return match ($name) {
             'count' => self::countItems($args[0]),
+            'sum' => self::sumItems($args[0]),
             'filled' => self::filled($args[0]),
             'empty' => !self::filled($args[0]),
             'join' => self::joinTexts($args[0], self::literal($args[1] ?? ', '), $r),
@@ -155,6 +156,27 @@ final class Builtins
         }
 
         return (string) $v;
+    }
+
+    /** sum([a, b]): somma dei numeri della lista; i valori nulli valgono 0 (es. una collection assente). */
+    private static function sumItems(mixed $v): int|float|null
+    {
+        if ($v === null) {
+            return 0;
+        }
+        if (!is_array($v) || !array_is_list($v)) {
+            return null;
+        }
+        $total = 0;
+        foreach ($v as $item) {
+            if (is_int($item) || is_float($item)) {
+                $total += $item;
+            } elseif ($item !== null) {
+                return null;
+            }
+        }
+
+        return $total;
     }
 
     private static function countItems(mixed $v): ?int

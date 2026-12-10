@@ -159,3 +159,12 @@
 .nc-slider__ui .nc-slider__controls {
   margin-top: 0;
 }
+
+/* Gruppo "below" con posizioni diverse: sta nel flusso dopo la traccia, come il blocco intero. */
+.nc-slider__ui--below {
+  position: static;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: var(--nc-space-4);
+}

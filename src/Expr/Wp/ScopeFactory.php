@@ -13,6 +13,7 @@ use Nucleo\Expr\Library;
 use Nucleo\Expr\Scope;
 use Nucleo\Expr\Type;
 use Nucleo\Expr\TypeKind;
+use Nucleo\Expr\Wp\Schema\CollectionsSchema;
 use Nucleo\Expr\Wp\Schema\ExternalSchema;
 use Nucleo\Expr\Wp\Schema\FieldMap;
 use Nucleo\Expr\Wp\Schema\LazySchema;
@@ -96,6 +97,7 @@ final class ScopeFactory
         if (!$context->inCard()) {
             $roots['user'] = Type::of(TypeKind::User, $this->userSchema(true));
             $roots['query'] = Type::of(TypeKind::Row, $this->querySchema());
+            $roots['collection'] = Type::of(TypeKind::Row, new CollectionsSchema());
         }
         if ($context->itemSource !== null) {
             $roots['item'] = $this->itemType($context);

@@ -82,7 +82,7 @@ final class CollectionRest
                 'page' => $page->page,
                 'pages' => $page->pages,
                 'counts' => $page->counts,
-                'status' => CollectionView::countText($data, $page->total),
+                'status' => CollectionView::countText($data, $page->total, CollectionView::searchText($config, $state), CollectionView::shownCount($page)),
             ];
         });
         $response = new \WP_REST_Response($body);

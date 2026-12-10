@@ -8,7 +8,10 @@
   "content": {
     "label": { "type": "string", "translatable": true }
   },
-  "settings": {},
+  "settings": {
+    "source": { "type": "string", "enum": ["children", "headings"], "default": "children", "description": "Where the links come from: children (the child blocks) or headings (the headings of the current post, linked to their ids; the child blocks are ignored)." },
+    "levels": { "type": "array", "items": { "type": "string", "enum": ["h2", "h3", "h4"] }, "default": ["h2", "h3"], "description": "With source headings: the heading levels to list, in page order." }
+  },
   "supports": {
     "style": ["spacing", "size", "color", "border", "effects", "layout", "position", "motion"],
     "responsive": true,
