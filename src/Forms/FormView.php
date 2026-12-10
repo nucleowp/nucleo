@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Blocks\Core\IconRenderer;
 use Nucleo\Runtime\Viewer;
 
-/** Markup del modulo nativo. Dati dello slot: {node, config: FormConfig::toArray(), class, success, successClass}. */
+/** Markup del modulo nativo. Dati dello slot: {node, config: FormConfig::toArray(), class, success, successClass, partsStart, partsEnd}. */
 final class FormView
 {
     /** Lunghezza massima della parte decimale per il passo dei campi number. */
@@ -57,6 +57,9 @@ final class FormView
         // Esito del figlio nc/form-success (slot): testo e classi, già resi.
         $success = is_string($data['success'] ?? null) ? $data['success'] : '';
         $successClass = is_string($data['successClass'] ?? null) ? $data['successClass'] : '';
+        // Figli nc/form-part, già resi: prima dei campi e dopo i pulsanti. Dopo l'invio riuscito non si stampano.
+        $partsStart = is_string($data['partsStart'] ?? null) ? $data['partsStart'] : '';
+        $partsEnd = is_string($data['partsEnd'] ?? null) ? $data['partsEnd'] : '';
         // Ritorno senza JS con errori: valori inviati ed errori per campo, letti una volta sola.
         $back = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => [], 'message' => ''];
         $fill = ['values' => $back['values'], 'errors' => $back['errors']];
@@ -145,6 +148,9 @@ final class FormView
             . $validate
             . $numbering
             . $otpAttrs . '>';
+        if ($status !== 'done') {
+            $html .= $partsStart;
+        }
         $html .= '<p class="nc-native-form__message' . $messageClass . '" role="status" aria-live="polite">'
             . $titleHtml . esc_html($message) . '</p>';
         $html .= self::success($success, $successClass);
@@ -189,7 +195,7 @@ final class FormView
             $html .= self::otp($node, $labels, $otpState, $otpState ? $ticket : '', $config->resendAfter);
         }
 
-        return $html . '</form>';
+        return $html . $partsEnd . '</form>';
     }
 
     /**

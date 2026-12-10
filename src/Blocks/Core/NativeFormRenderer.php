@@ -27,6 +27,7 @@ final class NativeFormRenderer implements Renderer, NodeValidator
 {
     private const TYPE = 'nc/native-form';
     private const SUCCESS = 'nc/form-success';
+    private const PART = 'nc/form-part';
     private const OPTION_TYPES = ['select', 'radio', 'checkboxes'];
     private const STATUSES = ['draft', 'pending'];
     private const PLACEHOLDER = '/\{field:([^}]*)\}/';
@@ -44,11 +45,16 @@ final class NativeFormRenderer implements Renderer, NodeValidator
         )));
 
         // Figlio nc/form-success: il messaggio di esito che lo slot mostra dopo l'invio riuscito.
+        // Figli nc/form-part: contenuto del modulo prima dei campi (start) o dopo i pulsanti (end), nell'ordine.
         $successNode = null;
+        $parts = ['start' => '', 'end' => ''];
         foreach ($node->children as $child) {
-            if ($child->type === self::SUCCESS) {
+            if ($child->type === self::SUCCESS && $successNode === null) {
                 $successNode = $child;
-                break;
+            } elseif ($child->type === self::PART) {
+                $place = ($child->settings['place'] ?? 'start') === 'end' ? 'end' : 'start';
+                $classes = trim('nc-native-form__part ' . $ctx->classes($child));
+                $parts[$place] .= '<div class="' . esc_attr($classes) . '">' . $ctx->renderChildren($child) . '</div>';
             }
         }
 
@@ -58,6 +64,8 @@ final class NativeFormRenderer implements Renderer, NodeValidator
             'class' => $class,
             'success' => $successNode === null ? '' : $ctx->renderChildren($successNode),
             'successClass' => $successNode === null ? '' : $ctx->classes($successNode),
+            'partsStart' => $parts['start'],
+            'partsEnd' => $parts['end'],
         ];
 
         return $ctx->slot(self::TYPE, $data, '');

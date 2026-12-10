@@ -476,7 +476,8 @@
 }
 
 /* Esito del figlio nc/form-success: resta nascosto finché lo script non lo mostra. */
-.nc-native-form__success[hidden] {
+.nc-native-form__success[hidden],
+.nc-native-form__part[hidden] {
 	display: none;
 }
 

@@ -80,6 +80,10 @@ final class BlockTexts
                 'title' => __('Embed', 'nucleo'),
                 'description' => __('YouTube, Vimeo, Google Maps or another oEmbed provider known to WordPress, with a static facade; the iframe loads only on click.', 'nucleo'),
             ],
+            'nc/form-part' => [
+                'title' => __('Form part', 'nucleo'),
+                'description' => __('Content of a native form shown before the fields (place start) or after the buttons (place end), for example a title, an introduction or a link. Hidden after a successful submit, when nc/form-success or the outcome message take its place. Only inside nc/native-form.', 'nucleo'),
+            ],
             'nc/form-success' => [
                 'title' => __('Form success', 'nucleo'),
                 'description' => __('Content shown instead of the outcome message after a successful submit without redirect. Hidden until then, focused when shown. Only inside nc/native-form.', 'nucleo'),

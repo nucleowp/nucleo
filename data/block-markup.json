@@ -89,6 +89,11 @@
         "css": "",
         "dynamic": false
     },
+    "nc/form-part": {
+        "html": "<div class=\"nc-native-form__part …\">children</div> inside the <form> of nc/native-form: place start before the outcome message and the fields, place end after the buttons; hidden attribute after a successful submit",
+        "css": "[hidden]: display none",
+        "dynamic": false
+    },
     "nc/heading": {
         "html": "<h1|h2|h3|h4|h5|h6 class=\"nc-heading …\">inline rich text</h1|h2|h3|h4|h5|h6>; level defaults to 2",
         "css": "margin 0, line-height 1.2, overflow-wrap break-word",

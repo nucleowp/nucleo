@@ -1,0 +1,22 @@
+{
+  "name": "nc/form-part",
+  "version": 1,
+  "title": "Form part",
+  "category": "dynamic",
+  "description": "Content of a native form shown before the fields (place start) or after the buttons (place end), for example a title, an introduction or a link. Hidden after a successful submit, when nc/form-success or the outcome message take its place. Only inside nc/native-form.",
+  "aiHints": "Optional, more than one allowed. Put inside it the nodes that belong to the form and must disappear after a successful submit: a heading, an intro text, a link such as \"Link expired? Ask for a new one\". place start (default) prints it before the fields, place end after the buttons. Content that must stay after the submit goes outside the form.",
+  "content": {},
+  "settings": {
+    "place": { "type": "string", "enum": ["start", "end"], "default": "start", "description": "start: prima dei campi; end: dopo i pulsanti." }
+  },
+  "supports": {},
+  "children": true,
+  "parents": ["nc/native-form"],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer"
+}

@@ -96,6 +96,13 @@ final class Plugin
             self::call('Nucleo\\Site\\LoginBrand');
         }
 
+        // Pagine utente del sito (users.pages): uscita e mail di WordPress con il link per la password.
+        // Quelle mail partono da wp-login.php (recupero, registrazione) o dalla bacheca (nuovo utente, invio del link):
+        // sulle pagine pubbliche niente filtri (RuntimeBudgetTest).
+        if (is_admin() || ($GLOBALS['pagenow'] ?? '') === 'wp-login.php') {
+            self::call('Nucleo\\Users\\UserPages');
+        }
+
         if ($context === Context::Frontend) {
             self::frontend();
 

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.5
+Stable tag: 0.6.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.6 =
+
+* New: The nc/form-part block holds the content of a native form before the fields or after the buttons, such as a title, an introduction or a link; it is hidden after a successful submit.
+* Fixed: A form with the user.resetPassword action was rejected by document validation and by the CLI push.
+* Fixed: The users.pages setting now applies to the WordPress emails and to the logout: the password links lead to the reset page and the logout goes to afterLogout.
 
 = 0.6.5 =
 

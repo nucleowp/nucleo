@@ -913,6 +913,8 @@
 			for (const step of steps) step.hidden = true;
 			if (nav) nav.hidden = true;
 			if (otp) otp.hidden = true;
+			// Figli nc/form-part (titolo, introduzione, link del modulo): spariscono con i campi.
+			for (const part of form.querySelectorAll('.nc-native-form__part')) part.hidden = true;
 			if (otpInput) otpInput.disabled = true;
 			paintProgress({ kind: 'done' });
 			if (success) {
