@@ -43,6 +43,30 @@ final class CollectionIndex
         return $resolved['page'] ?? null;
     }
 
+    /**
+     * Nomi vecchi (filters[].urlAliases) di un parametro condiviso (filters[].urlParam) nelle collection della richiesta.
+     * @return list<string>
+     */
+    public static function aliasesOf(string $urlParam): array
+    {
+        $aliases = [];
+        foreach (self::$slots as $entry) {
+            $filters = $entry['data']['config']['filters'] ?? null;
+            foreach (is_array($filters) ? $filters : [] as $filter) {
+                if (!is_array($filter) || ($filter['urlParam'] ?? null) !== $urlParam || !is_array($filter['urlAliases'] ?? null)) {
+                    continue;
+                }
+                foreach ($filter['urlAliases'] as $alias) {
+                    if (is_string($alias) && !in_array($alias, $aliases, true)) {
+                        $aliases[] = $alias;
+                    }
+                }
+            }
+        }
+
+        return $aliases;
+    }
+
     public static function reset(): void
     {
         self::$slots = [];

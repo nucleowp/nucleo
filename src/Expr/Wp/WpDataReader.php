@@ -97,6 +97,13 @@ final class WpDataReader implements DataReader
     public function param(string $name): ?string
     {
         $value = self::queryParam($name);
+        // #293: un vecchio link (?p_q=) vale per param('q') come per le collection che hanno p_q fra gli urlAliases.
+        foreach ($value === null ? CollectionIndex::aliasesOf($name) : [] as $alias) {
+            $value = self::queryParam($alias);
+            if ($value !== null) {
+                break;
+            }
+        }
         if ($value !== null) {
             self::noPageCache();
         }
