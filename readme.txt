@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.13
+Stable tag: 0.6.14
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,19 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.14 =
+
+* New: Style keys for the dropdown panel of `nc/collection` (radius, padding, width, max height, shadow, offset, border), for its items (padding, radius, hover background, weight of the chosen item, checkbox) and for the count.
+* New: Separate "open" and "with a choice" states for dropdowns, and a badge with the number of choices (`filters[].badge`).
+* New: Search inside the panel (`filters[].menuSearch`) and Clear and Apply buttons (`filters[].actions`).
+* New: With `empty: hide`, a filter with no options that have results is hidden entirely.
+* New: Magnifier inside the field of the `search` filter (`filters[].icon`) and `settings.sortLabelPosition` to put the sort label inside the pill.
+* New: `focusWidth` and `focusOffset` for the focus ring of fields, selects and pills in the collection and the search.
+* New: `nc/offcanvas` has a ✕ button (`settings.closeButton`), a bottom sheet (`side: bottom`, `height`), a side per breakpoint (`sideFrom`) and the `overlay` style group for backdrop, ✕ button and sheet.
+* New: `settings.termIcon` and `termIconPosition` of `nc/post-meta`: an icon before or after each term, for example an arrow in the chips.
+* Fixed: `style.custom` with values per breakpoint (`{"base": …, "md": …}`) passes document validation.
+* Fixed: The rebuild queue no longer loses the `nucleo_rebuild` event when the worker finds the lock busy or stops; if the queue has documents and the schedule is empty, Nucleo reschedules it.
 
 = 0.6.13 =
 

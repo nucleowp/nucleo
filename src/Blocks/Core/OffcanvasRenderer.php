@@ -13,21 +13,25 @@ use Nucleo\Blocks\RenderContext;
 /**
  * Markup (contratto tra renderer, style.css e view.js):
  *
- * <div class="nc-offcanvas … nc-offcanvas--{left|right}" style="--nc-offcanvas-width: {larghezza}">
+ * <div class="nc-offcanvas … nc-offcanvas--{left|right|bottom}[ nc-offcanvas--from-{bp}-{side}]" style="--nc-offcanvas-width: {larghezza}; --nc-offcanvas-height: {altezza}">
  *   <button type="button" class="nc-offcanvas__trigger" aria-expanded="false" aria-controls="{panelId}">
  *     [<span class="nc-offcanvas__trigger-icon" aria-hidden="true">svg</span>] {etichetta} (icona prima o dopo)
  *   </button>
  *   <div class="nc-offcanvas__backdrop" aria-hidden="true" hidden></div>
  *   <div class="nc-offcanvas__panel" id="{panelId}" role="dialog" aria-modal="true" aria-label="{etichetta}" tabindex="-1" hidden>
+ *     [<button type="button" class="nc-offcanvas__close" aria-label="{etichetta chiusura}"><span class="nc-offcanvas__close-icon" aria-hidden="true">svg</span></button>]
  *     figli
  *   </div>
  * </div>
  *
- * Senza JavaScript il pannello resta nascosto; view.js lo apre dal pulsante.
+ * Senza JavaScript il pannello resta nascosto; view.js lo apre dal pulsante e lo chiude da Esc, dal fondo o dal pulsante di chiusura.
  */
 final class OffcanvasRenderer implements Renderer
 {
     private const DEFAULT_WIDTH = '20rem';
+    private const DEFAULT_HEIGHT = '85vh';
+    private const DEFAULT_CLOSE_ICON = 'close';
+    private const BREAKPOINTS = ['md', 'lg', 'xl'];
 
     public function render(Node $node, RenderContext $ctx): string
     {
@@ -37,11 +41,14 @@ final class OffcanvasRenderer implements Renderer
             return '';
         }
 
-        $side = ($node->settings['side'] ?? 'left') === 'right' ? 'right' : 'left';
-        $width = $this->width($node->settings['width'] ?? null);
+        $side = in_array($node->settings['side'] ?? null, ['right', 'bottom'], true) ? $node->settings['side'] : 'left';
+        $width = $this->length($node->settings['width'] ?? null, false, self::DEFAULT_WIDTH);
+        $height = $this->length($node->settings['height'] ?? null, true, self::DEFAULT_HEIGHT);
+        $sideFrom = $this->sideFrom($node->settings['sideFrom'] ?? null);
         $panelId = 'nc-offcanvas-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $node->id);
 
-        $class = esc_attr($ctx->classes($node, 'nc-offcanvas--' . $side));
+        $extra = $sideFrom !== '' ? [$sideFrom] : [];
+        $class = esc_attr($ctx->classes($node, 'nc-offcanvas--' . $side, ...$extra));
         $text = esc_html($label);
         $iconName = $node->settings['triggerIcon'] ?? '';
         $svg = is_string($iconName) && $iconName !== '' ? IconRenderer::svg($iconName) : '';
@@ -50,21 +57,65 @@ final class OffcanvasRenderer implements Renderer
             $text = ($node->settings['triggerIconPosition'] ?? 'before') === 'after' ? $text . $icon : $icon . $text;
         }
 
-        return '<div class="' . $class . '" style="--nc-offcanvas-width: ' . esc_attr($width) . '">'
+        return '<div class="' . $class . '" style="--nc-offcanvas-width: ' . esc_attr($width) . '; --nc-offcanvas-height: ' . esc_attr($height) . '">'
             . '<button type="button" class="nc-offcanvas__trigger" aria-expanded="false" aria-controls="' . esc_attr($panelId) . '">'
             . $text . '</button>'
             . '<div class="nc-offcanvas__backdrop" aria-hidden="true" hidden></div>'
             . '<div class="nc-offcanvas__panel" id="' . esc_attr($panelId) . '" role="dialog" aria-modal="true"'
             . ' aria-label="' . esc_attr($label) . '" tabindex="-1" hidden>'
+            . $this->closeButton($node)
             . $ctx->renderChildren($node)
             . '</div></div>';
     }
 
-    /** Lunghezza CSS semplice (20rem, 320px, 80vw, 50%); con altro valore usa quella predefinita. */
-    private function width(mixed $raw): string
+    /** Pulsante di chiusura come primo figlio del pannello; vuoto se non richiesto. */
+    private function closeButton(Node $node): string
+    {
+        if (($node->settings['closeButton'] ?? false) !== true) {
+            return '';
+        }
+
+        $raw = $node->settings['closeLabel'] ?? null;
+        $label = is_string($raw) ? trim($raw) : '';
+        if ($label === '') {
+            $label = __('Close', 'nucleo');
+        }
+
+        $iconName = $node->settings['closeIcon'] ?? null;
+        if (!is_string($iconName) || preg_match('/^[a-z0-9-]{1,40}$/', $iconName) !== 1) {
+            $iconName = self::DEFAULT_CLOSE_ICON;
+        }
+
+        return '<button type="button" class="nc-offcanvas__close" aria-label="' . esc_attr($label) . '">'
+            . '<span class="nc-offcanvas__close-icon" aria-hidden="true">' . IconRenderer::svg($iconName) . '</span>'
+            . '</button>';
+    }
+
+    /** Classe del pannello laterale da un punto di interruzione in poi; vuota se assente o non valida. */
+    private function sideFrom(mixed $raw): string
+    {
+        if (!is_array($raw)) {
+            return '';
+        }
+
+        $breakpoint = $raw['breakpoint'] ?? null;
+        $side = $raw['side'] ?? null;
+        if (!in_array($breakpoint, self::BREAKPOINTS, true) || !in_array($side, ['left', 'right'], true)) {
+            return '';
+        }
+
+        return 'nc-offcanvas--from-' . $breakpoint . '-' . $side;
+    }
+
+    /**
+     * Lunghezza CSS semplice (20rem, 320px, 80vw, 50%); con altro valore usa quella predefinita.
+     * L'altezza accetta anche vh e dvh.
+     */
+    private function length(mixed $raw, bool $height, string $default): string
     {
         $value = is_string($raw) ? trim($raw) : '';
+        $units = $height ? 'rem|em|px|vw|vh|dvh|%' : 'rem|em|px|vw|%';
 
-        return preg_match('/^\d+(\.\d+)?(rem|em|px|vw|%)$/', $value) === 1 ? $value : self::DEFAULT_WIDTH;
+        return preg_match('/^\d+(\.\d+)?(' . $units . ')$/', $value) === 1 ? $value : $default;
     }
 }

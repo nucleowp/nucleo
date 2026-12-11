@@ -20,3 +20,20 @@
   color: var(--nc-color-text);
   text-decoration: none;
 }
+
+/* Icona accanto al termine (settings.termIcon): in linea con il testo, alta come il carattere. */
+.nc-post-meta__term:has(.nc-post-meta__term-icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+.nc-post-meta__term-icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.nc-post-meta__term-icon svg {
+  width: 1em;
+  height: 1em;
+}

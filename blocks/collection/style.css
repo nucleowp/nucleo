@@ -8,6 +8,8 @@
   --nc-control-radius: initial;
   --nc-control-padding: initial;
   --nc-control-focus: initial;
+  --nc-control-focus-width: initial;
+  --nc-control-focus-offset: initial;
   --nc-control-active-bg: initial;
   --nc-control-active-color: initial;
   --nc-control-active-border: initial;
@@ -17,6 +19,29 @@
   --nc-control-button-radius: initial;
   --nc-control-button-padding: initial;
   --nc-control-popover-bg: initial;
+  --nc-control-popover-radius: initial;
+  --nc-control-popover-padding: initial;
+  --nc-control-popover-width: initial;
+  --nc-control-popover-max-height: initial;
+  --nc-control-popover-shadow: initial;
+  --nc-control-popover-offset: initial;
+  --nc-control-popover-border: initial;
+  --nc-control-option-padding: initial;
+  --nc-control-option-radius: initial;
+  --nc-control-option-hover-bg: initial;
+  --nc-control-option-selected-weight: initial;
+  --nc-control-option-check-size: initial;
+  --nc-control-option-check-accent: initial;
+  --nc-control-count-color: initial;
+  --nc-control-count-size: initial;
+  --nc-control-open-bg: initial;
+  --nc-control-open-color: initial;
+  --nc-control-open-border: initial;
+  --nc-control-selected-bg: initial;
+  --nc-control-selected-color: initial;
+  --nc-control-selected-border: initial;
+  --nc-control-badge-bg: initial;
+  --nc-control-badge-color: initial;
   --nc-collection-columns: initial;
   --nc-collection-rows-columns: initial;
   --nc-collection-gap: initial;
@@ -63,6 +88,33 @@
   border: 0;
 }
 
+/* Campo di ricerca con icona: l'icona sta dentro il campo, a sinistra. */
+.nc-collection__search-field {
+  position: relative;
+  display: block;
+}
+
+.nc-collection__search-icon {
+  position: absolute;
+  inset-inline-start: 0.9em;
+  top: 50%;
+  display: inline-flex;
+  width: 1.1em;
+  height: 1.1em;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--nc-color-muted, currentColor);
+}
+
+.nc-collection__search-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.nc-collection__search-field input {
+  padding-inline-start: 2.25em;
+}
+
 .nc-collection__header {
   margin-bottom: 1rem;
 }
@@ -107,12 +159,35 @@
   opacity: 0;
 }
 
+/* Ordinamento dentro una pillola: la select non ha bordo né fondo propri. */
+.nc-collection__sort--inside {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--nc-control-color, inherit);
+  background: var(--nc-control-bg, var(--nc-color-background));
+  border: var(--nc-control-border, 1px solid var(--nc-color-border));
+  border-radius: var(--nc-control-radius, var(--nc-radius-full));
+  padding: var(--nc-control-padding, 0.3125rem 0.75rem);
+}
+
+.nc-collection__sort--inside select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+
 .nc-collection__pill:focus-within,
+.nc-collection__sort--inside:focus-within,
 .nc-collection__views [data-view]:focus-visible,
 .nc-collection__dropdown > summary:focus-visible,
-.nc-collection__pager a:focus-visible {
-  outline: 2px solid var(--nc-control-focus, var(--nc-color-primary));
-  outline-offset: 2px;
+.nc-collection__pager a:focus-visible,
+.nc-collection__form :where(input:not([type="checkbox"]):not([type="radio"]), select):focus-visible {
+  outline: var(--nc-control-focus-width, 2px) solid var(--nc-control-focus, var(--nc-color-primary));
+  outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
 .nc-collection__pill:has(input:disabled),
@@ -121,10 +196,9 @@
   cursor: not-allowed;
 }
 
-/* Attivo: pillola selezionata, vista premuta, tendina aperta. */
+/* Attivo: pillola selezionata, vista premuta, pagina corrente. */
 .nc-collection__pill:has(input:checked),
 .nc-collection__views [aria-pressed="true"],
-.nc-collection__dropdown[open] > summary,
 .nc-collection__pager [aria-current="page"] {
   font-weight: 600;
   color: var(--nc-control-active-color, var(--nc-color-background));
@@ -137,6 +211,11 @@
   align-items: center;
   gap: 0.375rem;
   margin-bottom: 0.375rem;
+}
+
+/* Voce nascosta dalla ricerca del menu. */
+.nc-collection__option.is-filtered-out {
+  display: none;
 }
 
 .nc-collection__range {
@@ -174,10 +253,39 @@
   transform: rotate(180deg);
 }
 
-/* Tendina con selezioni: bordo attivo e testo in grassetto, anche a menu chiuso. */
-.nc-collection__dropdown:has(input:checked) > summary {
-  border-color: var(--nc-control-active-border, var(--nc-color-primary));
+/* Tendina aperta: colori propri, con riserva sul pieno stato attivo. */
+.nc-collection__dropdown[open] > summary {
   font-weight: 600;
+  color: var(--nc-control-open-color, var(--nc-control-active-color, var(--nc-color-background)));
+  background: var(--nc-control-open-bg, var(--nc-control-active-bg, var(--nc-color-primary)));
+  border-color: var(--nc-control-open-border, var(--nc-control-active-border, var(--nc-color-primary)));
+}
+
+/* Tendina chiusa con selezioni: colori e bordo selezionati, testo in grassetto. */
+.nc-collection__dropdown:has(input:checked):not([open]) > summary {
+  font-weight: 600;
+  color: var(--nc-control-selected-color, var(--nc-control-color, inherit));
+  background: var(--nc-control-selected-bg, var(--nc-control-bg, var(--nc-color-background)));
+  border-color: var(--nc-control-selected-border, var(--nc-control-active-border, var(--nc-color-primary)));
+}
+
+/* Conteggio delle selezioni accanto al riepilogo. */
+.nc-collection__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5em;
+  padding: 0 0.375em;
+  border-radius: var(--nc-radius-full);
+  font-size: 0.75em;
+  line-height: 1.5;
+  background: var(--nc-control-badge-bg, var(--nc-color-primary));
+  color: var(--nc-control-badge-color, var(--nc-color-background));
+}
+
+.nc-collection__count {
+  color: var(--nc-control-count-color, inherit);
+  font-size: var(--nc-control-count-size, 0.875em);
 }
 
 .nc-collection__menu {
@@ -186,19 +294,49 @@
   left: 0;
   z-index: 20;
   display: grid;
-  min-width: 12rem;
-  max-height: 16rem;
+  min-width: var(--nc-control-popover-width, 12rem);
+  max-height: var(--nc-control-popover-max-height, 16rem);
   overflow-y: auto;
-  margin-top: 0.25rem;
-  padding: 0.5rem;
+  margin-top: var(--nc-control-popover-offset, 0.25rem);
+  padding: var(--nc-control-popover-padding, 0.5rem);
   background: var(--nc-control-popover-bg, var(--nc-color-background));
   color: var(--nc-control-color, inherit);
-  border-radius: var(--nc-control-radius, var(--nc-radius-md));
-  box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, currentColor 15%, transparent);
+  border: var(--nc-control-popover-border, none);
+  border-radius: var(--nc-control-popover-radius, var(--nc-radius-md));
+  box-shadow: var(--nc-control-popover-shadow, 0 0.5rem 1.5rem color-mix(in srgb, currentColor 15%, transparent));
 }
 
 .nc-collection__menu .nc-collection__option {
   margin-bottom: 0;
+  padding: var(--nc-control-option-padding, 0.25rem 0.375rem);
+  border-radius: var(--nc-control-option-radius, var(--nc-radius-md));
+}
+
+.nc-collection__menu .nc-collection__option:hover {
+  background: var(--nc-control-option-hover-bg, color-mix(in srgb, currentColor 8%, transparent));
+}
+
+.nc-collection__menu .nc-collection__option:has(input:checked) {
+  font-weight: var(--nc-control-option-selected-weight, 600);
+}
+
+.nc-collection__menu .nc-collection__option input[type="checkbox"],
+.nc-collection__menu .nc-collection__option input[type="radio"] {
+  width: var(--nc-control-option-check-size, auto);
+  height: var(--nc-control-option-check-size, auto);
+  accent-color: var(--nc-control-option-check-accent, auto);
+}
+
+/* Ricerca nel menu: a tutta larghezza. */
+.nc-collection__menu-search {
+  width: 100%;
+}
+
+/* Azioni del menu: a destra, con spazio tra i pulsanti. */
+.nc-collection__menu-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 /* Pulsanti d'azione: applica, apri, chiudi, carica altri, pagine. */

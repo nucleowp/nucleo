@@ -16,7 +16,13 @@
       "type": "string",
       "enum": ["text", "chips"],
       "default": "text"
-    }
+    },
+    "termIcon": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$",
+      "description": "Icon (nc/icon name, e.g. arrow-right) shown next to every term of tax:<taxonomy>. Empty: no icon. Style it with style.parts.termIcon."
+    },
+    "termIconPosition": { "type": "string", "enum": ["before", "after"], "default": "after" }
   },
   "supports": {
     "style": ["typography", "color", "spacing", "motion"],
@@ -27,6 +33,7 @@
   "parts": {
     "item": " .nc-post-meta__item",
     "term": " .nc-post-meta__term",
+    "termIcon": " .nc-post-meta__term-icon",
     "link": " a"
   },
   "children": false,

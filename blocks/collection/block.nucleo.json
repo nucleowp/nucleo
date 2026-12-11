@@ -22,7 +22,10 @@
     "rowsLabel": { "type": "string", "translatable": true },
     "groupCountLabel": { "type": "string", "translatable": true },
     "groupMissingLabel": { "type": "string", "translatable": true },
-    "groupMoreLabel": { "type": "string", "translatable": true }
+    "groupMoreLabel": { "type": "string", "translatable": true },
+    "menuSearchLabel": { "type": "string", "translatable": true, "description": "Placeholder and accessible name of the search field inside a dropdown filter menu." },
+    "menuResetLabel": { "type": "string", "translatable": true, "description": "Text of the button that clears the choices of a dropdown filter menu." },
+    "menuApplyLabel": { "type": "string", "translatable": true, "description": "Text of the button that applies the choices of a dropdown filter menu." }
   },
   "settings": {
     "source": { "type": "string", "enum": ["posts", "component", "terms"], "default": "posts" },
@@ -32,6 +35,7 @@
     "parent": { "type": "string", "default": "", "description": "Source terms: empty for all terms, \"0\" for the top level, or the slug of a term for its direct children." },
     "hideEmpty": { "type": "boolean", "default": true, "description": "Source terms: hide the terms with no posts." },
     "cardSize": { "type": "string", "enum": ["auto", "small"], "default": "auto", "description": "Every source: small sets a narrower minimum column width of the grid (9rem instead of 16rem)." },
+    "sortLabelPosition": { "type": "string", "enum": ["outside", "inside", "hidden"], "default": "outside", "description": "Position of the sort label: outside the select, inside it as its first part, or hidden on screen (kept for screen readers)." },
     "params": { "type": "object", "description": "Source component only: values of the params of the component schema, scalars or arrays of scalars. Other sources: not allowed." },
     "perPage": { "type": "integer", "minimum": 1, "maximum": 200, "default": 12, "description": "Cards per page: up to 48 with paging pages or more, up to 200 with paging none (a higher value counts as the maximum)." },
     "orderby": { "type": "string", "description": "Default posts: date. Default terms: name. Terms accept name, slug, count or field:<key>; posts accept date, title, menu_order or field:<key>." },
@@ -72,6 +76,10 @@
           "count": { "type": "string", "enum": ["paren", "plain", "none"], "default": "paren", "description": "Taxonomy and field filters: number of results next to each option, as (12), as 12, or none." },
           "searchTax": { "type": "array", "items": { "type": "string" }, "description": "Only for type search: taxonomy slugs whose term names the search text matches too; the posts with a matching term are added to the results." },
           "urlAliases": { "type": "array", "maxItems": 5, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" }, "description": "Old names of the URL parameter (e.g. p_q after moving to urlParam q): read when the current name is missing, so saved links keep working; removed from the URL at the first update. Not for ui range." },
+          "badge": { "type": "boolean", "default": false, "description": "Ui dropdown only: shows the number of chosen values next to the button text, hidden when none is chosen." },
+          "menuSearch": { "type": "boolean", "default": false, "description": "Ui dropdown only: adds a search field inside the menu that filters its options." },
+          "actions": { "type": "boolean", "default": false, "description": "Ui dropdown only: adds Clear and Apply buttons at the bottom of the menu." },
+          "icon": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$", "description": "Only for type search: name of an icon shown inside the search field; empty for no icon." },
           "presets": { "type": "array", "items": { "type": "string", "enum": ["upcoming", "past", "month", "year"] } }
         }
       }

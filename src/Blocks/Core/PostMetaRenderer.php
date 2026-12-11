@@ -24,6 +24,8 @@ final class PostMetaRenderer implements Renderer, DynamicRenderer
             'class' => trim($ctx->classes($node)),
             'fields' => is_array($fields) ? array_values($fields) : ['date'],
             'terms' => $terms,
+            'termIcon' => is_string($node->settings['termIcon'] ?? null) ? $node->settings['termIcon'] : '',
+            'termIconPosition' => ($node->settings['termIconPosition'] ?? 'after') === 'before' ? 'before' : 'after',
         ], '');
     }
 
@@ -49,7 +51,7 @@ final class PostMetaRenderer implements Renderer, DynamicRenderer
                 'author' => $this->author($post),
                 'categories' => $this->categories($post),
                 default => is_string($field) && str_starts_with($field, 'tax:')
-                    ? $this->terms($post, substr($field, 4), $terms)
+                    ? $this->terms($post, substr($field, 4), $terms, self::termIcon($data))
                     : '',
             };
             if ($html !== '') {
@@ -94,8 +96,12 @@ final class PostMetaRenderer implements Renderer, DynamicRenderer
         return implode(', ', $links);
     }
 
-    /** Termini del post in una tassonomia; vuoto se la tassonomia non esiste o il post non ne ha. */
-    private function terms(WP_Post $post, string $taxonomy, string $mode): string
+    /**
+     * Termini del post in una tassonomia; vuoto se la tassonomia non esiste o il post non ne ha.
+     *
+     * @param array{0:string,1:string} $icon nome dell'icona del termine e posizione (before|after)
+     */
+    private function terms(WP_Post $post, string $taxonomy, string $mode, array $icon = ['', 'after']): string
     {
         // Solo tassonomie pubbliche: product_visibility o tassonomie interne non escono nella pagina.
         if (!taxonomy_exists($taxonomy) || !is_taxonomy_viewable($taxonomy)) {
@@ -115,10 +121,27 @@ final class PostMetaRenderer implements Renderer, DynamicRenderer
             if (!is_string($link)) {
                 continue;
             }
-            $links[] = '<a class="nc-post-meta__term" href="' . esc_url($link) . '">'
-                . esc_html($term->name) . '</a>';
+            $name = esc_html($term->name);
+            if ($icon[0] !== '') {
+                $name = $icon[1] === 'before' ? $icon[0] . $name : $name . $icon[0];
+            }
+            $links[] = '<a class="nc-post-meta__term" href="' . esc_url($link) . '">' . $name . '</a>';
         }
 
         return implode($mode === 'chips' ? '' : ', ', $links);
+    }
+
+    /**
+     * Icona accanto a ogni termine (#305): [html, posizione]; html vuoto se non impostata o inesistente.
+     * @param array<string,mixed> $data
+     * @return array{0:string,1:string}
+     */
+    private static function termIcon(array $data): array
+    {
+        $name = is_string($data['termIcon'] ?? null) ? $data['termIcon'] : '';
+        $svg = $name !== '' ? IconRenderer::svg($name) : '';
+        $html = $svg !== '' ? '<span class="nc-post-meta__term-icon" aria-hidden="true">' . $svg . '</span>' : '';
+
+        return [$html, ($data['termIconPosition'] ?? 'after') === 'before' ? 'before' : 'after'];
     }
 }

@@ -11,11 +11,12 @@ defined('ABSPATH') || exit;
  * il CSS del blocco la legge sui suoi elementi, con un valore di riserva preso dai token del sito, e la azzera
  * sulla propria radice per non ereditare i valori di un blocco esterno. PropertyMap unisce queste costanti alle sue.
  *
- * Gruppi: controls (nc/collection, nc/search, nc/slider: pillole, tendine, campi, frecce), buttons (nc/collection,
- * nc/search: Applica, Chiudi, Mostra altri, Cerca), choices (nc/collection: stato attivo e pannello a comparsa),
+ * Gruppi: controls (nc/collection, nc/search, nc/slider: pillole, tendine, campi, frecce, anello di fuoco), buttons (nc/collection,
+ * nc/search: Applica, Chiudi, Mostra altri, Cerca), choices (nc/collection: stato attivo, pannello a comparsa, voci, conteggio, badge),
  * carousel (nc/slider: misura delle frecce, punti, distanza dal bordo), link (nc/post-title),
  * results (nc/collection: colonne e spazio della griglia dei risultati, anche per breakpoint),
- * fields (nc/native-form: etichette, testi di aiuto, legend dei gruppi, segni obbligatorio e facoltativo, altezza dei campi).
+ * fields (nc/native-form: etichette, testi di aiuto, legend dei gruppi, segni obbligatorio e facoltativo, altezza dei campi),
+ * overlay (nc/offcanvas: fondo, pulsante di chiusura, foglio).
  */
 final class PartMap
 {
@@ -26,6 +27,8 @@ final class PartMap
         'controlRadius' => ['controls', '--nc-control-radius'],
         'controlPadding' => ['controls', '--nc-control-padding'],
         'controlFocus' => ['controls', '--nc-control-focus'],
+        'focusWidth' => ['controls', '--nc-control-focus-width'],
+        'focusOffset' => ['controls', '--nc-control-focus-offset'],
         'buttonBackground' => ['buttons', '--nc-control-button-bg'],
         'buttonColor' => ['buttons', '--nc-control-button-color'],
         'buttonBorder' => ['buttons', '--nc-control-button-border'],
@@ -35,6 +38,29 @@ final class PartMap
         'controlColorActive' => ['choices', '--nc-control-active-color'],
         'controlBorderActive' => ['choices', '--nc-control-active-border'],
         'popoverBackground' => ['choices', '--nc-control-popover-bg'],
+        'popoverRadius' => ['choices', '--nc-control-popover-radius'],
+        'popoverPadding' => ['choices', '--nc-control-popover-padding'],
+        'popoverWidth' => ['choices', '--nc-control-popover-width'],
+        'popoverMaxHeight' => ['choices', '--nc-control-popover-max-height'],
+        'popoverShadow' => ['choices', '--nc-control-popover-shadow'],
+        'popoverOffset' => ['choices', '--nc-control-popover-offset'],
+        'popoverBorder' => ['choices', '--nc-control-popover-border'],
+        'optionPadding' => ['choices', '--nc-control-option-padding'],
+        'optionRadius' => ['choices', '--nc-control-option-radius'],
+        'optionBackgroundHover' => ['choices', '--nc-control-option-hover-bg'],
+        'optionWeightSelected' => ['choices', '--nc-control-option-selected-weight'],
+        'optionCheckSize' => ['choices', '--nc-control-option-check-size'],
+        'optionCheckAccent' => ['choices', '--nc-control-option-check-accent'],
+        'countColor' => ['choices', '--nc-control-count-color'],
+        'countSize' => ['choices', '--nc-control-count-size'],
+        'controlBackgroundOpen' => ['choices', '--nc-control-open-bg'],
+        'controlColorOpen' => ['choices', '--nc-control-open-color'],
+        'controlBorderOpen' => ['choices', '--nc-control-open-border'],
+        'controlBackgroundSelected' => ['choices', '--nc-control-selected-bg'],
+        'controlColorSelected' => ['choices', '--nc-control-selected-color'],
+        'controlBorderSelected' => ['choices', '--nc-control-selected-border'],
+        'badgeBackground' => ['choices', '--nc-control-badge-bg'],
+        'badgeColor' => ['choices', '--nc-control-badge-color'],
         'controlSize' => ['carousel', '--nc-control-size'],
         'dotColor' => ['carousel', '--nc-control-dot'],
         'dotColorActive' => ['carousel', '--nc-control-dot-active'],
@@ -75,6 +101,12 @@ final class PartMap
         'navJustify' => ['fields', '--nc-form-nav-justify'],
         'errorColor' => ['fields', '--nc-form-error-color'],
         'textareaMinHeight' => ['fields', '--nc-form-textarea-min-height'],
+        'backdropColor' => ['overlay', '--nc-offcanvas-backdrop'],
+        'closeSize' => ['overlay', '--nc-offcanvas-close-size'],
+        'closeColor' => ['overlay', '--nc-offcanvas-close-color'],
+        'closeBackground' => ['overlay', '--nc-offcanvas-close-bg'],
+        'closeRadius' => ['overlay', '--nc-offcanvas-close-radius'],
+        'sheetRadius' => ['overlay', '--nc-offcanvas-sheet-radius'],
     ];
 
     /** Chiavi con un elenco chiuso di valori. */
@@ -91,9 +123,18 @@ final class PartMap
             'controlBackgroundActive', 'controlColorActive', 'popoverBackground', 'dotColor', 'dotColorActive',
             'linkColor', 'linkColorHover', 'labelColor', 'helpColor', 'legendColor', 'legendLine', 'markColor', 'optionalColor',
             'numberColor', 'placeholderColor', 'checkAccent', 'errorColor',
+            'controlBackgroundOpen', 'controlColorOpen', 'controlBackgroundSelected',
+            'controlColorSelected', 'optionBackgroundHover', 'optionCheckAccent', 'countColor', 'badgeBackground',
+            'badgeColor', 'backdropColor', 'closeColor', 'closeBackground',
         ],
-        'space' => ['controlPadding', 'buttonPadding', 'controlsInset', 'resultsGap', 'fieldGap'],
-        'radius' => ['controlRadius', 'buttonRadius', 'checkRadius'],
+        'space' => [
+            'controlPadding', 'buttonPadding', 'controlsInset', 'resultsGap', 'fieldGap',
+            'popoverPadding', 'popoverOffset', 'optionPadding',
+        ],
+        'radius' => [
+            'controlRadius', 'buttonRadius', 'checkRadius',
+            'popoverRadius', 'optionRadius', 'closeRadius', 'sheetRadius',
+        ],
         'font' => ['numberFont'],
     ];
 }

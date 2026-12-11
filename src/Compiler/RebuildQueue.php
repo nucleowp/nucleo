@@ -21,6 +21,8 @@ final class RebuildQueue
     private const FAILED_OPTION = 'nucleo_rebuild_failed';
     private const MUTEX = 'nucleo_rebuild_mutex';
     private const MUTEX_SECONDS = 5;
+    /** Attesa della riserva pianificata prima di ogni lotto del worker. */
+    private const FALLBACK_SECONDS = 60;
     private const WORKER_LOCK = 'nucleo_rebuild_worker';
     private const BUDGET_SECONDS = 20;
     private const MAX_ATTEMPTS = 3;
@@ -193,7 +195,9 @@ final class RebuildQueue
                 static fn (int $id): int => max($now, (int) ($records[$id]['next'] ?? 0)),
                 array_keys($queue)
             ));
-            self::schedule($at);
+            self::reschedule($at);
+        } else {
+            self::unschedule();
         }
 
         return $left;
@@ -288,8 +292,34 @@ final class RebuildQueue
     public static function register(): void
     {
         add_action(self::HOOK, static function (): void {
+            // Riserva prima del lotto: WP-Cron ha già tolto l'evento. Se il worker trova il lock occupato
+            // (ricompilazione sincrona di un push) o il processo si ferma, la coda riparte fra FALLBACK_SECONDS.
+            // drain() la sostituisce con la pianificazione vera a fine lotto.
+            if (self::pending() > 0) {
+                self::schedule(time() + self::FALLBACK_SECONDS);
+            }
             self::run();
         });
+        // Coda piena e niente in calendario (evento perso): si ripianifica alla prima richiesta di admin, cron o WP-CLI.
+        add_action('init', [self::class, 'ensureScheduled'], 100);
+    }
+
+    /** Ripianifica il worker se la coda ha documenti ma il calendario non ha nessuna esecuzione. */
+    public static function ensureScheduled(): void
+    {
+        if (self::pending() > 0 && !self::scheduled()) {
+            self::schedule(time());
+        }
+    }
+
+    /** true se il worker ha un'esecuzione in calendario (WP-Cron o Action Scheduler). */
+    private static function scheduled(): bool
+    {
+        if (function_exists('as_has_scheduled_action')) {
+            return as_has_scheduled_action(self::HOOK, [], 'nucleo');
+        }
+
+        return wp_next_scheduled(self::HOOK) !== false;
     }
 
     /**
@@ -313,6 +343,23 @@ final class RebuildQueue
         }
 
         return $queue;
+    }
+
+    /** Sostituisce la riserva messa prima del lotto con la pianificazione a $at. */
+    private static function reschedule(int $at): void
+    {
+        self::unschedule();
+        self::schedule($at);
+    }
+
+    private static function unschedule(): void
+    {
+        if (function_exists('as_unschedule_all_actions')) {
+            as_unschedule_all_actions(self::HOOK, [], 'nucleo');
+
+            return;
+        }
+        wp_clear_scheduled_hook(self::HOOK);
     }
 
     /** Pianifica il worker a $at (timestamp): adesso, o all'attesa più breve dei fallimenti. */

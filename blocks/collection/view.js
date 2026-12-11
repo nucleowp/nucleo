@@ -97,6 +97,30 @@
 		return (names || []).filter((name) => matchesTarget(name, targets));
 	}
 
+	// Numero di input spuntati dentro un menu a tendina.
+	function badgeCount(details) {
+		return Array.from(details.querySelectorAll('input')).filter((input) => input.checked).length;
+	}
+
+	// Testo in minuscolo e senza accenti, per la ricerca nei menu.
+	function foldText(s) {
+		return (s === null || s === undefined ? '' : String(s)).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+	}
+
+	// Ogni parola della query è presente nel testo (senza maiuscole e accenti). Query vuota: vero.
+	function matchesQuery(text, query) {
+		const hay = foldText(text);
+		return foldText(query).split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
+	}
+
+	// Wrapper con data-empty="hide" in cui tutte le opzioni con valore sono nascoste.
+	function filterEmpty(wrapper) {
+		if (wrapper.getAttribute('data-empty') !== 'hide') return false;
+		return Array.from(wrapper.querySelectorAll('[data-option]'))
+			.filter((label) => (label.getAttribute('data-option') || '') !== '')
+			.every((label) => label.hidden);
+	}
+
 	// Marcatori <!--nc:live D-N-->...<!--/nc:live-->, dati dei commenti in ordine. Restituisce le coppie
 	// {id, start, end} (indici nell'elenco) in ordine di apertura. La chiusura con id si accoppia all'apertura con lo stesso id;
 	// senza id si accoppia all'ultima aperta (annidamento).
@@ -187,7 +211,7 @@
 		liveTimer = setTimeout(refreshLive, LIVE_DELAY);
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -250,6 +274,8 @@
 					if (span) span.textContent = mode === 'plain' ? String(n) : mode === 'none' ? '' : '(' + n + ')';
 				}
 			}
+			refreshBadges();
+			if (data.counts) refreshEmptyFilters();
 		}
 
 		// Aggiunge gli <li> e i gruppi (section) della risposta e sostituisce il pager. Restituisce i nodi nuovi da mettere a fuoco.
@@ -305,6 +331,54 @@
 				else if (['text', 'number', 'date', 'search'].includes(type)) input.value = '';
 			}
 			for (const select of form.querySelectorAll('select')) select.selectedIndex = 0;
+		}
+
+		// Badge dei menu a tendina: numero di opzioni spuntate, nascosto a zero.
+		function refreshBadges() {
+			for (const badge of root.querySelectorAll('[data-badge]')) {
+				const details = badge.closest('.nc-collection__dropdown');
+				if (!details) continue;
+				const count = api.badgeCount(details);
+				badge.textContent = String(count);
+				badge.hidden = count === 0;
+			}
+		}
+
+		// Wrapper con data-empty="hide" nascosti quando non resta nessuna opzione.
+		function refreshEmptyFilters() {
+			for (const wrapper of root.querySelectorAll('[data-filter][data-empty="hide"]')) {
+				wrapper.hidden = api.filterEmpty(wrapper);
+			}
+		}
+
+		// Nasconde nel menu le opzioni che non corrispondono alla ricerca (classe is-filtered-out).
+		function filterMenu(search) {
+			const menu = search.closest('.nc-collection__menu');
+			if (!menu) return;
+			for (const label of menu.querySelectorAll('[data-option]')) {
+				label.classList.toggle('is-filtered-out', !api.matchesQuery(label.textContent, search.value));
+			}
+		}
+
+		// Reset del menu: deseleziona le opzioni, svuota la ricerca e avvisa il form.
+		function resetMenu(details) {
+			for (const input of details.querySelectorAll('input')) {
+				if (input.type === 'radio') input.checked = input.value === '';
+				else if (input.type === 'checkbox') input.checked = false;
+			}
+			const search = details.querySelector('.nc-collection__menu-search');
+			if (search) {
+				search.value = '';
+				filterMenu(search);
+			}
+			form.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+
+		// Applica il menu: lo chiude e riporta il fuoco sul riepilogo.
+		function applyMenu(details) {
+			details.open = false;
+			const summary = details.querySelector('summary');
+			if (summary) summary.focus();
 		}
 
 		// Ricarica i risultati con lo stato del modulo. Errore: invio GET senza script.
@@ -418,6 +492,7 @@
 		});
 		form.addEventListener('change', () => {
 			clearTimeout(timer);
+			refreshBadges();
 			refresh();
 		});
 		form.addEventListener('input', (event) => {
@@ -425,6 +500,14 @@
 			clearTimeout(timer);
 			timer = setTimeout(refresh, SEARCH_DELAY);
 		});
+
+		// La ricerca nel menu filtra le opzioni già presenti: non invia il form.
+		for (const search of root.querySelectorAll('.nc-collection__menu-search')) {
+			search.addEventListener('input', (event) => {
+				event.stopPropagation();
+				filterMenu(search);
+			});
+		}
 
 		root.addEventListener('click', (event) => {
 			if (hit(event.target, '.nc-collection-reset')) {
@@ -447,6 +530,18 @@
 				// «Tutti» del gruppo: il filtro passa al valore del gruppo, poi si aggiornano i risultati.
 				setFilterValue(groupMore.getAttribute('data-filter'), groupMore.getAttribute('data-value'));
 				refresh();
+				return;
+			}
+			const menuReset = hit(event.target, '.nc-collection__menu-reset');
+			if (menuReset) {
+				const details = menuReset.closest('details');
+				if (details) resetMenu(details);
+				return;
+			}
+			const menuApply = hit(event.target, '.nc-collection__menu-apply');
+			if (menuApply) {
+				const details = menuApply.closest('details');
+				if (details) applyMenu(details);
 				return;
 			}
 			const view = hit(event.target, '.nc-collection__views [data-view]');
@@ -522,6 +617,8 @@
 			const known = Array.from(views.querySelectorAll('[data-view]')).some((b) => b.getAttribute('data-view') === saved);
 			if (saved && known) setView(saved);
 		}
+
+		refreshBadges();
 	}
 
 	// Chiude i menu a tendina aperti quando si clicca fuori.

@@ -8,6 +8,8 @@
   --nc-control-radius: initial;
   --nc-control-padding: initial;
   --nc-control-focus: initial;
+  --nc-control-focus-width: initial;
+  --nc-control-focus-offset: initial;
   --nc-control-button-bg: initial;
   --nc-control-button-color: initial;
   --nc-control-button-border: initial;
@@ -44,8 +46,8 @@
 
 .nc-search__field:focus-visible,
 .nc-search__button:focus-visible {
-  outline: 2px solid var(--nc-control-focus, var(--nc-color-primary, #2563eb));
-  outline-offset: 2px;
+  outline: var(--nc-control-focus-width, 2px) solid var(--nc-control-focus, var(--nc-color-primary, #2563eb));
+  outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
 .nc-search__label.screen-reader-text {
@@ -152,8 +154,8 @@
 }
 
 .nc-search__clear:focus-visible {
-  outline: 2px solid var(--nc-control-focus, var(--nc-color-primary, #2563eb));
-  outline-offset: 2px;
+  outline: var(--nc-control-focus-width, 2px) solid var(--nc-control-focus, var(--nc-color-primary, #2563eb));
+  outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
 .nc-search__clear svg {

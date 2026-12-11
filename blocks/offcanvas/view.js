@@ -63,6 +63,11 @@
     // Clic sul fondo oscurato: chiude il pannello.
     if (backdrop) backdrop.addEventListener('click', close);
 
+    // Clic sul pulsante di chiusura nel pannello (anche sull'icona al suo interno): chiude come Esc.
+    panel.addEventListener('click', (event) => {
+      if (event.target.closest('.nc-offcanvas__close')) close();
+    });
+
     doc.addEventListener('keydown', (event) => {
       if (!isOpen()) return;
       if (event.key === 'Escape') {

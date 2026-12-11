@@ -34,6 +34,8 @@ final class CollectionConfig
     /** Nome vecchio di un parametro: anche con _, come prefisso_chiave. */
     private const ALIAS_RE = '/\A[a-z][a-z0-9_-]{0,63}\z/';
     private const TAXONOMY_RE = '/\A[a-z0-9_-]{1,32}\z/';
+    /** Nome dell'icona del filtro di ricerca (IconRenderer); "" senza icona. */
+    private const ICON_RE = '/\A[a-z0-9-]{1,40}\z/';
     private const POST_TYPE_RE = '/\A[a-z0-9_-]{1,20}\z/';
     private const COMPONENT_RE = '/\A[A-Za-z0-9_.:\/-]{1,64}\z/';
     /** parent della sorgente terms: "0" o uno slug (anche con %xx, come li scrive sanitize_title). */
@@ -47,7 +49,7 @@ final class CollectionConfig
     private const TERM_ORDERBY = ['name', 'slug', 'count'];
 
     /**
-     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}> $filters
+     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}> $filters
      * @param list<array{key:string,label:string,orderby:string,order:string}> $sorts
      * @param list<string> $views
      * @param array<string,scalar|list<scalar>> $params
@@ -88,6 +90,8 @@ final class CollectionConfig
          * @var list<array{key: string, dir: string}>
          */
         public readonly array $orderBy = [],
+        /** Posizione dell'etichetta dell'ordinamento: outside, inside o hidden (solo lettori di schermo). */
+        public readonly string $sortLabelPosition = 'outside',
     ) {
     }
 
@@ -150,6 +154,7 @@ final class CollectionConfig
                 : null,
             whereExpr: $source === 'posts' ? (ExprWhere::source($settings['where'] ?? null) ?? '') : '',
             orderBy: $source === 'posts' ? ExprOrder::parse($settings['orderBy'] ?? null, self::modelFields($postType)) : [],
+            sortLabelPosition: self::enum($settings['sortLabelPosition'] ?? null, ['outside', 'inside', 'hidden'], 'outside'),
         );
     }
 
@@ -159,7 +164,7 @@ final class CollectionConfig
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => []];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => [], 'sortLabelPosition' => 'outside'];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -168,7 +173,7 @@ final class CollectionConfig
             'counts' => 'bool', 'mobileFilters' => 'string',
             'taxonomy' => 'string', 'parent' => 'string', 'hideEmpty' => 'bool', 'cardSize' => 'string',
             'where' => 'list', 'archive' => 'bool', 'then' => 'string', 'thenOrder' => 'string',
-            'whereExpr' => 'string', 'orderBy' => 'list',
+            'whereExpr' => 'string', 'orderBy' => 'list', 'sortLabelPosition' => 'string',
             ])
         ) {
             return null;
@@ -198,7 +203,7 @@ final class CollectionConfig
         foreach ($data['filters'] as $key => $filter) {
             // Filtri salvati prima di placeholder e hideLabel: il default.
             if (is_array($filter)) {
-                $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => [], 'urlAliases' => []];
+                $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => [], 'urlAliases' => [], 'badge' => false, 'menuSearch' => false, 'actions' => false, 'icon' => ''];
                 $data['filters'][$key] = $filter;
             }
             if (
@@ -207,6 +212,7 @@ final class CollectionConfig
                 'multiple' => 'bool', 'taxonomy' => 'string', 'field' => 'string', 'fieldType' => 'string',
                 'param' => 'string', 'presets' => 'list', 'placeholder' => 'string', 'hideLabel' => 'bool',
                 'urlParam' => 'string', 'empty' => 'string', 'count' => 'string', 'searchTax' => 'list', 'urlAliases' => 'list',
+                'badge' => 'bool', 'menuSearch' => 'bool', 'actions' => 'bool', 'icon' => 'string',
                 ])
             ) {
                 return null;
@@ -267,6 +273,7 @@ final class CollectionConfig
             group: is_array($data['group'] ?? null) ? GroupSpec::fromArray($data['group']) : null,
             whereExpr: $data['whereExpr'],
             orderBy: $data['orderBy'],
+            sortLabelPosition: $data['sortLabelPosition'],
         );
     }
 
@@ -300,6 +307,7 @@ final class CollectionConfig
             'group' => $this->group?->toArray(),
             'whereExpr' => $this->whereExpr,
             'orderBy' => $this->orderBy,
+            'sortLabelPosition' => $this->sortLabelPosition,
         ];
     }
 
@@ -336,7 +344,7 @@ final class CollectionConfig
         return $shared !== '' ? $shared : $this->param((string) $filter['key']);
     }
 
-    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}|null */
+    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}|null */
     public function filter(string $key): ?array
     {
         foreach ($this->filters as $filter) {
@@ -368,7 +376,7 @@ final class CollectionConfig
     /**
      * @param list<mixed> $raws
      * @param array<string,string> $fieldTypes
-     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}>
+     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}>
      */
     private static function parseFilters(array $raws, array $fieldTypes): array
     {
@@ -389,7 +397,7 @@ final class CollectionConfig
 
     /**
      * @param array<string,string> $fieldTypes
-     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}|null
+     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}|null
      */
     private static function parseFilter(mixed $raw, array $fieldTypes): ?array
     {
@@ -413,6 +421,11 @@ final class CollectionConfig
         $count = self::enum($raw['count'] ?? null, ['paren', 'plain', 'none'], 'paren');
         // Nomi vecchi del parametro, letti quando manca quello attuale: i link salvati restano validi.
         $urlAliases = [];
+        // Badge del conteggio, ricerca nel menu, azioni del menu e icona della ricerca: solo i flag veri contano.
+        $badge = ($raw['badge'] ?? false) === true;
+        $menuSearch = ($raw['menuSearch'] ?? false) === true;
+        $actions = ($raw['actions'] ?? false) === true;
+        $icon = self::matching($raw['icon'] ?? null, self::ICON_RE);
         if (($raw['ui'] ?? null) !== 'range') {
             foreach (self::items($raw['urlAliases'] ?? null) as $alias) {
                 $name = self::matching($alias, self::ALIAS_RE);
@@ -491,6 +504,10 @@ final class CollectionConfig
             'count' => $count,
             'searchTax' => $searchTax,
             'urlAliases' => $urlAliases,
+            'badge' => $badge,
+            'menuSearch' => $menuSearch,
+            'actions' => $actions,
+            'icon' => $icon,
         ];
     }
 

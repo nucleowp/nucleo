@@ -50,6 +50,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
         'past' => 'pastLabel', 'month' => 'monthLabel', 'from' => 'fromLabel', 'to' => 'toLabel',
         'grid' => 'gridLabel', 'rows' => 'rowsLabel', 'groupCountLabel' => 'groupCountLabel',
         'groupMissingLabel' => 'groupMissingLabel', 'groupMoreLabel' => 'groupMoreLabel',
+        'menuSearch' => 'menuSearchLabel', 'menuReset' => 'menuResetLabel', 'menuApply' => 'menuApplyLabel',
     ];
 
     public function render(Node $node, RenderContext $ctx): string

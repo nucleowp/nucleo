@@ -334,6 +334,9 @@ final class CollectionView
             'to' => __('To', 'nucleo'),
             'grid' => __('Grid', 'nucleo'),
             'rows' => __('Rows', 'nucleo'),
+            'menuSearch' => __('Search options', 'nucleo'),
+            'menuReset' => __('Clear', 'nucleo'),
+            'menuApply' => __('Apply', 'nucleo'),
             /* translators: number next to a group heading: singular|plural, %d is the number of results. */
             'groupCountLabel' => __('1 result|%d results', 'nucleo'),
             'groupMissingLabel' => __('Other', 'nucleo'),
@@ -383,7 +386,7 @@ final class CollectionView
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string} $filter
      */
     private static function filterControl(array $data, array $filter, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
     {
@@ -403,13 +406,22 @@ final class CollectionView
             $type = $filter['type'] === 'search' ? 'search' : 'text';
             $maxlength = $type === 'search' ? ' maxlength="100"' : '';
             $placeholder = $filter['placeholder'] !== '' ? ' placeholder="' . self::e($filter['placeholder']) . '"' : '';
+            $input = '<input class="nc-collection__search" type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . $placeholder . '>';
+            // Icona della ricerca: senza svg (nome sconosciuto) né involucro né classe.
+            $svg = $type === 'search' && $filter['icon'] !== '' ? \Nucleo\Blocks\Core\IconRenderer::svg($filter['icon']) : '';
+            if ($svg !== '') {
+                $input = '<span class="nc-collection__search-field"><span class="nc-collection__search-icon" aria-hidden="true">' . $svg . '</span>' . $input . '</span>';
+            }
+            $iconClass = $svg !== '' ? ' nc-collection__filter--icon' : '';
 
-            return '<fieldset class="nc-collection__filter nc-collection__filter--search" data-filter="' . self::e($key) . '"' . $wrap . '><legend' . $legendClass . '>' . $label . '</legend>'
-                . '<input class="nc-collection__search" type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . $placeholder . '>'
+            return '<fieldset class="nc-collection__filter nc-collection__filter--search' . $iconClass . '" data-filter="' . self::e($key) . '"' . $wrap . '><legend' . $legendClass . '>' . $label . '</legend>'
+                . $input
                 . '</fieldset>';
         }
 
         $all = self::label($data, 'all');
+        // Filtro vuoto con empty 'hide': nascosto se nessun valore è scelto e nessuna opzione ha risultati.
+        $hidden = $hide && $chosen === [] && self::allEmpty($config, $page, $key) ? ' hidden' : '';
 
         if ($filter['ui'] === 'select') {
             $options = '<option value=""' . ($chosen === [] ? ' selected' : '') . '>' . self::e($all) . '</option>';
@@ -421,7 +433,7 @@ final class CollectionView
                     . ($selected ? ' selected' : '') . $disabled . '>' . self::e($text) . '</option>';
             }
 
-            return '<label class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><span' . $legendClass . '>' . $label . '</span> '
+            return '<label class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><span' . $legendClass . '>' . $label . '</span> '
                 . '<select name="' . self::e($name) . '">' . $options . '</select></label>';
         }
 
@@ -448,17 +460,29 @@ final class CollectionView
         }
 
         if ($filter['ui'] === 'dropdown') {
-            return '<details class="nc-collection__dropdown" data-filter="' . self::e($key) . '"' . $wrap . '><summary>' . $label . '</summary>'
-                . '<div class="nc-collection__menu">' . $controls . '</div></details>';
+            // Badge con il numero di valori scelti, nascosto a zero; ricerca e azioni nel menu se il filtro le chiede.
+            $badge = $filter['badge']
+                ? '<span class="nc-collection__badge" data-badge' . (count($chosen) === 0 ? ' hidden' : '') . '>' . count($chosen) . '</span>'
+                : '';
+            $search = $filter['menuSearch']
+                ? '<input type="search" class="nc-collection__menu-search" aria-label="' . self::e(self::label($data, 'menuSearch')) . '" placeholder="' . self::e(self::label($data, 'menuSearch')) . '">'
+                : '';
+            $actions = $filter['actions']
+                ? '<div class="nc-collection__menu-actions"><button type="button" class="nc-collection__menu-reset">' . self::e(self::label($data, 'menuReset')) . '</button>'
+                    . '<button type="button" class="nc-collection__menu-apply">' . self::e(self::label($data, 'menuApply')) . '</button></div>'
+                : '';
+
+            return '<details class="nc-collection__dropdown" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><summary><span class="nc-collection__summary-label">' . $label . '</span>' . $badge . '</summary>'
+                . '<div class="nc-collection__menu">' . $search . $controls . $actions . '</div></details>';
         }
 
-        return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><legend' . $legendClass . '>' . $label . '</legend>'
+        return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><legend' . $legendClass . '>' . $label . '</legend>'
             . $controls . '</fieldset>';
     }
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string} $filter
      */
     private static function rangeControl(array $data, array $filter, CollectionConfig $config, CollectionState $state): string
     {
@@ -489,7 +513,7 @@ final class CollectionView
             . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> ' . self::e($label);
         if ($count !== null && $countStyle !== 'none') {
             $text = $countStyle === 'plain' ? (string) $count : '(' . $count . ')';
-            $html .= ' <span data-count="' . self::e($value) . '">' . $text . '</span>';
+            $html .= ' <span class="nc-collection__count" data-count="' . self::e($value) . '">' . $text . '</span>';
         }
 
         return $html . '</label>';
@@ -516,7 +540,26 @@ final class CollectionView
                 . self::e($sort['label']) . '</option>';
         }
 
-        return '<label class="nc-collection__sort">' . self::e(self::label($data, 'sort')) . ' <select name="' . self::e($config->param('sort')) . '">' . $options . '</select></label>';
+        $text = self::e(self::label($data, 'sort'));
+        $select = '<select name="' . self::e($config->param('sort')) . '">' . $options . '</select>';
+
+        return match ($config->sortLabelPosition) {
+            'inside' => '<label class="nc-collection__sort nc-collection__sort--inside"><span class="nc-collection__sort-label">' . $text . '</span>' . $select . '</label>',
+            'hidden' => '<label class="nc-collection__sort"><span class="nc-collection__sort-label screen-reader-text">' . $text . '</span> ' . $select . '</label>',
+            default => '<label class="nc-collection__sort">' . $text . ' ' . $select . '</label>',
+        };
+    }
+
+    /** Nessuna opzione con risultati: tutti i conteggi a zero. Senza conteggi (null) nessuna opzione è vuota. */
+    private static function allEmpty(CollectionConfig $config, CollectionPage $page, string $key): bool
+    {
+        foreach (self::options($page, $key) as $option) {
+            if (self::count($config, $page, $key, $option['value']) !== 0) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @param array<string,mixed> $data */

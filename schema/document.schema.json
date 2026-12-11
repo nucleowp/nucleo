@@ -135,7 +135,7 @@
               "nth": { "type": "string" },
               "state": { "type": "string" },
               "pseudo": { "type": "string" },
-              "css": { "type": "object", "minProperties": 1, "additionalProperties": { "type": ["string", "number"] } }
+              "css": { "type": "object", "minProperties": 1, "additionalProperties": { "oneOf": [{ "type": ["string", "number"] }, { "type": "object", "minProperties": 1, "additionalProperties": { "type": ["string", "number"] } }] } }
             }
           }
         }
