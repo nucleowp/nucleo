@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.15
+Stable tag: 0.6.16
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,14 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.16 =
+
+* New: `filters[].optionFields` reads term fields, or fields of the related post, for each option, with the labels of model `select` fields.
+* New: Tools for long option lists in `nc/collection`: detail text, facet pills, A–Z index, chosen chips, a count text with `{shown}`, `{total}` and `{selected}`, and a "+N" limit.
+* New: Expanded dropdowns and pill options in the mobile filter panel (`settings.drawerFilters`, `filters[].drawerUi`).
+* New: `nucleo/collection/filter_options` PHP filter to sort, remove or add options from a site component.
+* New: `facet*`, `index*` and `detail*` style keys in the `choices` group.
 
 = 0.6.15 =
 

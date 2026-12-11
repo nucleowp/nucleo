@@ -6,6 +6,7 @@
 	const SEARCH_DELAY = 300;
 	const LIVE_DELAY = 150;
 	const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+	const TOOL_SELECTOR = '.nc-collection__menu-search, .nc-collection__facet, .nc-collection__index, .nc-collection__chosen, .nc-collection__menu-count, .nc-collection__more-options';
 
 	// Coppie [nome, valore] di FormData in URLSearchParams, senza valori vuoti.
 	function paramsFromEntries(entries) {
@@ -142,6 +143,38 @@
 		return foldText(query).split(/\s+/).filter(Boolean).every((word) => hay.includes(word));
 	}
 
+	// Lettera dell'indice: prima lettera del testo senza accenti in maiuscolo; '#' se non è A–Z.
+	function optionLetter(label) {
+		const first = foldText(label).charAt(0).toUpperCase();
+		return /^[A-Z]$/.test(first) ? first : '#';
+	}
+
+	// Opzione visibile se corrisponde alla ricerca, al facet e alla lettera. Stato vuoto: sempre vera.
+	function optionVisible(option, state) {
+		const query = state && state.query ? state.query : '';
+		const facet = state && state.facet ? state.facet : '';
+		const letter = state && state.letter ? state.letter : '';
+		if (!matchesQuery(option.label, query)) return false;
+		if (facet !== '' && option.meta !== facet) return false;
+		return letter === '' || option.letter === letter;
+	}
+
+	// Stato degli strumenti di un contenitore (menu o fieldset), per elemento.
+	const toolStates = new WeakMap();
+	function stateOf(scope) {
+		let state = toolStates.get(scope);
+		if (!state) {
+			state = { query: '', facet: '', letter: '' };
+			toolStates.set(scope, state);
+		}
+		return state;
+	}
+
+	// Contenitore degli strumenti e delle opzioni: il menu a tendina, o il fieldset degli altri ui.
+	function toolScope(el) {
+		return el.closest('.nc-collection__menu') || el.closest('[data-filter]') || el.parentElement;
+	}
+
 	// Wrapper con data-empty="hide" in cui tutte le opzioni con valore sono nascoste.
 	function filterEmpty(wrapper) {
 		if (wrapper.getAttribute('data-empty') !== 'hide') return false;
@@ -240,7 +273,7 @@
 		liveTimer = setTimeout(refreshLive, LIVE_DELAY);
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -265,6 +298,8 @@
 		// Modalità differita: i cambi aggiornano solo l'anteprima, i risultati si aggiornano con Applica.
 		const deferred = root.getAttribute('data-apply') === 'deferred';
 		const mobile = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
+		// Contenitori con strumenti per le opzioni (ricerca, facet, indice, scelte, conteggio, altre).
+		const toolScopes = new Set(Array.from(root.querySelectorAll(TOOL_SELECTOR), toolScope));
 
 		const hit = (target, selector) => {
 			const el = target && target.closest ? target.closest(selector) : null;
@@ -311,6 +346,7 @@
 				}
 			}
 			refreshBadges();
+			refreshAllTools();
 			if (data.counts) refreshEmptyFilters();
 			rebuildChips();
 		}
@@ -393,28 +429,45 @@
 			}
 		}
 
+		// Etichetta del pulsante di rimozione di un chip (aria-label), dal contenitore dei chip.
+		function removeLabel() {
+			return (chipsEl && chipsEl.getAttribute('data-remove-label')) || 'Remove {label}';
+		}
+
+		// Pulsante chip di una scelta: stesso markup per la barra dei chip e per la riga delle scelte di un filtro.
+		function chipButton(chip) {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = 'nc-collection__chip';
+			btn.setAttribute('data-filter', chip.filter);
+			btn.setAttribute('data-value', chip.value);
+			btn.setAttribute('aria-label', api.fillTemplate(removeLabel(), { label: chip.label }));
+			btn.appendChild(document.createTextNode(chip.label));
+			const x = document.createElement('span');
+			x.className = 'nc-collection__chip-x';
+			x.setAttribute('aria-hidden', 'true');
+			x.textContent = '×';
+			btn.appendChild(x);
+			return btn;
+		}
+
 		// Chip dei valori scelti, ricostruiti dal modulo; il contenitore si nasconde se non ce ne sono.
 		function rebuildChips() {
 			if (!chipsEl) return;
 			const chips = api.chosenValues(form);
-			const template = chipsEl.getAttribute('data-remove-label') || 'Remove {label}';
 			chipsEl.textContent = '';
-			for (const chip of chips) {
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = 'nc-collection__chip';
-				btn.setAttribute('data-filter', chip.filter);
-				btn.setAttribute('data-value', chip.value);
-				btn.setAttribute('aria-label', api.fillTemplate(template, { label: chip.label }));
-				btn.appendChild(document.createTextNode(chip.label));
-				const x = document.createElement('span');
-				x.className = 'nc-collection__chip-x';
-				x.setAttribute('aria-hidden', 'true');
-				x.textContent = '×';
-				btn.appendChild(x);
-				chipsEl.appendChild(btn);
-			}
+			for (const chip of chips) chipsEl.appendChild(chipButton(chip));
 			chipsEl.hidden = chips.length === 0;
+		}
+
+		// Riga delle scelte di un filtro (data-chosen): i chip delle opzioni spuntate nel contenitore.
+		function rebuildChosen(scope, row) {
+			const key = row.getAttribute('data-chosen') || '';
+			const values = new Set(Array.from(scope.querySelectorAll('[data-option]'), (el) => el.getAttribute('data-option')));
+			for (const old of Array.from(row.querySelectorAll('.nc-collection__chip'))) old.remove();
+			const chips = api.chosenValues(form).filter((chip) => chip.filter === key && values.has(chip.value));
+			for (const chip of chips) row.appendChild(chipButton(chip));
+			row.hidden = chips.length === 0;
 		}
 
 		// Svuota il modulo a mano: form.reset() riporterebbe i valori del markup iniziale, cioè dell'URL di partenza.
@@ -439,6 +492,69 @@
 			}
 		}
 
+		// Strumenti di un contenitore: ricerca, facet e lettera (aria-pressed), opzioni filtrate, limite,
+		// conteggio del menu e riga delle scelte. Il testo della ricerca è la fonte dello stato.
+		function refreshTools(scope) {
+			const state = stateOf(scope);
+			const search = scope.querySelector('.nc-collection__menu-search');
+			state.query = search ? search.value : '';
+			for (const btn of scope.querySelectorAll('.nc-collection__facet [data-facet]')) {
+				btn.setAttribute('aria-pressed', String((btn.getAttribute('data-facet') || '') === state.facet));
+			}
+			for (const btn of scope.querySelectorAll('.nc-collection__index [data-letter]')) {
+				btn.setAttribute('aria-pressed', String((btn.getAttribute('data-letter') || '') === state.letter));
+			}
+			// Chiave del facet: data-facet-key sul gruppo dei facet; la sua opzione è data-meta-KEY.
+			const facetGroup = scope.querySelector('.nc-collection__facet');
+			const facetKey = facetGroup ? facetGroup.getAttribute('data-facet-key') || '' : '';
+			const metaAttr = 'data-meta-' + facetKey.split('_').join('-');
+			const active = state.query !== '' || state.facet !== '' || state.letter !== '';
+			let shown = 0;
+			let total = 0;
+			for (const el of scope.querySelectorAll('[data-option]')) {
+				const option = {
+					label: el.textContent,
+					meta: facetKey ? el.getAttribute(metaAttr) || '' : '',
+					letter: api.optionLetter(el.getAttribute('data-label') || el.textContent),
+				};
+				const visible = api.optionVisible(option, state);
+				el.classList.toggle('is-filtered-out', !visible);
+				if (el.getAttribute('data-option') === '') continue;
+				total++;
+				if (visible && !el.hidden) shown++;
+			}
+			applyLimit(scope, active);
+			const menuCount = scope.querySelector('.nc-collection__menu-count');
+			if (menuCount) {
+				menuCount.textContent = api.fillTemplate(menuCount.getAttribute('data-template') || '', { shown, total, selected: api.badgeCount(scope) });
+			}
+			for (const row of scope.querySelectorAll('.nc-collection__chosen')) rebuildChosen(scope, row);
+		}
+
+		// Limite: con ricerca, facet o lettera attivi le opzioni nascoste (is-collapsed) si mostrano; alla fine tornano nascoste.
+		function applyLimit(scope, active) {
+			if (active) {
+				for (const el of scope.querySelectorAll('[data-option].is-collapsed')) {
+					el.classList.remove('is-collapsed');
+					el.setAttribute('data-limit-hidden', '');
+				}
+			} else {
+				for (const el of scope.querySelectorAll('[data-option][data-limit-hidden]')) {
+					el.removeAttribute('data-limit-hidden');
+					el.classList.add('is-collapsed');
+				}
+			}
+			const more = scope.querySelector('.nc-collection__more-options');
+			if (!more) return;
+			const n = scope.querySelectorAll('[data-option].is-collapsed').length;
+			more.textContent = api.fillTemplate(more.getAttribute('data-template') || '', { count: n });
+			more.hidden = active || n === 0;
+		}
+
+		function refreshAllTools() {
+			for (const scope of toolScopes) refreshTools(scope);
+		}
+
 		// Wrapper con data-empty="hide" nascosti quando non resta nessuna opzione.
 		function refreshEmptyFilters() {
 			for (const wrapper of root.querySelectorAll('[data-filter][data-empty="hide"]')) {
@@ -448,11 +564,7 @@
 
 		// Nasconde nel menu le opzioni che non corrispondono alla ricerca (classe is-filtered-out).
 		function filterMenu(search) {
-			const menu = search.closest('.nc-collection__menu');
-			if (!menu) return;
-			for (const label of menu.querySelectorAll('[data-option]')) {
-				label.classList.toggle('is-filtered-out', !api.matchesQuery(label.textContent, search.value));
-			}
+			refreshTools(toolScope(search));
 		}
 
 		// Reset del menu: deseleziona le opzioni, svuota la ricerca e avvisa il form.
@@ -556,6 +668,19 @@
 			}
 		}
 
+		// Drawer espanso: ogni menu del pannello si apre e resta aperto (data-forced-open); senza la classe non fa nulla.
+		function forceDropdowns(open) {
+			for (const dd of panel.querySelectorAll('details.nc-collection__dropdown')) {
+				if (open) {
+					dd.open = true;
+					dd.setAttribute('data-forced-open', '');
+				} else if (dd.hasAttribute('data-forced-open')) {
+					dd.open = false;
+					dd.removeAttribute('data-forced-open');
+				}
+			}
+		}
+
 		function openDrawer() {
 			if (!panel) return;
 			panel.classList.add('is-open');
@@ -563,12 +688,14 @@
 			panel.setAttribute('role', 'dialog');
 			panel.setAttribute('aria-modal', 'true');
 			if (openBtn) openBtn.setAttribute('aria-expanded', 'true');
+			if (root.classList.contains('nc-collection--drawer-expanded')) forceDropdowns(true);
 			const first = panel.querySelector(FOCUSABLE);
 			if (first) first.focus();
 		}
 
 		function closeDrawer(restoreFocus) {
 			if (!panel || !isDrawerOpen()) return;
+			forceDropdowns(false);
 			panel.classList.remove('is-open');
 			topLayer(panel, false);
 			panel.removeAttribute('role');
@@ -606,6 +733,7 @@
 		form.addEventListener('change', () => {
 			clearTimeout(timer);
 			refreshBadges();
+			refreshAllTools();
 			if (deferred) preview();
 			else refresh();
 		});
@@ -624,6 +752,11 @@
 		}
 
 		root.addEventListener('click', (event) => {
+			// Con il menu forzato aperto (drawer espanso) il riepilogo non chiude il menu.
+			if (hit(event.target, 'details[data-forced-open] > summary')) {
+				event.preventDefault();
+				return;
+			}
 			if (hit(event.target, '.nc-collection-reset')) {
 				event.preventDefault();
 				clearTimeout(timer);
@@ -651,6 +784,30 @@
 				// «Tutti» del gruppo: il filtro passa al valore del gruppo, poi si aggiornano i risultati.
 				setFilterValue(groupMore.getAttribute('data-filter'), groupMore.getAttribute('data-value'));
 				refresh();
+				return;
+			}
+			const facetBtn = hit(event.target, '.nc-collection__facet [data-facet]');
+			if (facetBtn) {
+				const scope = toolScope(facetBtn);
+				stateOf(scope).facet = facetBtn.getAttribute('data-facet') || '';
+				refreshTools(scope);
+				return;
+			}
+			const letterBtn = hit(event.target, '.nc-collection__index [data-letter]');
+			if (letterBtn) {
+				const scope = toolScope(letterBtn);
+				const state = stateOf(scope);
+				const letter = letterBtn.getAttribute('data-letter') || '';
+				// La stessa lettera di nuovo toglie il filtro.
+				state.letter = state.letter === letter ? '' : letter;
+				refreshTools(scope);
+				return;
+			}
+			const more = hit(event.target, '.nc-collection__more-options');
+			if (more) {
+				const scope = toolScope(more);
+				for (const el of scope.querySelectorAll('[data-option].is-collapsed')) el.classList.remove('is-collapsed');
+				more.hidden = true;
 				return;
 			}
 			const menuReset = hit(event.target, '.nc-collection__menu-reset');
@@ -688,7 +845,7 @@
 				return;
 			}
 			if (event.key !== 'Escape') return;
-			const dropdown = root.querySelector('details.nc-collection__dropdown[open]');
+			const dropdown = root.querySelector('details.nc-collection__dropdown[open]:not([data-forced-open])');
 			if (dropdown) {
 				dropdown.open = false;
 				const summary = dropdown.querySelector('summary');
@@ -752,12 +909,13 @@
 		};
 
 		refreshBadges();
+		refreshAllTools();
 	}
 
-	// Chiude i menu a tendina aperti quando si clicca fuori.
+	// Chiude i menu a tendina aperti quando si clicca fuori; quelli forzati nel drawer espanso restano aperti.
 	function closeDropdowns(event) {
 		for (const dd of document.querySelectorAll('.nc-collection details.nc-collection__dropdown[open]')) {
-			if (!dd.contains(event.target)) dd.open = false;
+			if (!dd.contains(event.target) && !dd.hasAttribute('data-forced-open')) dd.open = false;
 		}
 	}
 

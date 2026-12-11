@@ -27,7 +27,11 @@
     "menuResetLabel": { "type": "string", "translatable": true, "description": "Text of the button that clears the choices of a dropdown filter menu." },
     "menuApplyLabel": { "type": "string", "translatable": true, "description": "Text of the button that applies the choices of a dropdown filter menu." },
     "drawerTitleLabel": { "type": "string", "translatable": true, "description": "Title of the filter drawer; defaults to the filters label." },
-    "removeLabel": { "type": "string", "translatable": true, "description": "Accessible name of an active filter chip; {label} is replaced by the text of the chip." }
+    "removeLabel": { "type": "string", "translatable": true, "description": "Accessible name of an active filter chip; {label} is replaced by the text of the chip." },
+    "chosenLabel": { "type": "string", "translatable": true, "description": "Heading of the list of chosen options in a filter with option fields; defaults to Chosen." },
+    "allOptionsLabel": { "type": "string", "translatable": true, "description": "Heading of the list of all the options in a filter with option fields; defaults to All." },
+    "moreOptionsLabel": { "type": "string", "translatable": true, "description": "Text of the button that shows more options in a filter with limit; {count} is replaced by the number of hidden options, defaults to +{count}." },
+    "indexLabel": { "type": "string", "translatable": true, "description": "Accessible name of the initial letter index of a filter with index alpha; defaults to Initial letter." }
   },
   "settings": {
     "source": { "type": "string", "enum": ["posts", "component", "terms"], "default": "posts" },
@@ -41,6 +45,7 @@
     "toolbar": { "type": "object", "description": "Toolbar of the controls: lists start, end and below with the parts filters, count, active, reset, sort and views, each part at most once." },
     "applyMode": { "type": "string", "enum": ["instant", "deferred"], "default": "instant", "description": "Instant applies each change at once; deferred waits for the Apply button, the form submit, a chip click or the reset link." },
     "drawerSide": { "type": "string", "enum": ["full", "bottom", "left", "right"], "default": "full", "description": "Side of the filter drawer: full screen, a bottom sheet, or a left or right panel." },
+    "drawerFilters": { "type": "string", "enum": ["same", "expanded"], "default": "same", "description": "Filters in the drawer: the same as on the page, or expanded so that every option is shown at once." },
     "applyIcon": { "type": "string", "default": "", "description": "Name of the icon shown in the Apply button; empty for no icon." },
     "closeIcon": { "type": "string", "default": "", "description": "Name of the icon of the drawer close button; empty for the text close button." },
     "params": { "type": "object", "description": "Source component only: values of the params of the component schema, scalars or arrays of scalars. Other sources: not allowed." },
@@ -87,6 +92,14 @@
           "menuSearch": { "type": "boolean", "default": false, "description": "Ui dropdown only: adds a search field inside the menu that filters its options." },
           "actions": { "type": "boolean", "default": false, "description": "Ui dropdown only: adds Clear and Apply buttons at the bottom of the menu." },
           "icon": { "type": "string", "pattern": "^[a-z0-9-]{1,40}$", "description": "Only for type search: name of an icon shown inside the search field; empty for no icon." },
+          "optionFields": { "type": "array", "maxItems": 3, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$" }, "description": "Taxonomy and relation filters: meta keys shown under each option, at most 3; the value of each key is read from the term or the related post." },
+          "optionDetail": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$", "description": "Taxonomy and relation filters: one of optionFields, shown as the detail line of each option." },
+          "facet": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,39}$", "description": "Taxonomy and relation filters: one of optionFields, used to group the options in the menu." },
+          "index": { "type": "string", "enum": ["alpha"], "description": "Taxonomy and relation filters: alpha adds an index of initial letters to the options." },
+          "chosen": { "type": "boolean", "default": false, "description": "Taxonomy and relation filters: lists the chosen options first, under the chosen label." },
+          "menuCount": { "type": "string", "maxLength": 100, "translatable": true, "description": "Text of the count in the menu of a dropdown filter; {shown}, {total} and {selected} are replaced by the numbers." },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Taxonomy and relation filters: number of options shown before the more button." },
+          "drawerUi": { "type": "string", "enum": ["list", "pills"], "default": "list", "description": "Ui of the filter in the drawer: a list of options or pills." },
           "presets": { "type": "array", "items": { "type": "string", "enum": ["upcoming", "past", "month", "year"] } }
         }
       }

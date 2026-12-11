@@ -31,6 +31,9 @@ final class CollectionView
                 $class .= ' nc-collection--drawer-' . $config->drawerSide;
             }
         }
+        if ($config->mobileFilters === 'drawer' && $config->drawerFilters === 'expanded') {
+            $class .= ' nc-collection--drawer-expanded';
+        }
         if ($config->cardSize === 'small') {
             $class .= ' nc-collection--small';
         }
@@ -366,6 +369,10 @@ final class CollectionView
             'menuSearch' => __('Search options', 'nucleo'),
             'menuReset' => __('Clear', 'nucleo'),
             'menuApply' => __('Apply', 'nucleo'),
+            'chosen' => __('Chosen', 'nucleo'),
+            'allOptions' => __('All', 'nucleo'),
+            'moreOptions' => __('+{count}', 'nucleo'),
+            'index' => __('Initial letter', 'nucleo'),
             /* translators: number next to a group heading: singular|plural, %d is the number of results. */
             'groupCountLabel' => __('1 result|%d results', 'nucleo'),
             'groupMissingLabel' => __('Other', 'nucleo'),
@@ -415,7 +422,7 @@ final class CollectionView
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields?:list<string>,optionDetail?:string,facet?:string,index?:string,chosen?:bool,menuCount?:string,limit?:int,drawerUi?:string} $filter
      */
     private static function filterControl(array $data, array $filter, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
     {
@@ -470,43 +477,199 @@ final class CollectionView
         $type = $multiple ? 'checkbox' : 'radio';
         $inputName = $multiple ? $name . '[]' : $name;
         $class = $filter['ui'] === 'pills' ? 'nc-collection__pill' : 'nc-collection__option';
+        $options = self::options($page, $key);
         $controls = '';
         if (!$multiple) {
             $controls .= self::control('radio', $name, '', $all, $chosen === [], null, $class);
         }
-        foreach (self::options($page, $key) as $option) {
+        // Limit: le opzioni non scelte oltre le prime "limit" si collassano dietro il bottone "+N"; le scelte restano visibili.
+        $collapsed = 0;
+        $seen = 0;
+        $limit = (int) ($filter['limit'] ?? 0);
+        foreach ($options as $option) {
+            $selected = in_array($option['value'], $chosen, true);
+            $optionClass = $class;
+            if ($limit > 0 && !$selected) {
+                $seen++;
+                if ($seen > $limit) {
+                    $optionClass .= ' is-collapsed';
+                    $collapsed++;
+                }
+            }
             $controls .= self::control(
                 $type,
                 $inputName,
                 $option['value'],
                 self::optionLabel($data, $filter['type'], $option['value'], $option['label']),
-                in_array($option['value'], $chosen, true),
+                $selected,
                 self::count($config, $page, $key, $option['value']),
-                $class,
+                $optionClass,
                 $hide,
                 $filter['count'],
+                self::optionMeta($filter, $option),
+                self::optionDetail($filter, $option),
             );
         }
+        $more = '';
+        if ($collapsed > 0) {
+            $template = self::label($data, 'moreOptions');
+            $more = '<button type="button" class="nc-collection__more-options" data-template="' . self::e($template) . '">'
+                . self::e(str_replace('{count}', (string) $collapsed, $template)) . '</button>';
+        }
+        // Drawer a pillole: classe sul contenitore del filtro.
+        $pills = ($filter['drawerUi'] ?? 'list') === 'pills' ? ' nc-collection__filter--drawer-pills' : '';
+        $tools = self::tools($data, $filter, $state, $page, $options);
 
         if ($filter['ui'] === 'dropdown') {
             // Badge con il numero di valori scelti, nascosto a zero; ricerca e azioni nel menu se il filtro le chiede.
             $badge = $filter['badge']
                 ? '<span class="nc-collection__badge" data-badge' . (count($chosen) === 0 ? ' hidden' : '') . '>' . count($chosen) . '</span>'
                 : '';
+            // Il placeholder del filtro, se presente, sostituisce quello predefinito; {total} è il numero di opzioni.
+            $placeholder = $filter['placeholder'] !== ''
+                ? str_replace('{total}', (string) count($options), $filter['placeholder'])
+                : self::label($data, 'menuSearch');
             $search = $filter['menuSearch']
-                ? '<input type="search" class="nc-collection__menu-search" aria-label="' . self::e(self::label($data, 'menuSearch')) . '" placeholder="' . self::e(self::label($data, 'menuSearch')) . '">'
+                ? '<input type="search" class="nc-collection__menu-search" aria-label="' . self::e(self::label($data, 'menuSearch')) . '" placeholder="' . self::e($placeholder) . '">'
                 : '';
             $actions = $filter['actions']
                 ? '<div class="nc-collection__menu-actions"><button type="button" class="nc-collection__menu-reset">' . self::e(self::label($data, 'menuReset')) . '</button>'
                     . '<button type="button" class="nc-collection__menu-apply">' . self::applyContent($data, 'menuApply', $config, $page) . '</button></div>'
                 : '';
 
-            return '<details class="nc-collection__dropdown" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><summary><span class="nc-collection__summary-label">' . $label . '</span>' . $badge . '</summary>'
-                . '<div class="nc-collection__menu">' . $search . $controls . $actions . '</div></details>';
+            return '<details class="nc-collection__dropdown' . $pills . '" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><summary><span class="nc-collection__summary-label">' . $label . '</span>' . $badge . '</summary>'
+                . '<div class="nc-collection__menu">' . $search . $tools . $controls . $more . $actions . '</div></details>';
         }
 
-        return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><legend' . $legendClass . '>' . $label . '</legend>'
-            . $controls . '</fieldset>';
+        return '<fieldset class="nc-collection__filter' . $pills . '" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><legend' . $legendClass . '>' . $label . '</legend>'
+            . $tools . $controls . $more . '</fieldset>';
+    }
+
+    /**
+     * Strumenti delle opzioni, nell'ordine: facet, lettere, riga dei scelti, testo del conteggio. Senza chiavi, vuoto.
+     * @param array<string,mixed> $data
+     * @param array<string,mixed> $filter
+     * @param list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}> $options
+     */
+    private static function tools(array $data, array $filter, CollectionState $state, CollectionPage $page, array $options): string
+    {
+        $key = $filter['key'];
+        $tools = self::facet($data, $filter, $options);
+        if (($filter['index'] ?? '') === 'alpha') {
+            $tools .= self::index($data, $options);
+        }
+        if (($filter['chosen'] ?? false)) {
+            $chips = self::filterChips($data, $filter, $state, $page);
+            $tools .= '<div class="nc-collection__chosen" data-chosen="' . self::e($key) . '"' . ($chips === '' ? ' hidden' : '') . '>'
+                . '<span class="nc-collection__chosen-label">' . self::e(self::label($data, 'chosen')) . '</span>' . $chips . '</div>';
+        }
+        if (($filter['menuCount'] ?? '') !== '') {
+            $total = (string) count($options);
+            $text = str_replace(['{shown}', '{total}', '{selected}'], [$total, $total, (string) count(self::chosen($state, $key))], ($filter['menuCount'] ?? ''));
+            $tools .= '<p class="nc-collection__menu-count" data-template="' . self::e(($filter['menuCount'] ?? '')) . '">' . self::e($text) . '</p>';
+        }
+
+        return $tools;
+    }
+
+    /**
+     * Pulsanti dei facet: "Tutti" e poi un valore per ogni campo facet presente tra le opzioni (ordine di apparizione).
+     * @param array<string,mixed> $data
+     * @param array<string,mixed> $filter
+     * @param list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}> $options
+     */
+    private static function facet(array $data, array $filter, array $options): string
+    {
+        if (($filter['facet'] ?? '') === '') {
+            return '';
+        }
+        $field = ($filter['facet'] ?? '');
+        $values = [];
+        foreach ($options as $option) {
+            $value = $option['fields'][$field]['value'] ?? null;
+            if (is_string($value) && $value !== '' && !isset($values[$value])) {
+                $text = $option['fields'][$field]['label'] ?? '';
+                $values[$value] = is_string($text) && $text !== '' ? $text : $value;
+            }
+        }
+        $buttons = '<button type="button" data-facet="" aria-pressed="true">' . self::e(self::label($data, 'allOptions')) . '</button>';
+        foreach ($values as $value => $text) {
+            $buttons .= '<button type="button" data-facet="' . self::e((string) $value) . '" aria-pressed="false">' . self::e($text) . '</button>';
+        }
+
+        return '<div class="nc-collection__facet" role="group" aria-label="' . self::e($filter['label']) . '" data-facet-key="' . self::e(str_replace('_', '-', $field)) . '">'
+            . $buttons . '</div>';
+    }
+
+    /**
+     * Lettere A-Z (disabilitate senza opzioni) e "#" se un'opzione non inizia con una lettera.
+     * @param array<string,mixed> $data
+     * @param list<array{value:string,label:string}> $options
+     */
+    private static function index(array $data, array $options): string
+    {
+        $counts = array_fill_keys(range('A', 'Z'), 0) + ['#' => 0];
+        foreach ($options as $option) {
+            $counts[self::letter($option['label'])]++;
+        }
+        $buttons = '';
+        foreach ($counts as $letter => $count) {
+            if ($letter === '#' && $count === 0) {
+                continue;
+            }
+            $buttons .= '<button type="button" data-letter="' . $letter . '" aria-pressed="false"' . ($count === 0 ? ' disabled' : '') . '>' . $letter . '</button>';
+        }
+
+        return '<div class="nc-collection__index" role="group" aria-label="' . self::e(self::label($data, 'index')) . '">' . $buttons . '</div>';
+    }
+
+    /** Lettera dell'indice: prima lettera dell'etichetta, maiuscola e senza accenti; A-Z oppure "#". */
+    private static function letter(string $label): string
+    {
+        $first = mb_substr(trim($label), 0, 1, 'UTF-8');
+        // Lettera senza accenti, anche fuori da WordPress: decomposizione Unicode, poi via i segni diacritici.
+        if (class_exists(\Normalizer::class)) {
+            $first = (string) preg_replace('/\p{Mn}+/u', '', (string) \Normalizer::normalize($first, \Normalizer::FORM_D));
+        } elseif (function_exists('remove_accents')) {
+            $first = remove_accents($first);
+        }
+        $first = strtoupper($first);
+
+        return preg_match('/\A[A-Z]\z/', $first) === 1 ? $first : '#';
+    }
+
+    /**
+     * Attributi data-meta-CHIAVE dei campi dell'opzione (valore grezzo, chiave con _ come -).
+     * @param array<string,mixed> $filter
+     * @param array{value:string,label:string,fields?:array<string,array{value:string,label:string}>} $option
+     */
+    private static function optionMeta(array $filter, array $option): string
+    {
+        $meta = '';
+        foreach (($filter['optionFields'] ?? []) as $field) {
+            $value = $option['fields'][$field]['value'] ?? null;
+            if (is_string($value)) {
+                $meta .= ' data-meta-' . str_replace('_', '-', $field) . '="' . self::e($value) . '"';
+            }
+        }
+
+        return $meta;
+    }
+
+    /**
+     * Dettaglio sotto il testo dell'opzione: l'etichetta del campo optionDetail, vuoto se il campo manca.
+     * @param array<string,mixed> $filter
+     * @param array{value:string,label:string,fields?:array<string,array{value:string,label:string}>} $option
+     */
+    private static function optionDetail(array $filter, array $option): string
+    {
+        if (($filter['optionDetail'] ?? '') === '') {
+            return '';
+        }
+        $fields = $option['fields'] ?? [];
+        $text = $fields[(string) $filter['optionDetail']]['label'] ?? '';
+
+        return is_string($text) && $text !== '' ? ' <span class="nc-collection__option-detail">' . self::e($text) . '</span>' : '';
     }
 
     /**
@@ -534,12 +697,12 @@ final class CollectionView
      * Opzione con il conteggio: count 'paren' "(n)", 'plain' "n", 'none' nessuno. Senza risultati e non scelta:
      * con empty 'hide' l'etichetta è nascosta (hidden), altrimenti resta disabilitata.
      */
-    private static function control(string $type, string $name, string $value, string $label, bool $checked, ?int $count, string $class, bool $hide = false, string $countStyle = 'paren'): string
+    private static function control(string $type, string $name, string $value, string $label, bool $checked, ?int $count, string $class, bool $hide = false, string $countStyle = 'paren', string $meta = '', string $detail = ''): string
     {
         $disabled = $count === 0 && !$checked;
         $hidden = $hide && $disabled ? ' hidden' : '';
-        $html = '<label class="' . $class . '" data-option="' . self::e($value) . '" data-label="' . self::e($label) . '"' . $hidden . '><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
-            . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> ' . self::e($label);
+        $html = '<label class="' . $class . '" data-option="' . self::e($value) . '" data-label="' . self::e($label) . '"' . $meta . $hidden . '><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
+            . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> ' . self::e($label) . $detail;
         if ($count !== null && $countStyle !== 'none') {
             $text = $countStyle === 'plain' ? (string) $count : '(' . $count . ')';
             $html .= ' <span class="nc-collection__count" data-count="' . self::e($value) . '">' . $text . '</span>';
@@ -648,37 +811,51 @@ final class CollectionView
             if ($filter['ui'] === 'range') {
                 continue;
             }
-            $key = $filter['key'];
-            // Coppie [valore, testo]: il testo della ricerca è la ricerca stessa.
-            $pairs = [];
-            if ($filter['type'] === 'search' || $filter['ui'] === 'text') {
-                $text = trim(self::chosen($state, $key)[0] ?? '');
-                if ($text !== '') {
-                    $pairs[] = [$text, $text];
-                }
-            } else {
-                foreach (self::chosen($state, $key) as $value) {
-                    if ($value === '') {
-                        continue;
-                    }
-                    $label = $value;
-                    foreach (self::options($page, $key) as $option) {
-                        if ($option['value'] === $value) {
-                            $label = $option['label'];
-                            break;
-                        }
-                    }
-                    $pairs[] = [$value, self::optionLabel($data, $filter['type'], $value, $label)];
-                }
-            }
-            foreach ($pairs as [$value, $text]) {
-                $chips .= '<button type="button" class="nc-collection__chip" data-filter="' . self::e($key) . '" data-value="' . self::e($value) . '"'
-                    . ' aria-label="' . self::e(str_replace('{label}', $text, $remove)) . '">' . self::e($text)
-                    . '<span class="nc-collection__chip-x" aria-hidden="true">×</span></button>';
-            }
+            $chips .= self::filterChips($data, $filter, $state, $page);
         }
 
         return '<div class="nc-collection__active" data-active data-remove-label="' . self::e($remove) . '"' . ($chips === '' ? ' hidden' : '') . '>' . $chips . '</div>';
+    }
+
+    /**
+     * Chip di un filtro: una per valore scelto (o una per la ricerca non vuota). Usata dal contenitore attivo e dalla riga dei scelti.
+     * @param array<string,mixed> $data
+     * @param array<string,mixed> $filter
+     */
+    private static function filterChips(array $data, array $filter, CollectionState $state, CollectionPage $page): string
+    {
+        $remove = self::label($data, 'remove');
+        $key = $filter['key'];
+        // Coppie [valore, testo]: il testo della ricerca è la ricerca stessa.
+        $pairs = [];
+        if ($filter['type'] === 'search' || $filter['ui'] === 'text') {
+            $text = trim(self::chosen($state, $key)[0] ?? '');
+            if ($text !== '') {
+                $pairs[] = [$text, $text];
+            }
+        } else {
+            foreach (self::chosen($state, $key) as $value) {
+                if ($value === '') {
+                    continue;
+                }
+                $label = $value;
+                foreach (self::options($page, $key) as $option) {
+                    if ($option['value'] === $value) {
+                        $label = $option['label'];
+                        break;
+                    }
+                }
+                $pairs[] = [$value, self::optionLabel($data, $filter['type'], $value, $label)];
+            }
+        }
+        $chips = '';
+        foreach ($pairs as [$value, $text]) {
+            $chips .= '<button type="button" class="nc-collection__chip" data-filter="' . self::e($key) . '" data-value="' . self::e($value) . '"'
+                . ' aria-label="' . self::e(str_replace('{label}', $text, $remove)) . '">' . self::e($text)
+                . '<span class="nc-collection__chip-x" aria-hidden="true">×</span></button>';
+        }
+
+        return $chips;
     }
 
     /**

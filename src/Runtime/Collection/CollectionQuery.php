@@ -1122,8 +1122,11 @@ final class CollectionQuery
         return array_values(array_filter(array_map('intval', $posts), static fn (int $id): bool => $id > 0));
     }
 
-    /** @return list<array{value:string,label:string}> */
-    private static function relationOptions(string $postType, string $field): array
+    /**
+     * @param list<string> $fieldKeys
+     * @return list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}>
+     */
+    private static function relationOptions(string $postType, string $field, array $fieldKeys = []): array
     {
         $query = new WP_Query([
             'post_type' => $postType,
@@ -1162,25 +1165,29 @@ final class CollectionQuery
         $options = [];
         foreach ($posts as $post) {
             if ($post instanceof \WP_Post) {
-                $options[] = ['value' => (string) $post->ID, 'label' => $post->post_title];
+                $option = ['value' => (string) $post->ID, 'label' => $post->post_title];
+                if ($fieldKeys !== []) {
+                    $option['fields'] = self::optionFieldValues($fieldKeys, false, $post->ID, 'postType', $post->post_type);
+                }
+                $options[] = $option;
             }
         }
 
         return $options;
     }
 
-    /** @return array<string,list<array{value:string,label:string}>> */
+    /** @return array<string,list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}>> */
     private static function options(CollectionConfig $config): array
     {
         $options = [];
         foreach ($config->filters as $filter) {
             $key = $filter['key'];
             if ($filter['type'] === 'taxonomy') {
-                $options[$key] = self::termOptions($filter['taxonomy']);
+                $options[$key] = self::termOptions($filter['taxonomy'], $filter['optionFields']);
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'select') {
                 $options[$key] = self::fieldOptions(self::modelField($config->postType, $filter['field']));
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'relation') {
-                $options[$key] = self::relationOptions($config->postType, $filter['field']);
+                $options[$key] = self::relationOptions($config->postType, $filter['field'], $filter['optionFields']);
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'boolean') {
                 $options[$key] = [['value' => '1', 'label' => $filter['label']]];
             } elseif ($filter['type'] === 'date' && $filter['ui'] !== 'range') {
@@ -1192,9 +1199,101 @@ final class CollectionQuery
                         $filter['presets'],
                     );
             }
+            if (isset($options[$key])) {
+                $options[$key] = self::filterOptions($options[$key], $filter, $config->postType);
+            }
         }
 
         return $options;
+    }
+
+    /**
+     * Opzioni passate al filtro nucleo/collection/filter_options: si usano solo se ben formate, altrimenti restano quelle originali.
+     * @param list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}> $options
+     * @param array<string,mixed> $filter
+     * @return list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}>
+     */
+    private static function filterOptions(array $options, array $filter, string $postType): array
+    {
+        $filtered = apply_filters('nucleo/collection/filter_options', $options, $filter, $postType);
+
+        return self::wellFormedOptions($filtered, $filter['optionFields']) ? $filtered : $options;
+    }
+
+    /**
+     * Vero se le opzioni sono una lista di {value, label} stringa, con fields solo per le chiavi in optionFields.
+     * @param list<string> $fieldKeys
+     */
+    private static function wellFormedOptions(mixed $options, array $fieldKeys): bool
+    {
+        if (!is_array($options) || !array_is_list($options)) {
+            return false;
+        }
+        foreach ($options as $option) {
+            if (!is_array($option) || !is_string($option['value'] ?? null) || !is_string($option['label'] ?? null)) {
+                return false;
+            }
+            if (!isset($option['fields'])) {
+                continue;
+            }
+            if (!is_array($option['fields'])) {
+                return false;
+            }
+            foreach ($option['fields'] as $fieldKey => $field) {
+                if (!is_string($fieldKey) || !in_array($fieldKey, $fieldKeys, true) || !is_array($field)) {
+                    return false;
+                }
+                if (!is_string($field['value'] ?? null) || !is_string($field['label'] ?? null)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Valori dei campi di un termine o di un post collegato: meta scalari non vuoti, con l'etichetta della select se presente.
+     * @param list<string> $keys
+     * @return array<string,array{value:string,label:string}>
+     */
+    private static function optionFieldValues(array $keys, bool $isTerm, int $id, string $location, string $name): array
+    {
+        $fields = [];
+        foreach ($keys as $key) {
+            $raw = $isTerm ? get_term_meta($id, $key, true) : get_post_meta($id, $key, true);
+            if (is_bool($raw)) {
+                $value = $raw ? '1' : '0';
+            } elseif (is_int($raw) || is_float($raw) || is_string($raw)) {
+                $value = trim((string) $raw);
+            } else {
+                continue;
+            }
+            if ($value === '') {
+                continue;
+            }
+            $fields[$key] = ['value' => $value, 'label' => self::fieldLabel(self::fieldAt($location, $name, $key), $value)];
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Etichetta del valore nella select del campo; senza select, il valore stesso.
+     * @param array<string,mixed>|null $field
+     */
+    private static function fieldLabel(?array $field, string $value): string
+    {
+        if (($field['type'] ?? null) !== 'select') {
+            return $value;
+        }
+        foreach (self::fieldOptions($field) as $option) {
+            if ($option['value'] === $value) {
+                return $option['label'];
+            }
+        }
+
+        return $value;
     }
 
     /**
@@ -1227,8 +1326,11 @@ final class CollectionQuery
         return $options;
     }
 
-    /** @return list<array{value:string,label:string}> */
-    private static function termOptions(string $taxonomy): array
+    /**
+     * @param list<string> $fieldKeys
+     * @return list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}>
+     */
+    private static function termOptions(string $taxonomy, array $fieldKeys = []): array
     {
         $terms = get_terms(['taxonomy' => $taxonomy, 'hide_empty' => true, 'number' => self::TERM_LIMIT]);
         $options = [];
@@ -1237,7 +1339,11 @@ final class CollectionQuery
         }
         foreach ($terms as $term) {
             if ($term instanceof WP_Term) {
-                $options[] = ['value' => $term->slug, 'label' => $term->name];
+                $option = ['value' => $term->slug, 'label' => $term->name];
+                if ($fieldKeys !== []) {
+                    $option['fields'] = self::optionFieldValues($fieldKeys, true, $term->term_id, 'taxonomy', $taxonomy);
+                }
+                $options[] = $option;
             }
         }
 

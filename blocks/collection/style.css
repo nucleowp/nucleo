@@ -56,6 +56,15 @@
   --nc-control-apply-icon-size: initial;
   --nc-control-apply-icon-bg: initial;
   --nc-control-apply-icon-color: initial;
+  --nc-control-facet-bg: initial;
+  --nc-control-facet-color: initial;
+  --nc-control-facet-active-bg: initial;
+  --nc-control-facet-active-color: initial;
+  --nc-control-index-color: initial;
+  --nc-control-index-disabled-color: initial;
+  --nc-control-index-active-color: initial;
+  --nc-control-detail-color: initial;
+  --nc-control-detail-size: initial;
   --nc-collection-columns: initial;
   --nc-collection-rows-columns: initial;
   --nc-collection-gap: initial;
@@ -376,6 +385,89 @@
   width: var(--nc-control-option-check-size, auto);
   height: var(--nc-control-option-check-size, auto);
   accent-color: var(--nc-control-option-check-accent, auto);
+}
+
+/* Strumenti delle liste lunghe: facet a pillole, indice A–Z, dettaglio della voce, pulsante "+N", voci oltre il limite. */
+.nc-collection__facet {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.nc-collection__facet button {
+  font: inherit;
+  font-size: 0.875em;
+  color: var(--nc-control-facet-color, inherit);
+  background: var(--nc-control-facet-bg, var(--nc-color-background));
+  border: var(--nc-control-border, 1px solid var(--nc-color-border));
+  border-radius: var(--nc-control-radius, var(--nc-radius-full));
+  padding: 0.125rem 0.5rem;
+  cursor: pointer;
+}
+
+.nc-collection__facet button[aria-pressed="true"] {
+  color: var(--nc-control-facet-active-color, var(--nc-color-background));
+  background: var(--nc-control-facet-active-bg, var(--nc-color-primary));
+}
+
+.nc-collection__index {
+  display: inline-grid;
+  grid-template-columns: repeat(auto-fill, 1.75rem);
+  gap: 0.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.nc-collection__index button {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  font: inherit;
+  font-size: 0.875em;
+  color: var(--nc-control-index-color, inherit);
+  background: transparent;
+  border: 0;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.nc-collection__index button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--nc-control-index-active-color, var(--nc-color-primary));
+}
+
+.nc-collection__index button:disabled {
+  opacity: 0.35;
+  color: var(--nc-control-index-disabled-color, inherit);
+  cursor: default;
+}
+
+.nc-collection__facet button:focus-visible,
+.nc-collection__index button:focus-visible {
+  outline: var(--nc-control-focus-width, 2px) solid var(--nc-control-focus, var(--nc-color-primary));
+  outline-offset: var(--nc-control-focus-offset, 2px);
+}
+
+.nc-collection__option-detail {
+  font-size: var(--nc-control-detail-size, 0.8125em);
+  color: var(--nc-control-detail-color, var(--nc-color-muted, currentColor));
+}
+
+.nc-collection__more-options {
+  justify-self: start;
+  font: inherit;
+  font-size: 0.875em;
+  color: var(--nc-control-color, inherit);
+  background: var(--nc-control-bg, var(--nc-color-background));
+  border: var(--nc-control-border, 1px solid var(--nc-color-border));
+  border-radius: var(--nc-control-radius, var(--nc-radius-full));
+  padding: var(--nc-control-padding, 0.3125rem 0.75rem);
+  cursor: pointer;
+}
+
+/* Voce oltre il limite del filtro: nascosta finché il pulsante "+N" non la mostra. */
+.nc-collection__option.is-collapsed {
+  display: none;
 }
 
 /* Ricerca nel menu: a tutta larghezza. */
@@ -702,6 +794,59 @@
   .nc-collection.is-enhanced.nc-collection--drawer.nc-collection--drawer-right .nc-collection__panel.is-open {
     inset: 0 0 0 auto;
     width: min(22rem, 90vw);
+  }
+
+  /* Drawer espanso: ogni tendina è aperta, il riepilogo è un titolo e il menu scorre nel pannello. */
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__dropdown > summary {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--nc-control-color, var(--nc-color-text));
+    font-weight: 700;
+    cursor: default;
+  }
+
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__dropdown > summary::after {
+    display: none;
+  }
+
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__menu {
+    position: static;
+    width: 100%;
+    min-width: 0;
+    max-height: none;
+    overflow: visible;
+    margin-top: 0.5rem;
+    box-shadow: none;
+  }
+
+  /* Drawer a pillole: la voce è una pillola, la selezionata è attiva come .nc-collection__pill. */
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__option {
+    position: relative;
+    display: inline-flex;
+    margin: 0 0.375rem 0.375rem 0;
+    padding: var(--nc-control-padding, 0.3125rem 0.75rem);
+    color: var(--nc-control-color, inherit);
+    background: var(--nc-control-bg, var(--nc-color-background));
+    border: var(--nc-control-border, 1px solid var(--nc-color-border));
+    border-radius: var(--nc-control-radius, var(--nc-radius-full));
+    cursor: pointer;
+  }
+
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+  }
+
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__option:has(input:checked) {
+    font-weight: 600;
+    color: var(--nc-control-active-color, var(--nc-color-background));
+    background: var(--nc-control-active-bg, var(--nc-color-primary));
+    border-color: var(--nc-control-active-border, var(--nc-color-primary));
   }
 }
 

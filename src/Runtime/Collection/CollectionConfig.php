@@ -48,9 +48,15 @@ final class CollectionConfig
     private const PRESETS = ['upcoming', 'past', 'month', 'year'];
     private const TERM_ORDERBY = ['name', 'slug', 'count'];
     private const TOOLBAR_PARTS = ['filters', 'count', 'active', 'reset', 'sort', 'views'];
+    /** Campi delle opzioni di un filtro (termine o post correlato): al più 3. */
+    private const OPTION_FIELD_RE = '/\A[a-z][a-z0-9_]{0,39}\z/';
+    private const OPTION_FIELDS_MAX = 3;
+    private const INDEX = ['alpha'];
+    private const DRAWER_UI = ['list', 'pills'];
+    private const DRAWER_FILTERS = ['same', 'expanded'];
 
     /**
-     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}> $filters
+     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string}> $filters
      * @param list<array{key:string,label:string,orderby:string,order:string}> $sorts
      * @param list<string> $views
      * @param array<string,scalar|list<scalar>> $params
@@ -103,6 +109,8 @@ final class CollectionConfig
         public readonly string $applyIcon = '',
         /** Icona del pulsante di chiusura del cassetto; "" testo come prima. */
         public readonly string $closeIcon = '',
+        /** Dropdown del cassetto mobile: same (come sono) o expanded (aperti, con titolo). */
+        public readonly string $drawerFilters = 'same',
     ) {
     }
 
@@ -171,6 +179,7 @@ final class CollectionConfig
             drawerSide: self::enum($settings['drawerSide'] ?? null, ['full', 'bottom', 'left', 'right'], 'full'),
             applyIcon: self::matching($settings['applyIcon'] ?? null, self::ICON_RE),
             closeIcon: self::matching($settings['closeIcon'] ?? null, self::ICON_RE),
+            drawerFilters: self::enum($settings['drawerFilters'] ?? null, self::DRAWER_FILTERS, 'same'),
         );
     }
 
@@ -180,7 +189,7 @@ final class CollectionConfig
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => [], 'sortLabelPosition' => 'outside', 'toolbar' => null, 'applyMode' => 'instant', 'drawerSide' => 'full', 'applyIcon' => '', 'closeIcon' => ''];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => [], 'sortLabelPosition' => 'outside', 'toolbar' => null, 'applyMode' => 'instant', 'drawerSide' => 'full', 'applyIcon' => '', 'closeIcon' => '', 'drawerFilters' => 'same'];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -191,6 +200,7 @@ final class CollectionConfig
             'where' => 'list', 'archive' => 'bool', 'then' => 'string', 'thenOrder' => 'string',
             'whereExpr' => 'string', 'orderBy' => 'list', 'sortLabelPosition' => 'string',
             'applyMode' => 'string', 'drawerSide' => 'string', 'applyIcon' => 'string', 'closeIcon' => 'string',
+            'drawerFilters' => 'string',
             ])
         ) {
             return null;
@@ -220,7 +230,7 @@ final class CollectionConfig
         foreach ($data['filters'] as $key => $filter) {
             // Filtri salvati prima di placeholder e hideLabel: il default.
             if (is_array($filter)) {
-                $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => [], 'urlAliases' => [], 'badge' => false, 'menuSearch' => false, 'actions' => false, 'icon' => ''];
+                $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => [], 'urlAliases' => [], 'badge' => false, 'menuSearch' => false, 'actions' => false, 'icon' => '', 'optionFields' => [], 'optionDetail' => '', 'facet' => '', 'index' => '', 'chosen' => false, 'menuCount' => '', 'limit' => 0, 'drawerUi' => 'list'];
                 $data['filters'][$key] = $filter;
             }
             if (
@@ -230,12 +240,19 @@ final class CollectionConfig
                 'param' => 'string', 'presets' => 'list', 'placeholder' => 'string', 'hideLabel' => 'bool',
                 'urlParam' => 'string', 'empty' => 'string', 'count' => 'string', 'searchTax' => 'list', 'urlAliases' => 'list',
                 'badge' => 'bool', 'menuSearch' => 'bool', 'actions' => 'bool', 'icon' => 'string',
+                'optionFields' => 'list', 'optionDetail' => 'string', 'facet' => 'string', 'index' => 'string',
+                'chosen' => 'bool', 'menuCount' => 'string', 'limit' => 'int', 'drawerUi' => 'string',
                 ])
             ) {
                 return null;
             }
             foreach ($filter['presets'] as $preset) {
                 if (!is_string($preset)) {
+                    return null;
+                }
+            }
+            foreach ($filter['optionFields'] as $name) {
+                if (!is_string($name)) {
                     return null;
                 }
             }
@@ -296,6 +313,7 @@ final class CollectionConfig
             drawerSide: $data['drawerSide'],
             applyIcon: $data['applyIcon'],
             closeIcon: $data['closeIcon'],
+            drawerFilters: $data['drawerFilters'],
         );
     }
 
@@ -335,6 +353,7 @@ final class CollectionConfig
             'drawerSide' => $this->drawerSide,
             'applyIcon' => $this->applyIcon,
             'closeIcon' => $this->closeIcon,
+            'drawerFilters' => $this->drawerFilters,
         ];
     }
 
@@ -371,7 +390,7 @@ final class CollectionConfig
         return $shared !== '' ? $shared : $this->param((string) $filter['key']);
     }
 
-    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}|null */
+    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string}|null */
     public function filter(string $key): ?array
     {
         foreach ($this->filters as $filter) {
@@ -403,7 +422,7 @@ final class CollectionConfig
     /**
      * @param list<mixed> $raws
      * @param array<string,string> $fieldTypes
-     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}>
+     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string}>
      */
     private static function parseFilters(array $raws, array $fieldTypes): array
     {
@@ -424,7 +443,7 @@ final class CollectionConfig
 
     /**
      * @param array<string,string> $fieldTypes
-     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}|null
+     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string}|null
      */
     private static function parseFilter(mixed $raw, array $fieldTypes): ?array
     {
@@ -453,6 +472,23 @@ final class CollectionConfig
         $menuSearch = ($raw['menuSearch'] ?? false) === true;
         $actions = ($raw['actions'] ?? false) === true;
         $icon = self::matching($raw['icon'] ?? null, self::ICON_RE);
+        // Opzioni a lista lunga: campi del termine o del post correlato (al più 3), poi dettaglio e facet tra quelli.
+        $optionFields = [];
+        foreach (self::items($raw['optionFields'] ?? null) as $name) {
+            $name = self::matching($name, self::OPTION_FIELD_RE);
+            if ($name !== '' && !in_array($name, $optionFields, true) && count($optionFields) < self::OPTION_FIELDS_MAX) {
+                $optionFields[] = $name;
+            }
+        }
+        $optionDetail = self::matching($raw['optionDetail'] ?? null, self::OPTION_FIELD_RE);
+        $optionDetail = in_array($optionDetail, $optionFields, true) ? $optionDetail : '';
+        $facet = self::matching($raw['facet'] ?? null, self::OPTION_FIELD_RE);
+        $facet = in_array($facet, $optionFields, true) ? $facet : '';
+        $index = self::enum($raw['index'] ?? null, self::INDEX, '');
+        $chosen = ($raw['chosen'] ?? false) === true;
+        $menuCount = is_string($raw['menuCount'] ?? null) ? mb_substr(trim($raw['menuCount']), 0, 100) : '';
+        $limit = self::intIn($raw['limit'] ?? null, 1, 50, 0);
+        $drawerUi = self::enum($raw['drawerUi'] ?? null, self::DRAWER_UI, 'list');
         if (($raw['ui'] ?? null) !== 'range') {
             foreach (self::items($raw['urlAliases'] ?? null) as $alias) {
                 $name = self::matching($alias, self::ALIAS_RE);
@@ -535,6 +571,14 @@ final class CollectionConfig
             'menuSearch' => $menuSearch,
             'actions' => $actions,
             'icon' => $icon,
+            'optionFields' => $optionFields,
+            'optionDetail' => $optionDetail,
+            'facet' => $facet,
+            'index' => $index,
+            'chosen' => $chosen,
+            'menuCount' => $menuCount,
+            'limit' => $limit,
+            'drawerUi' => $drawerUi,
         ];
     }
 
