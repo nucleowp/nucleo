@@ -65,6 +65,21 @@
   --nc-control-index-active-color: initial;
   --nc-control-detail-color: initial;
   --nc-control-detail-size: initial;
+  --nc-control-count-push: initial;
+  --nc-control-weight: initial;
+  --nc-control-button-weight: initial;
+  --nc-control-open-ring: initial;
+  --nc-control-list-max-height: initial;
+  --nc-control-apply-bg: initial;
+  --nc-control-apply-color: initial;
+  --nc-control-apply-border: initial;
+  --nc-control-apply-radius: initial;
+  --nc-control-apply-padding: initial;
+  --nc-control-apply-weight: initial;
+  --nc-control-chip-x-size: initial;
+  --nc-control-chip-x-bg: initial;
+  --nc-control-chip-x-color: initial;
+  --nc-control-chip-x-radius: initial;
   --nc-collection-columns: initial;
   --nc-collection-rows-columns: initial;
   --nc-collection-gap: initial;
@@ -162,6 +177,7 @@
   border: var(--nc-control-border, 1px solid var(--nc-color-border));
   border-radius: var(--nc-control-radius, var(--nc-radius-full));
   padding: var(--nc-control-padding, 0.3125rem 0.75rem);
+  font-weight: var(--nc-control-weight, inherit);
   cursor: pointer;
 }
 
@@ -265,7 +281,7 @@
 
 .nc-collection__dropdown > summary {
   list-style: none;
-  font-weight: 600;
+  font-weight: var(--nc-control-weight, 600);
 }
 
 .nc-collection__dropdown > summary::-webkit-details-marker {
@@ -284,7 +300,8 @@
 
 /* Tendina aperta: colori propri, con riserva sul pieno stato attivo. */
 .nc-collection__dropdown[open] > summary {
-  font-weight: 600;
+  font-weight: var(--nc-control-weight, 600);
+  box-shadow: var(--nc-control-open-ring, none);
   color: var(--nc-control-open-color, var(--nc-control-active-color, var(--nc-color-background)));
   background: var(--nc-control-open-bg, var(--nc-control-active-bg, var(--nc-color-primary)));
   border-color: var(--nc-control-open-border, var(--nc-control-active-border, var(--nc-color-primary)));
@@ -292,7 +309,7 @@
 
 /* Tendina chiusa con selezioni: colori e bordo selezionati, testo in grassetto. */
 .nc-collection__dropdown:has(input:checked):not([open]) > summary {
-  font-weight: 600;
+  font-weight: var(--nc-control-weight, 600);
   color: var(--nc-control-selected-color, var(--nc-control-color, inherit));
   background: var(--nc-control-selected-bg, var(--nc-control-bg, var(--nc-color-background)));
   border-color: var(--nc-control-selected-border, var(--nc-control-active-border, var(--nc-color-primary)));
@@ -332,6 +349,13 @@
 }
 
 .nc-collection__chip-x {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--nc-control-chip-x-size, auto);
+  block-size: var(--nc-control-chip-x-size, auto);
+  color: var(--nc-control-chip-x-color, inherit);
+  background: var(--nc-control-chip-x-bg, transparent);
+  border-radius: var(--nc-control-chip-x-radius, 0);
   line-height: 1;
 }
 
@@ -344,6 +368,7 @@
 }
 
 .nc-collection__count {
+  margin-inline-start: var(--nc-control-count-push, 0);
   color: var(--nc-control-count-color, inherit);
   font-size: var(--nc-control-count-size, 0.875em);
 }
@@ -364,6 +389,13 @@
   border: var(--nc-control-popover-border, none);
   border-radius: var(--nc-control-popover-radius, var(--nc-radius-md));
   box-shadow: var(--nc-control-popover-shadow, 0 0.5rem 1.5rem color-mix(in srgb, currentColor 15%, transparent));
+}
+
+/* Lista delle voci del menu: con listMaxHeight scorre da sola, ricerca e azioni restano ferme. */
+.nc-collection__menu-list {
+  display: grid;
+  max-height: var(--nc-control-list-max-height, none);
+  overflow-y: auto;
 }
 
 .nc-collection__menu .nc-collection__option {
@@ -448,7 +480,13 @@
   outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
+/* Nome e dettaglio della voce: il dettaglio va sotto il nome. */
+.nc-collection__option-text {
+  min-width: 0;
+}
+
 .nc-collection__option-detail {
+  display: block;
   font-size: var(--nc-control-detail-size, 0.8125em);
   color: var(--nc-control-detail-color, var(--nc-color-muted, currentColor));
 }
@@ -507,8 +545,20 @@
   border: var(--nc-control-button-border, none);
   border-radius: var(--nc-control-button-radius, var(--nc-radius-full));
   padding: var(--nc-control-button-padding, 0.5rem 1rem);
+  font-weight: var(--nc-control-button-weight, inherit);
   text-decoration: none;
   cursor: pointer;
+}
+
+/* Applica (pannello e menu): gruppo apply* proprio, con riserva sui pulsanti. */
+.nc-collection__apply,
+.nc-collection__menu-apply {
+  color: var(--nc-control-apply-color, var(--nc-control-button-color, var(--nc-color-background)));
+  background: var(--nc-control-apply-bg, var(--nc-control-button-bg, var(--nc-color-primary)));
+  border: var(--nc-control-apply-border, var(--nc-control-button-border, none));
+  border-radius: var(--nc-control-apply-radius, var(--nc-control-button-radius, var(--nc-radius-full)));
+  padding: var(--nc-control-apply-padding, var(--nc-control-button-padding, 0.5rem 1rem));
+  font-weight: var(--nc-control-apply-weight, var(--nc-control-button-weight, inherit));
 }
 
 .nc-collection__apply,
@@ -840,9 +890,15 @@
     box-shadow: none;
   }
 
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__menu-list {
+    max-height: none;
+    overflow: visible;
+  }
+
   /* Drawer a pillole: la voce è una pillola, la selezionata è attiva come .nc-collection__pill. */
   /* Le pillole vanno a capo: il menu non è più una griglia che le allarga. */
-  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__menu {
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__menu,
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__menu-list {
     display: block;
   }
 

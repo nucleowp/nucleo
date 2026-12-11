@@ -319,7 +319,9 @@
 		};
 
 		// Conteggi accanto alle opzioni, testo di stato, contatore, testi con {count}, chip.
-		function applyResponse(data) {
+		// preview: anteprima della modalità differita. I filtri con data-empty="hide" restano visibili (si nascondono
+		// solo le opzioni a zero): il filtro intero sparisce o ricompare solo quando cambiano i risultati.
+		function applyResponse(data, preview) {
 			if (typeof data.status === 'string') {
 				if (countEl) countEl.textContent = data.status;
 				if (statusEl) statusEl.textContent = data.status;
@@ -350,7 +352,7 @@
 			}
 			refreshBadges();
 			refreshAllTools();
-			if (data.counts) refreshEmptyFilters();
+			if (data.counts && !preview) refreshEmptyFilters();
 			rebuildChips();
 		}
 
@@ -623,7 +625,7 @@
 				return;
 			}
 			if (mine !== previewSeq || commit !== seq) return;
-			applyResponse(data);
+			applyResponse(data, true);
 			root.dispatchEvent(new CustomEvent('nc-collection:preview', { bubbles: true, detail: { params, data } }));
 		}
 

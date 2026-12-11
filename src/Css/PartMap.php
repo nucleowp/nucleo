@@ -12,12 +12,13 @@ defined('ABSPATH') || exit;
  * sulla propria radice per non ereditare i valori di un blocco esterno. PropertyMap unisce queste costanti alle sue.
  *
  * Gruppi: controls (nc/collection, nc/search, nc/slider: pillole, tendine, campi, frecce, anello di fuoco), buttons (nc/collection,
- * nc/search: Applica con la sua icona, Chiudi, Mostra altri, Cerca), choices (nc/collection: stato attivo, pannello a comparsa, voci,
- * conteggio, badge, chip dei filtri attivi, viste e loro stato attivo, facet, indice lettere, dettaglio delle voci),
+ * nc/search: peso del testo, Applica con il suo gruppo apply* e la sua icona, Chiudi, Mostra altri, Cerca), choices (nc/collection: stato attivo, pannello a comparsa, voci,
+ * conteggio e suo allineamento, badge, chip dei filtri attivi e loro ×, viste e loro stato attivo, facet, indice lettere, dettaglio delle voci,
+ * altezza della sola lista del menu, anello della tendina aperta),
  * carousel (nc/slider: misura delle frecce, punti, distanza dal bordo), link (nc/post-title),
  * results (nc/collection: colonne e spazio della griglia dei risultati, anche per breakpoint),
  * fields (nc/native-form: etichette, testi di aiuto, legend dei gruppi, segni obbligatorio e facoltativo, altezza dei campi),
- * overlay (nc/offcanvas: fondo, pulsante di chiusura, foglio).
+ * overlay (nc/offcanvas: fondo, pulsante di chiusura e sua posizione, foglio, maniglia).
  */
 final class PartMap
 {
@@ -35,6 +36,14 @@ final class PartMap
         'buttonBorder' => ['buttons', '--nc-control-button-border'],
         'buttonRadius' => ['buttons', '--nc-control-button-radius'],
         'buttonPadding' => ['buttons', '--nc-control-button-padding'],
+        'buttonWeight' => ['buttons', '--nc-control-button-weight'],
+        'controlWeight' => ['controls', '--nc-control-weight'],
+        'applyBackground' => ['buttons', '--nc-control-apply-bg'],
+        'applyColor' => ['buttons', '--nc-control-apply-color'],
+        'applyBorder' => ['buttons', '--nc-control-apply-border'],
+        'applyRadius' => ['buttons', '--nc-control-apply-radius'],
+        'applyPadding' => ['buttons', '--nc-control-apply-padding'],
+        'applyWeight' => ['buttons', '--nc-control-apply-weight'],
         'controlBackgroundActive' => ['choices', '--nc-control-active-bg'],
         'controlColorActive' => ['choices', '--nc-control-active-color'],
         'controlBorderActive' => ['choices', '--nc-control-active-border'],
@@ -42,10 +51,17 @@ final class PartMap
         'popoverRadius' => ['choices', '--nc-control-popover-radius'],
         'popoverPadding' => ['choices', '--nc-control-popover-padding'],
         'popoverWidth' => ['choices', '--nc-control-popover-width'],
+        'countAlign' => ['choices', '--nc-control-count-push'],
         'popoverMaxHeight' => ['choices', '--nc-control-popover-max-height'],
         'popoverShadow' => ['choices', '--nc-control-popover-shadow'],
         'popoverOffset' => ['choices', '--nc-control-popover-offset'],
         'popoverBorder' => ['choices', '--nc-control-popover-border'],
+        'listMaxHeight' => ['choices', '--nc-control-list-max-height'],
+        'controlRingOpen' => ['choices', '--nc-control-open-ring'],
+        'chipRemoveSize' => ['choices', '--nc-control-chip-x-size'],
+        'chipRemoveBackground' => ['choices', '--nc-control-chip-x-bg'],
+        'chipRemoveColor' => ['choices', '--nc-control-chip-x-color'],
+        'chipRemoveRadius' => ['choices', '--nc-control-chip-x-radius'],
         'optionPadding' => ['choices', '--nc-control-option-padding'],
         'optionRadius' => ['choices', '--nc-control-option-radius'],
         'optionBackgroundHover' => ['choices', '--nc-control-option-hover-bg'],
@@ -131,6 +147,12 @@ final class PartMap
         'closeBackground' => ['overlay', '--nc-offcanvas-close-bg'],
         'closeRadius' => ['overlay', '--nc-offcanvas-close-radius'],
         'sheetRadius' => ['overlay', '--nc-offcanvas-sheet-radius'],
+        'handleWidth' => ['overlay', '--nc-offcanvas-handle-width'],
+        'handleHeight' => ['overlay', '--nc-offcanvas-handle-height'],
+        'handleColor' => ['overlay', '--nc-offcanvas-handle-color'],
+        'handleRadius' => ['overlay', '--nc-offcanvas-handle-radius'],
+        'closeOffset' => ['overlay', '--nc-offcanvas-close-offset'],
+        'closeZIndex' => ['overlay', '--nc-offcanvas-close-z'],
     ];
 
     /** Chiavi con un elenco chiuso di valori. */
@@ -138,6 +160,12 @@ final class PartMap
         'linkDecoration' => ['none', 'underline', 'inherit'],
         'linkDecorationHover' => ['none', 'underline', 'inherit'],
         'navJustify' => ['flex-start', 'center', 'flex-end', 'space-between'],
+        'countAlign' => ['start', 'end'],
+    ];
+
+    /** Chiavi con un elenco chiuso il cui valore scritto è diverso dal nome (es. start = 0, end = auto). */
+    public const ENUM_VALUES = [
+        'countAlign' => ['start' => '0', 'end' => 'auto'],
     ];
 
     /** Gruppo di token per chiave (TokenMatcher): un valore uguale a un token va scritto come token. */
@@ -154,16 +182,19 @@ final class PartMap
             'applyIconBackground', 'applyIconColor',
             'facetBackground', 'facetColor', 'facetActiveBackground', 'facetActiveColor',
             'indexColor', 'indexDisabledColor', 'indexActiveColor', 'detailColor',
+            'applyBackground', 'applyColor', 'chipRemoveBackground', 'chipRemoveColor', 'handleColor',
         ],
         'space' => [
             'controlPadding', 'buttonPadding', 'controlsInset', 'resultsGap', 'fieldGap',
             'popoverPadding', 'popoverOffset', 'optionPadding', 'chipPadding', 'viewsPadding',
+            'applyPadding', 'closeOffset',
         ],
         'radius' => [
             'controlRadius', 'buttonRadius', 'checkRadius',
             'popoverRadius', 'optionRadius', 'closeRadius', 'sheetRadius', 'chipRadius', 'viewsRadius',
+            'applyRadius', 'chipRemoveRadius', 'handleRadius',
         ],
-        'shadow' => ['popoverShadow', 'viewActiveShadow'],
+        'shadow' => ['popoverShadow', 'viewActiveShadow', 'controlRingOpen'],
         'font' => ['numberFont'],
     ];
 }

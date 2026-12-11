@@ -8,6 +8,12 @@
   --nc-offcanvas-close-bg: initial;
   --nc-offcanvas-close-radius: initial;
   --nc-offcanvas-sheet-radius: initial;
+  --nc-offcanvas-handle-width: initial;
+  --nc-offcanvas-handle-height: initial;
+  --nc-offcanvas-handle-color: initial;
+  --nc-offcanvas-handle-radius: initial;
+  --nc-offcanvas-close-offset: initial;
+  --nc-offcanvas-close-z: initial;
 }
 
 .nc-offcanvas__panel[hidden],
@@ -82,12 +88,43 @@ html.nc-offcanvas-locked {
   overflow: hidden;
 }
 
+/* Maniglia del foglio dal basso (settings.handle), centrata in cima al pannello. Nascosta quando il pannello torna laterale (sideFrom). */
+.nc-offcanvas__handle {
+  display: block;
+  width: var(--nc-offcanvas-handle-width, 44px);
+  height: var(--nc-offcanvas-handle-height, 5px);
+  margin: 0.5rem auto;
+  border-radius: var(--nc-offcanvas-handle-radius, 999px);
+  background: var(--nc-offcanvas-handle-color, var(--nc-color-border, currentColor));
+}
+
+@media (min-width: 768px) {
+  .nc-offcanvas--from-md-left .nc-offcanvas__handle,
+  .nc-offcanvas--from-md-right .nc-offcanvas__handle {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .nc-offcanvas--from-lg-left .nc-offcanvas__handle,
+  .nc-offcanvas--from-lg-right .nc-offcanvas__handle {
+    display: none;
+  }
+}
+
+@media (min-width: 1920px) {
+  .nc-offcanvas--from-xl-left .nc-offcanvas__handle,
+  .nc-offcanvas--from-xl-right .nc-offcanvas__handle {
+    display: none;
+  }
+}
+
 /* Pulsante di chiusura (settings.closeButton), in alto a destra nel pannello. */
 .nc-offcanvas__close {
   position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 1;
+  top: var(--nc-offcanvas-close-offset, 0.75rem);
+  right: var(--nc-offcanvas-close-offset, 0.75rem);
+  z-index: var(--nc-offcanvas-close-z, 3);
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -19,6 +19,7 @@ use Nucleo\Blocks\RenderContext;
  *   </button>
  *   <div class="nc-offcanvas__backdrop" aria-hidden="true" hidden></div>
  *   <div class="nc-offcanvas__panel" id="{panelId}" role="dialog" aria-modal="true" aria-label="{etichetta}" tabindex="-1" hidden>
+ *     [<span class="nc-offcanvas__handle" aria-hidden="true"></span>] (solo side bottom, con settings.handle)
  *     [<button type="button" class="nc-offcanvas__close" aria-label="{etichetta chiusura}"><span class="nc-offcanvas__close-icon" aria-hidden="true">svg</span></button>]
  *     figli
  *   </div>
@@ -63,9 +64,20 @@ final class OffcanvasRenderer implements Renderer
             . '<div class="nc-offcanvas__backdrop" aria-hidden="true" hidden></div>'
             . '<div class="nc-offcanvas__panel" id="' . esc_attr($panelId) . '" role="dialog" aria-modal="true"'
             . ' aria-label="' . esc_attr($label) . '" tabindex="-1" hidden>'
+            . $this->handle($node, $side)
             . $this->closeButton($node)
             . $ctx->renderChildren($node)
             . '</div></div>';
+    }
+
+    /** Maniglia del foglio inferiore (settings.handle) come primo figlio del pannello; vuota negli altri casi. */
+    private function handle(Node $node, string $side): string
+    {
+        if ($side !== 'bottom' || ($node->settings['handle'] ?? false) !== true) {
+            return '';
+        }
+
+        return '<span class="nc-offcanvas__handle" aria-hidden="true"></span>';
     }
 
     /** Pulsante di chiusura come primo figlio del pannello; vuoto se non richiesto. */

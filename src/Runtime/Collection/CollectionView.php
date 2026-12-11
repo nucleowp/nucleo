@@ -539,8 +539,11 @@ final class CollectionView
                     . '<button type="button" class="nc-collection__menu-apply">' . self::applyContent($data, 'menuApply', $config, $page) . '</button></div>'
                 : '';
 
-            return '<details class="nc-collection__dropdown' . $pills . '" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><summary><span class="nc-collection__summary-label">' . $label . '</span>' . $badge . '</summary>'
-                . '<div class="nc-collection__menu">' . $search . $tools . $controls . $more . $actions . '</div></details>';
+            $width = ($filter['popoverWidth'] ?? '') !== '' ? ' style="--nc-control-popover-width: ' . self::e($filter['popoverWidth']) . '"' : '';
+
+            return '<details class="nc-collection__dropdown' . $pills . '" data-filter="' . self::e($key) . '"' . $wrap . $width . $hidden . '><summary><span class="nc-collection__summary-label">' . $label . '</span>' . $badge . '</summary>'
+                . '<div class="nc-collection__menu">' . $search . $tools
+                . '<div class="nc-collection__menu-list">' . $controls . $more . '</div>' . $actions . '</div></details>';
         }
 
         return '<fieldset class="nc-collection__filter' . $pills . '" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><legend' . $legendClass . '>' . $label . '</legend>'
@@ -671,7 +674,7 @@ final class CollectionView
         $fields = $option['fields'] ?? [];
         $text = $fields[(string) $filter['optionDetail']]['label'] ?? '';
 
-        return is_string($text) && $text !== '' ? ' <span class="nc-collection__option-detail">' . self::e($text) . '</span>' : '';
+        return is_string($text) && $text !== '' ? '<span class="nc-collection__option-detail">' . self::e($text) . '</span>' : '';
     }
 
     /**
@@ -704,7 +707,7 @@ final class CollectionView
         $disabled = $count === 0 && !$checked;
         $hidden = $hide && $disabled ? ' hidden' : '';
         $html = '<label class="' . $class . '" data-option="' . self::e($value) . '" data-label="' . self::e($label) . '"' . $meta . $hidden . '><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
-            . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> ' . self::e($label) . $detail;
+            . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> <span class="nc-collection__option-text">' . self::e($label) . $detail . '</span>';
         if ($count !== null && $countStyle !== 'none') {
             $text = $countStyle === 'plain' ? (string) $count : '(' . $count . ')';
             $html .= ' <span class="nc-collection__count" data-count="' . self::e($value) . '">' . $text . '</span>';

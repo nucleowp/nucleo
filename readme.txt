@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.17
+Stable tag: 0.6.18
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,15 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.18 =
+
+* New: Style keys for `nc/collection`: text weight, ring of the open dropdown, height of the menu list alone, count aligned to the end.
+* New: An `apply*` style group for the Apply button and `chipRemove*` keys for the × of the chips.
+* New: Each collection filter can set its own dropdown width.
+* New: `nc/offcanvas` has a handle for the bottom sheet and keys for the handle and the close button position.
+* Improved: The option detail sits under the option name; the offcanvas close button stays above a sticky header.
+* Improved: With deferred apply, a preview hides only the options without results; the whole filter hides after Apply.
 
 = 0.6.17 =
 

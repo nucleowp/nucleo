@@ -259,7 +259,7 @@ final class PropertyMap
         if ($key === 'lineClamp') {
             return ['integer 1..20'];
         }
-        if ($key === 'zIndex') {
+        if ($key === 'zIndex' || $key === 'closeZIndex') {
             return ['integer -9999..9999'];
         }
         if ($key === 'filter') {
@@ -290,7 +290,7 @@ final class PropertyMap
 
             return $int !== null && $int >= 1 && $int <= 20;
         }
-        if ($key === 'zIndex') {
+        if ($key === 'zIndex' || $key === 'closeZIndex') {
             $int = is_int($value) ? $value : (is_string($value) && preg_match('/^-?\d{1,4}$/D', $value) === 1 ? (int) $value : null);
 
             return $int !== null && $int >= -9999 && $int <= 9999;
@@ -377,6 +377,11 @@ final class PropertyMap
             return ['display:-webkit-box', '-webkit-box-orient:vertical', '-webkit-line-clamp:' . $text, 'line-clamp:' . $text, 'overflow:hidden'];
         }
 
+        // Valori con nome diverso dalla scrittura CSS (countAlign: start = 0, end = auto).
+        if (isset(PartMap::ENUM_VALUES[$key][$text])) {
+            $text = PartMap::ENUM_VALUES[$key][$text];
+        }
+
         return [self::MAP[$key][1] . ':' . $text];
     }
 
@@ -406,7 +411,7 @@ final class PropertyMap
 
         // L'unità segue la proprietà CSS, non il nome della chiave: un peso nuovo non diventa mai 400px.
         $property = self::MAP[$key][1];
-        if (in_array($property, self::UNITLESS, true) || str_ends_with($property, '-weight')) {
+        if (in_array($property, self::UNITLESS, true) || str_ends_with($property, '-weight') || str_ends_with($property, '-z')) {
             return (string) $value;
         }
 

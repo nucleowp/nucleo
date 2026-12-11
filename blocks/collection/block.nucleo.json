@@ -100,6 +100,7 @@
           "menuCount": { "type": "string", "maxLength": 100, "translatable": true, "description": "Text of the count in the menu of a dropdown filter; {shown}, {total} and {selected} are replaced by the numbers." },
           "limit": { "type": "integer", "minimum": 1, "maximum": 50, "description": "Taxonomy and relation filters: number of options shown before the more button." },
           "drawerUi": { "type": "string", "enum": ["list", "pills"], "default": "list", "description": "Ui of the filter in the drawer: a list of options or pills." },
+          "popoverWidth": { "type": "string", "description": "Width of this filter's dropdown panel: a simple CSS length such as 360px, 22rem or 40vw. Empty: style key popoverWidth." },
           "presets": { "type": "array", "items": { "type": "string", "enum": ["upcoming", "past", "month", "year"] } }
         }
       }
