@@ -548,6 +548,10 @@ final class CollectionConfig
         } else {
             return null;
         }
+        // Con la ricerca nel menu il placeholder è il testo del campo di ricerca ({total} = numero di opzioni).
+        if ($type !== 'search' && $menuSearch) {
+            $placeholder = is_string($raw['placeholder'] ?? null) ? mb_substr(trim($raw['placeholder']), 0, 100) : '';
+        }
 
         return [
             'key' => $key,

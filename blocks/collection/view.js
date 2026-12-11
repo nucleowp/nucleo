@@ -324,10 +324,13 @@
 				if (countEl) countEl.textContent = data.status;
 				if (statusEl) statusEl.textContent = data.status;
 			}
-			if (typeof data.found === 'number') {
-				for (const el of root.querySelectorAll('[data-hide-zero]')) el.hidden = data.found === 0;
-				for (const el of root.querySelectorAll('[data-template]')) {
-					el.textContent = api.fillTemplate(el.getAttribute('data-template'), { count: data.found });
+			// Totale dei risultati: l'endpoint lo chiama count (found resta per i componenti che lo passano).
+			const found = typeof data.count === 'number' ? data.count : data.found;
+			if (typeof found === 'number') {
+				for (const el of root.querySelectorAll('[data-hide-zero]')) el.hidden = found === 0;
+				// Solo i testi con {count} dei risultati: +N e il conteggio del menu hanno i loro valori.
+				for (const el of root.querySelectorAll('[data-template]:not(.nc-collection__more-options):not(.nc-collection__menu-count)')) {
+					el.textContent = api.fillTemplate(el.getAttribute('data-template'), { count: found });
 				}
 			}
 			for (const fieldset of root.querySelectorAll('[data-filter]')) {
@@ -730,11 +733,13 @@
 				if (isDrawerOpen()) closeDrawer(true);
 			});
 		});
-		form.addEventListener('change', () => {
+		form.addEventListener('change', (event) => {
 			clearTimeout(timer);
 			refreshBadges();
 			refreshAllTools();
-			if (deferred) preview();
+			// L'ordinamento si applica subito anche in modalità differita: su desktop non c'è un Applica generale.
+			const sorting = event && event.target && event.target.closest && event.target.closest('.nc-collection__sort');
+			if (deferred && !sorting) preview();
 			else refresh();
 		});
 		form.addEventListener('input', (event) => {
@@ -878,6 +883,9 @@
 				refresh();
 			});
 		}
+
+		// Chiudi nasce con hidden (senza script non serve): con lo script lo mostra il CSS del drawer aperto.
+		for (const close of root.querySelectorAll('.nc-collection__close')) close.hidden = false;
 
 		if (openBtn) {
 			const sync = () => {

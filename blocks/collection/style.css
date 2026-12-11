@@ -475,17 +475,31 @@
   width: 100%;
 }
 
-/* Azioni del menu: a destra, con spazio tra i pulsanti. */
+/* Azioni del menu: Azzera a sinistra, Applica a destra. */
 .nc-collection__menu-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
+  align-items: center;
   gap: 0.5rem;
+  padding-top: 0.5rem;
 }
 
-/* Pulsanti d'azione: applica, apri, chiudi, carica altri, pagine. */
+/* Azzera del menu: un link, senza l'aspetto del pulsante del browser. */
+.nc-collection__menu-reset {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Pulsanti d'azione: applica, apri, chiudi, carica altri, pagine, applica del menu. */
 .nc-collection__open,
 .nc-collection__close,
 .nc-collection__apply,
+.nc-collection__menu-apply,
 .nc-collection__more {
   font: inherit;
   color: var(--nc-control-button-color, var(--nc-color-background));
@@ -755,6 +769,11 @@
     height: 100%;
   }
 
+  /* Nel drawer c'è il piede generale: le azioni di ogni menu non si ripetono. */
+  .nc-collection.is-enhanced.nc-collection--drawer .nc-collection__panel.is-open .nc-collection__menu-actions {
+    display: none;
+  }
+
   /* Piede del drawer: resta in basso con Reimposta e Applica. */
   .nc-collection.is-enhanced.nc-collection--drawer .nc-collection__panel.is-open .nc-collection__panel-foot {
     position: sticky;
@@ -822,7 +841,12 @@
   }
 
   /* Drawer a pillole: la voce è una pillola, la selezionata è attiva come .nc-collection__pill. */
-  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__option {
+  /* Le pillole vanno a capo: il menu non è più una griglia che le allarga. */
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__menu {
+    display: block;
+  }
+
+  .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__filter--drawer-pills .nc-collection__option:not(.is-collapsed) {
     position: relative;
     display: inline-flex;
     margin: 0 0.375rem 0.375rem 0;

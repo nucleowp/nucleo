@@ -526,11 +526,13 @@ final class CollectionView
                 ? '<span class="nc-collection__badge" data-badge' . (count($chosen) === 0 ? ' hidden' : '') . '>' . count($chosen) . '</span>'
                 : '';
             // Il placeholder del filtro, se presente, sostituisce quello predefinito; {total} è il numero di opzioni.
-            $placeholder = $filter['placeholder'] !== ''
-                ? str_replace('{total}', (string) count($options), $filter['placeholder'])
-                : self::label($data, 'menuSearch');
+            $placeholder = str_replace(
+                '{total}',
+                (string) count($options),
+                $filter['placeholder'] !== '' ? $filter['placeholder'] : self::label($data, 'menuSearch')
+            );
             $search = $filter['menuSearch']
-                ? '<input type="search" class="nc-collection__menu-search" aria-label="' . self::e(self::label($data, 'menuSearch')) . '" placeholder="' . self::e($placeholder) . '">'
+                ? '<input type="search" class="nc-collection__menu-search" aria-label="' . self::e($placeholder) . '" placeholder="' . self::e($placeholder) . '">'
                 : '';
             $actions = $filter['actions']
                 ? '<div class="nc-collection__menu-actions"><button type="button" class="nc-collection__menu-reset">' . self::e(self::label($data, 'menuReset')) . '</button>'

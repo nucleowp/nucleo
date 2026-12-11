@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.16
+Stable tag: 0.6.17
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,15 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.17 =
+
+* Fixed: With deferred apply in `nc/collection`, sorting applies at once instead of waiting for Apply.
+* Fixed: Texts with `{count}`, such as the Apply label, follow the number of results.
+* Fixed: `{total}` is replaced in the dropdown search label, and the filter placeholder is kept for dropdown search.
+* Fixed: Clear and Apply in dropdowns have the block style and are not repeated in the mobile panel.
+* Fixed: The close button of the mobile filter panel is visible.
+* Fixed: Pills in the mobile panel wrap, and options beyond `limit` stay hidden until "+N".
 
 = 0.6.16 =
 
