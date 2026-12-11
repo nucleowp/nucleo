@@ -47,6 +47,7 @@ final class CollectionConfig
     private const PARAM_UI = ['pills', 'select', 'checkboxes', 'dropdown', 'text', 'range'];
     private const PRESETS = ['upcoming', 'past', 'month', 'year'];
     private const TERM_ORDERBY = ['name', 'slug', 'count'];
+    private const TOOLBAR_PARTS = ['filters', 'count', 'active', 'reset', 'sort', 'views'];
 
     /**
      * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string}> $filters
@@ -92,6 +93,16 @@ final class CollectionConfig
         public readonly array $orderBy = [],
         /** Posizione dell'etichetta dell'ordinamento: outside, inside o hidden (solo lettori di schermo). */
         public readonly string $sortLabelPosition = 'outside',
+        /** @var array{start:list<string>,end:list<string>,below:list<string>}|null Barra degli strumenti; null senza. */
+        public readonly ?array $toolbar = null,
+        /** Quando applicare i filtri: instant o deferred (con il pulsante Applica). */
+        public readonly string $applyMode = 'instant',
+        /** Lato del cassetto dei filtri: full, bottom, left o right. */
+        public readonly string $drawerSide = 'full',
+        /** Icona del pulsante Applica; "" senza icona. */
+        public readonly string $applyIcon = '',
+        /** Icona del pulsante di chiusura del cassetto; "" testo come prima. */
+        public readonly string $closeIcon = '',
     ) {
     }
 
@@ -155,6 +166,11 @@ final class CollectionConfig
             whereExpr: $source === 'posts' ? (ExprWhere::source($settings['where'] ?? null) ?? '') : '',
             orderBy: $source === 'posts' ? ExprOrder::parse($settings['orderBy'] ?? null, self::modelFields($postType)) : [],
             sortLabelPosition: self::enum($settings['sortLabelPosition'] ?? null, ['outside', 'inside', 'hidden'], 'outside'),
+            toolbar: self::parseToolbar($settings['toolbar'] ?? null),
+            applyMode: self::enum($settings['applyMode'] ?? null, ['instant', 'deferred'], 'instant'),
+            drawerSide: self::enum($settings['drawerSide'] ?? null, ['full', 'bottom', 'left', 'right'], 'full'),
+            applyIcon: self::matching($settings['applyIcon'] ?? null, self::ICON_RE),
+            closeIcon: self::matching($settings['closeIcon'] ?? null, self::ICON_RE),
         );
     }
 
@@ -164,7 +180,7 @@ final class CollectionConfig
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => [], 'sortLabelPosition' => 'outside'];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => [], 'sortLabelPosition' => 'outside', 'toolbar' => null, 'applyMode' => 'instant', 'drawerSide' => 'full', 'applyIcon' => '', 'closeIcon' => ''];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -174,6 +190,7 @@ final class CollectionConfig
             'taxonomy' => 'string', 'parent' => 'string', 'hideEmpty' => 'bool', 'cardSize' => 'string',
             'where' => 'list', 'archive' => 'bool', 'then' => 'string', 'thenOrder' => 'string',
             'whereExpr' => 'string', 'orderBy' => 'list', 'sortLabelPosition' => 'string',
+            'applyMode' => 'string', 'drawerSide' => 'string', 'applyIcon' => 'string', 'closeIcon' => 'string',
             ])
         ) {
             return null;
@@ -274,6 +291,11 @@ final class CollectionConfig
             whereExpr: $data['whereExpr'],
             orderBy: $data['orderBy'],
             sortLabelPosition: $data['sortLabelPosition'],
+            toolbar: self::parseToolbar($data['toolbar']),
+            applyMode: $data['applyMode'],
+            drawerSide: $data['drawerSide'],
+            applyIcon: $data['applyIcon'],
+            closeIcon: $data['closeIcon'],
         );
     }
 
@@ -308,6 +330,11 @@ final class CollectionConfig
             'whereExpr' => $this->whereExpr,
             'orderBy' => $this->orderBy,
             'sortLabelPosition' => $this->sortLabelPosition,
+            'toolbar' => $this->toolbar,
+            'applyMode' => $this->applyMode,
+            'drawerSide' => $this->drawerSide,
+            'applyIcon' => $this->applyIcon,
+            'closeIcon' => $this->closeIcon,
         ];
     }
 
@@ -560,6 +587,30 @@ final class CollectionConfig
         }
 
         return $views === [] ? ['grid'] : $views;
+    }
+
+    /**
+     * Barra degli strumenti: aree start, end e below con le parti ammesse; ogni parte una sola volta (vince la prima),
+     * i nomi sconosciuti si scartano. Null se assente o se tutte le aree sono vuote.
+     * @return array{start:list<string>,end:list<string>,below:list<string>}|null
+     */
+    private static function parseToolbar(mixed $raw): ?array
+    {
+        if (!is_array($raw)) {
+            return null;
+        }
+        $toolbar = ['start' => [], 'end' => [], 'below' => []];
+        $seen = [];
+        foreach (array_keys($toolbar) as $area) {
+            foreach (self::items($raw[$area] ?? null) as $part) {
+                if (is_string($part) && in_array($part, self::TOOLBAR_PARTS, true) && !in_array($part, $seen, true)) {
+                    $seen[] = $part;
+                    $toolbar[$area][] = $part;
+                }
+            }
+        }
+
+        return $seen === [] ? null : $toolbar;
     }
 
     /** @return list<string> */

@@ -71,6 +71,35 @@
 		return String(template).split('{count}').join(String(count));
 	}
 
+	// Sostituisce {nome} con vars.nome; i token senza valore restano come sono.
+	function fillTemplate(tpl, vars) {
+		return String(tpl).replace(/\{(\w+)\}/g, (token, name) => (vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : token));
+	}
+
+	// Filtro di un input: il data-filter del contenitore, o il name del campo di ricerca.
+	function filterOf(input) {
+		const scope = input.closest('[data-filter]');
+		if (scope) return scope.getAttribute('data-filter');
+		return input.type === 'search' ? input.name : '';
+	}
+
+	// Valori scelti nel modulo: opzioni spuntate dei filtri (il valore vuoto "tutti" no) e testo della ricerca.
+	function chosenValues(form) {
+		const out = [];
+		for (const input of form.querySelectorAll('input')) {
+			if (input.type === 'search') {
+				const value = String(input.value || '').trim();
+				if (value !== '') out.push({ filter: filterOf(input), value, label: value });
+				continue;
+			}
+			if (!input.checked || input.value === '' || !input.closest('[data-filter]')) continue;
+			const option = input.closest('[data-option]');
+			const label = option ? option.getAttribute('data-label') : null;
+			out.push({ filter: filterOf(input), value: input.value, label: label || input.value });
+		}
+		return out;
+	}
+
 	function storageKey(doc, node) {
 		return 'nc-view-' + doc + '-' + node;
 	}
@@ -211,7 +240,7 @@
 		liveTimer = setTimeout(refreshLive, LIVE_DELAY);
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -226,11 +255,15 @@
 		const openBtn = root.querySelector('.nc-collection__open');
 		const panel = root.querySelector('.nc-collection__panel');
 		const views = root.querySelector('.nc-collection__views');
+		const chipsEl = root.querySelector('[data-active]');
 		if (!endpoint || !form || !results) return;
 
 		root.classList.add('is-enhanced');
 		let seq = 0;
+		let previewSeq = 0;
 		let timer = null;
+		// Modalità differita: i cambi aggiornano solo l'anteprima, i risultati si aggiornano con Applica.
+		const deferred = root.getAttribute('data-apply') === 'deferred';
 		const mobile = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
 
 		const hit = (target, selector) => {
@@ -250,7 +283,7 @@
 			return data;
 		};
 
-		// Conteggi accanto alle opzioni, testo di stato e contatore.
+		// Conteggi accanto alle opzioni, testo di stato, contatore, testi con {count}, chip.
 		function applyResponse(data) {
 			if (typeof data.status === 'string') {
 				if (countEl) countEl.textContent = data.status;
@@ -258,6 +291,9 @@
 			}
 			if (typeof data.found === 'number') {
 				for (const el of root.querySelectorAll('[data-hide-zero]')) el.hidden = data.found === 0;
+				for (const el of root.querySelectorAll('[data-template]')) {
+					el.textContent = api.fillTemplate(el.getAttribute('data-template'), { count: data.found });
+				}
 			}
 			for (const fieldset of root.querySelectorAll('[data-filter]')) {
 				const filter = fieldset.getAttribute('data-filter');
@@ -276,6 +312,7 @@
 			}
 			refreshBadges();
 			if (data.counts) refreshEmptyFilters();
+			rebuildChips();
 		}
 
 		// Aggiunge gli <li> e i gruppi (section) della risposta e sostituisce il pager. Restituisce i nodi nuovi da mettere a fuoco.
@@ -320,6 +357,64 @@
 			for (const input of fieldset.querySelectorAll('input[type="radio"], input[type="checkbox"]')) {
 				input.checked = input.value === value;
 			}
+		}
+
+		// Imposta i valori di un filtro (array per opzioni, testo per la ricerca) senza inviare nulla.
+		function setValues(key, values) {
+			const list = Array.isArray(values) ? values.map(String) : null;
+			for (const input of form.querySelectorAll('input')) {
+				if (!key || filterOf(input) !== key) continue;
+				if (input.type === 'search') {
+					input.value = list ? list.join(' ') : String(values);
+				} else if (list !== null && input.type === 'radio') {
+					input.checked = list.includes(input.value) || (list.length === 0 && input.value === '');
+				} else if (list !== null && input.type === 'checkbox') {
+					input.checked = list.includes(input.value);
+				}
+			}
+			clearTimeout(timer);
+			if (deferred) preview();
+			else refresh();
+		}
+
+		// Chip: toglie dal modulo la scelta del chip (opzione spuntata o testo di ricerca).
+		function clearChip(chip) {
+			const filter = chip.getAttribute('data-filter');
+			const value = chip.getAttribute('data-value');
+			for (const input of form.querySelectorAll('input')) {
+				if (input.type === 'search') {
+					if (filterOf(input) === filter) input.value = '';
+					continue;
+				}
+				const scope = input.closest('[data-filter]');
+				if (!scope || scope.getAttribute('data-filter') !== filter) continue;
+				if (input.type === 'radio') input.checked = input.value === '';
+				else if (input.value === value) input.checked = false;
+			}
+		}
+
+		// Chip dei valori scelti, ricostruiti dal modulo; il contenitore si nasconde se non ce ne sono.
+		function rebuildChips() {
+			if (!chipsEl) return;
+			const chips = api.chosenValues(form);
+			const template = chipsEl.getAttribute('data-remove-label') || 'Remove {label}';
+			chipsEl.textContent = '';
+			for (const chip of chips) {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'nc-collection__chip';
+				btn.setAttribute('data-filter', chip.filter);
+				btn.setAttribute('data-value', chip.value);
+				btn.setAttribute('aria-label', api.fillTemplate(template, { label: chip.label }));
+				btn.appendChild(document.createTextNode(chip.label));
+				const x = document.createElement('span');
+				x.className = 'nc-collection__chip-x';
+				x.setAttribute('aria-hidden', 'true');
+				x.textContent = '×';
+				btn.appendChild(x);
+				chipsEl.appendChild(btn);
+			}
+			chipsEl.hidden = chips.length === 0;
 		}
 
 		// Svuota il modulo a mano: form.reset() riporterebbe i valori del markup iniziale, cioè dell'URL di partenza.
@@ -397,6 +492,24 @@
 			applyResponse(data);
 			history.replaceState(null, '', mergeUrl(location.href, prefix, params, ownParams));
 			scheduleLive();
+			root.dispatchEvent(new CustomEvent('nc-collection:update', { bubbles: true, detail: { params, data } }));
+		}
+
+		// Anteprima (modalità differita): conteggi, badge, filtri, testi e chip. Risultati e URL non cambiano.
+		async function preview() {
+			const params = currentParams();
+			// Contatore proprio: un'anteprima non scarta i risultati di un aggiornamento già partito.
+			const mine = ++previewSeq;
+			const commit = seq;
+			let data;
+			try {
+				data = await load(endpointUrl(endpoint, params));
+			} catch (err) {
+				return;
+			}
+			if (mine !== previewSeq || commit !== seq) return;
+			applyResponse(data);
+			root.dispatchEvent(new CustomEvent('nc-collection:preview', { bubbles: true, detail: { params, data } }));
 		}
 
 		// Link del pager: "Carica altri" accoda, il resto sostituisce i risultati.
@@ -493,12 +606,13 @@
 		form.addEventListener('change', () => {
 			clearTimeout(timer);
 			refreshBadges();
-			refresh();
+			if (deferred) preview();
+			else refresh();
 		});
 		form.addEventListener('input', (event) => {
 			if (event.target.type !== 'search') return;
 			clearTimeout(timer);
-			timer = setTimeout(refresh, SEARCH_DELAY);
+			timer = setTimeout(deferred ? preview : refresh, SEARCH_DELAY);
 		});
 
 		// La ricerca nel menu filtra le opzioni già presenti: non invia il form.
@@ -514,6 +628,13 @@
 				event.preventDefault();
 				clearTimeout(timer);
 				clearForm();
+				refresh();
+				return;
+			}
+			const chip = hit(event.target, '.nc-collection__chip');
+			if (chip) {
+				clearTimeout(timer);
+				clearChip(chip);
 				refresh();
 				return;
 			}
@@ -542,6 +663,10 @@
 			if (menuApply) {
 				const details = menuApply.closest('details');
 				if (details) applyMenu(details);
+				if (deferred) {
+					clearTimeout(timer);
+					refresh();
+				}
 				return;
 			}
 			const view = hit(event.target, '.nc-collection__views [data-view]');
@@ -617,6 +742,14 @@
 			const known = Array.from(views.querySelectorAll('[data-view]')).some((b) => b.getAttribute('data-view') === saved);
 			if (saved && known) setView(saved);
 		}
+
+		// Interfaccia per altri script: valori dei filtri, anteprima, applicazione.
+		root.ncCollection = {
+			params: currentParams,
+			set: setValues,
+			apply: () => refresh(),
+			preview: () => preview(),
+		};
 
 		refreshBadges();
 	}

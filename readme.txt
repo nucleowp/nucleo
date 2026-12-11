@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.14
+Stable tag: 0.6.15
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,15 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.15 =
+
+* New: `nc/collection` toolbar (`settings.toolbar`) that places filters, count, active filters, reset, sort and views in start, end and below areas, with a chip and × for every choice.
+* New: Deferred apply for `nc/collection` (`settings.applyMode`): choices update counts and the number of results, and the results change on Apply. Apply labels accept `{count}`, and `applyIcon` adds an icon.
+* New: Mobile filter panel from the bottom, left or right (`settings.drawerSide`), with a handle, title, close icon and a footer with Clear and Apply.
+* New: Style keys for chips and for segmented view buttons, and the `overlay` style group on `nc/collection`.
+* New: `nc-collection:preview` and `nc-collection:update` events and the `ncCollection` object, so site components can build their own controls on the collection state.
+* Fixed: Shadow keys of block parts accept shadow tokens.
 
 = 0.6.14 =
 

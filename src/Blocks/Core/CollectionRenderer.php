@@ -51,6 +51,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
         'grid' => 'gridLabel', 'rows' => 'rowsLabel', 'groupCountLabel' => 'groupCountLabel',
         'groupMissingLabel' => 'groupMissingLabel', 'groupMoreLabel' => 'groupMoreLabel',
         'menuSearch' => 'menuSearchLabel', 'menuReset' => 'menuResetLabel', 'menuApply' => 'menuApplyLabel',
+        'drawerTitle' => 'drawerTitleLabel', 'remove' => 'removeLabel',
     ];
 
     public function render(Node $node, RenderContext $ctx): string

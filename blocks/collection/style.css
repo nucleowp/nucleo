@@ -42,6 +42,20 @@
   --nc-control-selected-border: initial;
   --nc-control-badge-bg: initial;
   --nc-control-badge-color: initial;
+  --nc-control-chip-bg: initial;
+  --nc-control-chip-color: initial;
+  --nc-control-chip-radius: initial;
+  --nc-control-chip-padding: initial;
+  --nc-control-views-bg: initial;
+  --nc-control-views-padding: initial;
+  --nc-control-views-radius: initial;
+  --nc-control-view-bg: initial;
+  --nc-control-view-active-bg: initial;
+  --nc-control-view-active-color: initial;
+  --nc-control-view-active-shadow: initial;
+  --nc-control-apply-icon-size: initial;
+  --nc-control-apply-icon-bg: initial;
+  --nc-control-apply-icon-color: initial;
   --nc-collection-columns: initial;
   --nc-collection-rows-columns: initial;
   --nc-collection-gap: initial;
@@ -56,6 +70,12 @@
   display: grid;
   gap: 1rem;
   align-content: start;
+}
+
+/* Intestazione e maniglia del pannello: visibili solo nel drawer aperto. */
+.nc-collection__panel-head,
+.nc-collection__handle {
+  display: none;
 }
 
 .nc-collection__filter {
@@ -283,6 +303,37 @@
   color: var(--nc-control-badge-color, var(--nc-color-background));
 }
 
+/* Pillola di un filtro attivo, con la × per rimuoverlo. Il clic lo deseleziona. */
+.nc-collection__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font: inherit;
+  color: var(--nc-control-chip-color, var(--nc-color-background));
+  background: var(--nc-control-chip-bg, var(--nc-color-primary));
+  border: 0;
+  border-radius: var(--nc-control-chip-radius, var(--nc-radius-full));
+  padding: var(--nc-control-chip-padding, 0.25rem 0.625rem);
+  cursor: pointer;
+}
+
+.nc-collection__chip:focus-visible {
+  outline: var(--nc-control-focus-width, 2px) solid var(--nc-control-focus, var(--nc-color-primary));
+  outline-offset: var(--nc-control-focus-offset, 2px);
+}
+
+.nc-collection__chip-x {
+  line-height: 1;
+}
+
+/* Elenco dei filtri attivi: nascosto quando vuoto (hidden). */
+.nc-collection__active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .nc-collection__count {
   color: var(--nc-control-count-color, inherit);
   font-size: var(--nc-control-count-size, 0.875em);
@@ -360,6 +411,23 @@
   align-items: center;
 }
 
+/* Icona del pulsante Applica: un cerchio con il simbolo dentro. */
+.nc-collection__apply-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--nc-control-apply-icon-size, 2.25rem);
+  height: var(--nc-control-apply-icon-size, 2.25rem);
+  border-radius: var(--nc-radius-full);
+  color: var(--nc-control-apply-icon-color, var(--nc-color-background));
+  background: var(--nc-control-apply-icon-bg, var(--nc-color-primary));
+}
+
+.nc-collection__apply-icon svg {
+  width: 50%;
+  height: 50%;
+}
+
 .nc-collection__pager a {
   text-decoration: none;
 }
@@ -369,12 +437,30 @@
   color: inherit;
 }
 
+/* Barra degli strumenti: parti di inizio e di fine, poi la riga sotto. */
 .nc-collection__bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+}
+
+.nc-collection__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.nc-collection__start,
+.nc-collection__end,
+.nc-collection__below {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .nc-collection-count {
@@ -384,6 +470,23 @@
 .nc-collection__views:not([hidden]) {
   display: inline-flex;
   gap: 0.25rem;
+}
+
+/* Viste a segmenti: contenitore e pulsanti con colori propri, con riserva sullo stile dei controlli. */
+.nc-collection__views {
+  background: var(--nc-control-views-bg, transparent);
+  padding: var(--nc-control-views-padding, 0);
+  border-radius: var(--nc-control-views-radius, var(--nc-control-radius, var(--nc-radius-full)));
+}
+
+.nc-collection__views [data-view] {
+  background: var(--nc-control-view-bg, var(--nc-control-bg, var(--nc-color-background)));
+}
+
+.nc-collection__views [aria-pressed="true"] {
+  color: var(--nc-control-view-active-color, var(--nc-control-active-color, var(--nc-color-background)));
+  background: var(--nc-control-view-active-bg, var(--nc-control-active-bg, var(--nc-color-primary)));
+  box-shadow: var(--nc-control-view-active-shadow, none);
 }
 
 .nc-collection__items {
@@ -483,6 +586,18 @@
   .nc-collection__filter--search {
     flex: 1 1 16rem;
   }
+
+  /* Con la barra degli strumenti il pannello sta in linea; il Reimposta del pannello è nella barra. */
+  .nc-collection--toolbar .nc-collection__panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  .nc-collection--toolbar .nc-collection__panel-foot .nc-collection-reset {
+    display: none;
+  }
 }
 
 @media (max-width: 767.98px) {
@@ -509,6 +624,84 @@
 
   .nc-collection.is-enhanced.nc-collection--drawer .nc-collection__panel.is-open .nc-collection__apply {
     display: inline-flex;
+  }
+
+  /* Intestazione del drawer: titolo a sinistra, Chiudi a destra. */
+  .nc-collection.is-enhanced.nc-collection--drawer .nc-collection__panel.is-open .nc-collection__panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .nc-collection__panel-title {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  /* Chiudi con icona: tondo, con le variabili di nc/offcanvas. */
+  .nc-collection.is-enhanced.nc-collection--drawer .nc-collection__panel.is-open .nc-collection__close:has(.nc-collection__close-icon) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--nc-offcanvas-close-size, 2.5rem);
+    height: var(--nc-offcanvas-close-size, 2.5rem);
+    padding: 0;
+    border-radius: var(--nc-offcanvas-close-radius, 50%);
+    color: var(--nc-offcanvas-close-color, var(--nc-control-button-color, var(--nc-color-background)));
+    background: var(--nc-offcanvas-close-bg, var(--nc-control-button-bg, var(--nc-color-primary)));
+  }
+
+  .nc-collection__close-icon {
+    display: inline-flex;
+    width: 1em;
+    height: 1em;
+  }
+
+  .nc-collection__close-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Piede del drawer: resta in basso con Reimposta e Applica. */
+  .nc-collection.is-enhanced.nc-collection--drawer .nc-collection__panel.is-open .nc-collection__panel-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding-block: 0.75rem;
+    background: var(--nc-control-popover-bg, var(--nc-color-background));
+    border-top: 1px solid var(--nc-color-border);
+  }
+
+  /* Drawer dal basso: foglio arrotondato in alto, maniglia centrata, fondo oscurato con l'ombra. */
+  .nc-collection.is-enhanced.nc-collection--drawer.nc-collection--drawer-bottom .nc-collection__panel.is-open {
+    inset: auto 0 0 0;
+    max-height: 90dvh;
+    border-radius: var(--nc-offcanvas-sheet-radius, 1rem) var(--nc-offcanvas-sheet-radius, 1rem) 0 0;
+    box-shadow: 0 0 0 100vmax var(--nc-offcanvas-backdrop, rgb(0 0 0 / 0.4));
+  }
+
+  .nc-collection.is-enhanced.nc-collection--drawer.nc-collection--drawer-bottom .nc-collection__panel.is-open .nc-collection__handle {
+    display: block;
+    justify-self: center;
+    width: 2.5rem;
+    height: 0.25rem;
+    border-radius: var(--nc-radius-full);
+    background: var(--nc-color-border);
+  }
+
+  /* Drawer laterale: tutta l'altezza, larghezza fino a 22rem. */
+  .nc-collection.is-enhanced.nc-collection--drawer.nc-collection--drawer-left .nc-collection__panel.is-open {
+    inset: 0 auto 0 0;
+    width: min(22rem, 90vw);
+  }
+
+  .nc-collection.is-enhanced.nc-collection--drawer.nc-collection--drawer-right .nc-collection__panel.is-open {
+    inset: 0 0 0 auto;
+    width: min(22rem, 90vw);
   }
 }
 

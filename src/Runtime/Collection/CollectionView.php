@@ -27,9 +27,15 @@ final class CollectionView
         $class = trim('nc-collection ' . $extra);
         if ($config->mobileFilters === 'drawer') {
             $class .= ' nc-collection--drawer';
+            if ($config->drawerSide !== 'full') {
+                $class .= ' nc-collection--drawer-' . $config->drawerSide;
+            }
         }
         if ($config->cardSize === 'small') {
             $class .= ' nc-collection--small';
+        }
+        if ($config->toolbar !== null) {
+            $class .= ' nc-collection--toolbar';
         }
         $view = $config->views[0];
 
@@ -38,6 +44,9 @@ final class CollectionView
             . ' data-prefix="' . self::e($config->prefix) . '"'
             . ' data-view="' . self::e($view) . '"'
             . ' data-found="' . $page->total . '"';
+        if ($config->applyMode === 'deferred') {
+            $attrs .= ' data-apply="deferred"';
+        }
         $urlParams = [];
         foreach ($config->filters as $filter) {
             if ($filter['urlParam'] !== '') {
@@ -70,12 +79,21 @@ final class CollectionView
                 ? '<button type="button" class="nc-collection__open" aria-expanded="false" aria-controls="' . self::e($panelId) . '" hidden>'
                     . self::e(self::label($data, 'filters')) . '</button>'
                 : '';
+            // Maniglia solo nel drawer dal basso; titolo del drawer = etichetta dei filtri se non ne ha una sua.
+            $handle = $config->drawerSide === 'bottom' ? '<span class="nc-collection__handle" aria-hidden="true"></span>' : '';
+            $drawerTitle = self::rawLabel($data, 'drawerTitle') !== '' ? self::label($data, 'drawerTitle') : self::label($data, 'filters');
+            $closeLabel = self::e(self::label($data, 'close'));
+            $closeSvg = $config->closeIcon !== '' ? \Nucleo\Blocks\Core\IconRenderer::svg($config->closeIcon) : '';
+            $close = $closeSvg !== ''
+                ? '<button type="button" class="nc-collection__close" hidden aria-label="' . $closeLabel . '"><span class="nc-collection__close-icon" aria-hidden="true">' . $closeSvg . '</span></button>'
+                : '<button type="button" class="nc-collection__close" hidden>' . $closeLabel . '</button>';
             $panel = $open
                 . '<div class="nc-collection__panel" id="' . self::e($panelId) . '">'
-                . '<button type="button" class="nc-collection__close" hidden>' . self::e(self::label($data, 'close')) . '</button>'
+                . $handle
+                . '<div class="nc-collection__panel-head"><span class="nc-collection__panel-title">' . self::e($drawerTitle) . '</span>' . $close . '</div>'
                 . self::filters($data, $config, $state, $page)
-                . $reset
-                . '<button type="submit" class="nc-collection__apply">' . self::e(self::label($data, 'apply')) . '</button>'
+                . '<div class="nc-collection__panel-foot">' . $reset
+                . '<button type="submit" class="nc-collection__apply">' . self::applyContent($data, 'apply', $config, $page) . '</button></div>'
                 . '</div>';
         }
         // Il conteggio c'è con il figlio nc/collection-count o quando ci sono filtri da riassumere;
@@ -88,14 +106,23 @@ final class CollectionView
                 . self::e(self::countText($data, $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>'
             : '';
 
+        // Con la barra degli strumenti le parti vanno nelle sue aree; senza, pannello e barra come sempre.
+        $sort = self::sortControl($data, $config, $state);
+        $views = self::viewControl($data, $config);
+        $body = $config->toolbar === null
+            ? $panel . '<div class="nc-collection__bar">' . $countParagraph . $sort . $views . '</div>'
+            : self::toolbarAreas($config->toolbar, [
+                'filters' => $panel,
+                'count' => $countParagraph,
+                'active' => self::activeChips($data, $config, $state, $page),
+                'reset' => $reset,
+                'sort' => $sort,
+                'views' => $views,
+            ]);
+
         return '<div class="' . self::e($class) . '"' . $attrs . '>'
             . '<form class="nc-collection__form" method="get" action="">'
-            . $panel
-            . '<div class="nc-collection__bar">'
-            . $countParagraph
-            . self::sortControl($data, $config, $state)
-            . self::viewControl($data, $config)
-            . '</div>'
+            . $body
             . '</form>'
             . (($header = CardRenderer::parts($data['header'] ?? null)) !== '' ? '<div class="' . self::e(trim('nc-collection__header ' . self::className($data, 'headerClass', ''))) . '">' . $header . '</div>' : '')
             . '<div class="nc-collection__results" tabindex="-1">'
@@ -329,6 +356,8 @@ final class CollectionView
             'more' => __('Load more', 'nucleo'),
             'sort' => __('Sort by', 'nucleo'),
             'close' => __('Close', 'nucleo'),
+            /* translators: {label} is replaced by the chosen value the chip removes. */
+            'remove' => __('Remove {label}', 'nucleo'),
             'all' => __('All', 'nucleo'),
             'from' => __('From', 'nucleo'),
             'to' => __('To', 'nucleo'),
@@ -429,7 +458,7 @@ final class CollectionView
                 $selected = in_array($option['value'], $chosen, true);
                 $disabled = self::count($config, $page, $key, $option['value']) === 0 && !$selected ? ' disabled' : '';
                 $text = self::optionLabel($data, $filter['type'], $option['value'], $option['label']);
-                $options .= '<option value="' . self::e($option['value']) . '" data-option="' . self::e($option['value']) . '"'
+                $options .= '<option value="' . self::e($option['value']) . '" data-option="' . self::e($option['value']) . '" data-label="' . self::e($text) . '"'
                     . ($selected ? ' selected' : '') . $disabled . '>' . self::e($text) . '</option>';
             }
 
@@ -469,7 +498,7 @@ final class CollectionView
                 : '';
             $actions = $filter['actions']
                 ? '<div class="nc-collection__menu-actions"><button type="button" class="nc-collection__menu-reset">' . self::e(self::label($data, 'menuReset')) . '</button>'
-                    . '<button type="button" class="nc-collection__menu-apply">' . self::e(self::label($data, 'menuApply')) . '</button></div>'
+                    . '<button type="button" class="nc-collection__menu-apply">' . self::applyContent($data, 'menuApply', $config, $page) . '</button></div>'
                 : '';
 
             return '<details class="nc-collection__dropdown" data-filter="' . self::e($key) . '"' . $wrap . $hidden . '><summary><span class="nc-collection__summary-label">' . $label . '</span>' . $badge . '</summary>'
@@ -509,7 +538,7 @@ final class CollectionView
     {
         $disabled = $count === 0 && !$checked;
         $hidden = $hide && $disabled ? ' hidden' : '';
-        $html = '<label class="' . $class . '" data-option="' . self::e($value) . '"' . $hidden . '><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
+        $html = '<label class="' . $class . '" data-option="' . self::e($value) . '" data-label="' . self::e($label) . '"' . $hidden . '><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
             . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> ' . self::e($label);
         if ($count !== null && $countStyle !== 'none') {
             $text = $countStyle === 'plain' ? (string) $count : '(' . $count . ')';
@@ -577,6 +606,99 @@ final class CollectionView
         }
 
         return '<div class="nc-collection__views" role="group" hidden>' . $buttons . '</div>';
+    }
+
+    /**
+     * Aree della barra degli strumenti: start e end nel contenitore .nc-collection__toolbar, below sotto. Le aree vuote non si stampano.
+     * @param array{start:list<string>,end:list<string>,below:list<string>} $toolbar
+     * @param array<string,string> $parts html di ogni parte
+     */
+    private static function toolbarAreas(array $toolbar, array $parts): string
+    {
+        $areas = '';
+        foreach (['start', 'end'] as $area) {
+            $inner = '';
+            foreach ($toolbar[$area] as $part) {
+                $inner .= $parts[$part] ?? '';
+            }
+            if ($inner !== '') {
+                $areas .= '<div class="nc-collection__' . $area . '">' . $inner . '</div>';
+            }
+        }
+        $html = $areas !== '' ? '<div class="nc-collection__toolbar">' . $areas . '</div>' : '';
+
+        $below = '';
+        foreach ($toolbar['below'] as $part) {
+            $below .= $parts[$part] ?? '';
+        }
+
+        return $below !== '' ? $html . '<div class="nc-collection__below">' . $below . '</div>' : $html;
+    }
+
+    /**
+     * Chip dei valori scelti: una per valore dei filtri a opzioni (tassonomia, campo, date) e una per la ricerca non vuota.
+     * Il contenitore c'è sempre, nascosto senza chip: lo script lo riempie dopo ogni aggiornamento.
+     * @param array<string,mixed> $data
+     */
+    private static function activeChips(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
+    {
+        $remove = self::label($data, 'remove');
+        $chips = '';
+        foreach ($config->filters as $filter) {
+            if ($filter['ui'] === 'range') {
+                continue;
+            }
+            $key = $filter['key'];
+            // Coppie [valore, testo]: il testo della ricerca è la ricerca stessa.
+            $pairs = [];
+            if ($filter['type'] === 'search' || $filter['ui'] === 'text') {
+                $text = trim(self::chosen($state, $key)[0] ?? '');
+                if ($text !== '') {
+                    $pairs[] = [$text, $text];
+                }
+            } else {
+                foreach (self::chosen($state, $key) as $value) {
+                    if ($value === '') {
+                        continue;
+                    }
+                    $label = $value;
+                    foreach (self::options($page, $key) as $option) {
+                        if ($option['value'] === $value) {
+                            $label = $option['label'];
+                            break;
+                        }
+                    }
+                    $pairs[] = [$value, self::optionLabel($data, $filter['type'], $value, $label)];
+                }
+            }
+            foreach ($pairs as [$value, $text]) {
+                $chips .= '<button type="button" class="nc-collection__chip" data-filter="' . self::e($key) . '" data-value="' . self::e($value) . '"'
+                    . ' aria-label="' . self::e(str_replace('{label}', $text, $remove)) . '">' . self::e($text)
+                    . '<span class="nc-collection__chip-x" aria-hidden="true">×</span></button>';
+            }
+        }
+
+        return '<div class="nc-collection__active" data-active data-remove-label="' . self::e($remove) . '"' . ($chips === '' ? ' hidden' : '') . '>' . $chips . '</div>';
+    }
+
+    /**
+     * Contenuto del bottone Applica: icona e testo. Con {count} il testo è quello del numero di risultati e il grezzo
+     * va in data-template. Senza icona né {count} resta il solo testo.
+     * @param array<string,mixed> $data
+     */
+    private static function applyContent(array $data, string $key, CollectionConfig $config, CollectionPage $page): string
+    {
+        $template = self::label($data, $key);
+        $svg = $config->applyIcon !== '' ? \Nucleo\Blocks\Core\IconRenderer::svg($config->applyIcon) : '';
+        $counted = str_contains($template, '{count}');
+        if ($svg === '' && !$counted) {
+            return self::e($template);
+        }
+        $icon = $svg !== '' ? '<span class="nc-collection__apply-icon" aria-hidden="true">' . $svg . '</span>' : '';
+        $templateAttr = $counted ? ' data-template="' . self::e($template) . '"' : '';
+
+        return $icon . '<span class="nc-collection__apply-label"' . $templateAttr . '>'
+            . self::e(str_replace('{count}', (string) $page->total, $template)) . '</span>';
     }
 
     private static function pager(CollectionConfig $config, CollectionState $state, CollectionPage $page): string

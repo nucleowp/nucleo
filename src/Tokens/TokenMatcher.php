@@ -24,7 +24,7 @@ final class TokenMatcher
         ],
         'space' => ['padding', 'margin', 'gap', 'itemPadding', 'itemGap', ...PartMap::TOKENS['space']],
         'radius' => ['borderRadius', 'itemRadius', ...PartMap::TOKENS['radius']],
-        'shadow' => ['boxShadow'],
+        'shadow' => ['boxShadow', ...PartMap::TOKENS['shadow']],
         'font' => ['fontFamily', ...PartMap::TOKENS['font']],
     ];
     private const ROOT_PX = 16;
