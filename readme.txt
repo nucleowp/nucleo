@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.11
+Stable tag: 0.6.12
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,13 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.12 =
+
+* New: `filters[].urlAliases` in the search filters of `nc/collection`: links with the old parameter name keep working.
+* New: `settings.display` of `nc/collection-count` (`visible`, `screen-reader`, `none`) hides or removes the count in the bar.
+* New: `hideLabel` works for every filter type, not only search.
+* New: `if(condition, then, else)` function in expressions.
 
 = 0.6.11 =
 

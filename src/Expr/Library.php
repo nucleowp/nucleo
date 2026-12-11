@@ -28,6 +28,7 @@ final class Library
         'join' => ['args' => ['list<any>', 'literal:text?'], 'returns' => 'text'],
         'first' => ['args' => ['list<T>'], 'returns' => 'T'],
         'matching' => ['args' => ['list<T>', 'text'], 'returns' => 'list<T>'],
+        'if' => ['args' => ['any', 'T', 'T?'], 'returns' => 'T'],
         'refs' => ['args' => ['literal:text', 'ref?'], 'returns' => 'list<ref>'],
         'meta' => ['args' => ['any', 'literal:text'], 'returns' => 'any'],
         'param' => ['args' => ['literal:text'], 'returns' => 'text'],

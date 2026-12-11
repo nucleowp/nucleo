@@ -11,7 +11,8 @@
     "zero": { "type": "string", "translatable": true }
   },
   "settings": {
-    "hideZero": { "type": "boolean", "default": false, "description": "Without results the count is not shown." }
+    "hideZero": { "type": "boolean", "default": false, "description": "Without results the count is not shown." },
+    "display": { "type": "string", "enum": ["visible", "screen-reader", "none"], "default": "visible", "description": "visible: shown in the bar. screen-reader: only for screen readers. none: not printed, also when the collection has filters (the bar shows a count by default)." }
   },
   "supports": {
     "style": ["typography", "color", "spacing"]

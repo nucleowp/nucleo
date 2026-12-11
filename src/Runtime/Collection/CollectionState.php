@@ -45,6 +45,19 @@ final class CollectionState
             }
         }
         $params = [];
+        // Alias: valgono solo se manca il nome attuale, e il valore passa al nome attuale.
+        foreach ($config->filters as $filter) {
+            $name = self::paramName($config, $filter);
+            if (array_key_exists($name, $source)) {
+                continue;
+            }
+            foreach ($filter['urlAliases'] as $alias) {
+                if (array_key_exists($alias, $source)) {
+                    $source[$name] = $source[$alias];
+                    break;
+                }
+            }
+        }
         foreach (array_unique($names) as $name) {
             $raw = $source[$name] ?? null;
             if (is_string($raw)) {

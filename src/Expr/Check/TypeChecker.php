@@ -712,8 +712,24 @@ final class TypeChecker
         if ($node->name === 'first') {
             $this->setHops($node, $this->hopsOf($node->args[0]));
         }
+        if ($node->name === 'if') {
+            return self::branchType($types[1], $types[2] ?? Type::of(TypeKind::Null));
+        }
 
         return $type;
+    }
+
+    /** if(c, a, b): il tipo dei due rami; null o un ramo assente lasciano l'altro, rami diversi danno Any. */
+    private static function branchType(Type $then, Type $else): Type
+    {
+        if ($else->kind === TypeKind::Null) {
+            return $then;
+        }
+        if ($then->kind === TypeKind::Null || $then->name() === $else->name()) {
+            return $else;
+        }
+
+        return Type::of(TypeKind::Any);
     }
 
     /**

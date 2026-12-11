@@ -37,6 +37,8 @@ final class Builtins
             'join' => self::joinTexts($args[0], self::literal($args[1] ?? ', '), $r),
             'first' => self::firstItem($args[0]),
             'matching' => self::matchingItems($args[0], $args[1], $r),
+            // Condizione vera se piena, come and/or; senza terzo argomento il ramo falso è null.
+            'if' => self::filled($args[0]) ? $args[1] : ($args[2] ?? null),
             'meta' => self::meta($args[0], self::literal($args[1]), $r),
             'param' => self::param($args[0], $r),
             default => self::refsTo($args[0], array_slice($args, 1), $r),

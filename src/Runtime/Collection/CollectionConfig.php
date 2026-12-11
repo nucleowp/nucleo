@@ -31,6 +31,8 @@ final class CollectionConfig
     private const NAME_RE = '/\A[a-z][a-z0-9_]{0,63}\z/';
     /** Nome libero nell'URL per la ricerca condivisa: senza _ non collide mai con <prefisso>_<chiave>. */
     public const URL_PARAM_RE = '/\A[a-z][a-z0-9-]{0,31}\z/';
+    /** Nome vecchio di un parametro: anche con _, come prefisso_chiave. */
+    private const ALIAS_RE = '/\A[a-z][a-z0-9_-]{0,63}\z/';
     private const TAXONOMY_RE = '/\A[a-z0-9_-]{1,32}\z/';
     private const POST_TYPE_RE = '/\A[a-z0-9_-]{1,20}\z/';
     private const COMPONENT_RE = '/\A[A-Za-z0-9_.:\/-]{1,64}\z/';
@@ -45,7 +47,7 @@ final class CollectionConfig
     private const TERM_ORDERBY = ['name', 'slug', 'count'];
 
     /**
-     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}> $filters
+     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}> $filters
      * @param list<array{key:string,label:string,orderby:string,order:string}> $sorts
      * @param list<string> $views
      * @param array<string,scalar|list<scalar>> $params
@@ -196,7 +198,7 @@ final class CollectionConfig
         foreach ($data['filters'] as $key => $filter) {
             // Filtri salvati prima di placeholder e hideLabel: il default.
             if (is_array($filter)) {
-                $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => []];
+                $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => [], 'urlAliases' => []];
                 $data['filters'][$key] = $filter;
             }
             if (
@@ -204,7 +206,7 @@ final class CollectionConfig
                 'key' => 'string', 'label' => 'string', 'type' => 'string', 'ui' => 'string',
                 'multiple' => 'bool', 'taxonomy' => 'string', 'field' => 'string', 'fieldType' => 'string',
                 'param' => 'string', 'presets' => 'list', 'placeholder' => 'string', 'hideLabel' => 'bool',
-                'urlParam' => 'string', 'empty' => 'string', 'count' => 'string', 'searchTax' => 'list',
+                'urlParam' => 'string', 'empty' => 'string', 'count' => 'string', 'searchTax' => 'list', 'urlAliases' => 'list',
                 ])
             ) {
                 return null;
@@ -334,7 +336,7 @@ final class CollectionConfig
         return $shared !== '' ? $shared : $this->param((string) $filter['key']);
     }
 
-    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}|null */
+    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}|null */
     public function filter(string $key): ?array
     {
         foreach ($this->filters as $filter) {
@@ -366,7 +368,7 @@ final class CollectionConfig
     /**
      * @param list<mixed> $raws
      * @param array<string,string> $fieldTypes
-     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}>
+     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}>
      */
     private static function parseFilters(array $raws, array $fieldTypes): array
     {
@@ -387,7 +389,7 @@ final class CollectionConfig
 
     /**
      * @param array<string,string> $fieldTypes
-     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}|null
+     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>}|null
      */
     private static function parseFilter(mixed $raw, array $fieldTypes): ?array
     {
@@ -403,11 +405,22 @@ final class CollectionConfig
         $param = '';
         $presets = [];
         $placeholder = '';
-        $hideLabel = false;
+        // Etichetta solo per i lettori di schermo, per ogni tipo di filtro.
+        $hideLabel = ($raw['hideLabel'] ?? false) === true;
         $urlParam = '';
         $searchTax = [];
         $empty = self::enum($raw['empty'] ?? null, ['disable', 'hide'], 'disable');
         $count = self::enum($raw['count'] ?? null, ['paren', 'plain', 'none'], 'paren');
+        // Nomi vecchi del parametro, letti quando manca quello attuale: i link salvati restano validi.
+        $urlAliases = [];
+        if (($raw['ui'] ?? null) !== 'range') {
+            foreach (self::items($raw['urlAliases'] ?? null) as $alias) {
+                $name = self::matching($alias, self::ALIAS_RE);
+                if ($name !== '' && !in_array($name, $urlAliases, true) && count($urlAliases) < 5) {
+                    $urlAliases[] = $name;
+                }
+            }
+        }
 
         if ($type === 'taxonomy') {
             $taxonomy = self::matching($raw['taxonomy'] ?? null, self::TAXONOMY_RE);
@@ -442,7 +455,6 @@ final class CollectionConfig
             }
             // Testo del segnaposto: al più 100 caratteri; il controllo resta senza segnaposto se vuoto.
             $placeholder = is_string($raw['placeholder'] ?? null) ? mb_substr(trim($raw['placeholder']), 0, 100) : '';
-            $hideLabel = ($raw['hideLabel'] ?? false) === true;
             // Nome nell'URL senza prefisso di collezione (?q= vale per più collezioni); "" usa prefisso_chiave.
             $urlParam = self::matching($raw['urlParam'] ?? null, self::URL_PARAM_RE);
             // Tassonomie in cui cercare il testo: slug validi, senza doppioni.
@@ -478,6 +490,7 @@ final class CollectionConfig
             'empty' => $empty,
             'count' => $count,
             'searchTax' => $searchTax,
+            'urlAliases' => $urlAliases,
         ];
     }
 

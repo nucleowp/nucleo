@@ -91,11 +91,14 @@ final class CollectionRenderer implements Renderer, NodeValidator
         $countClass = '';
         $zero = '';
         $hideZero = false;
+        $countDisplay = 'visible';
         if ($countNode !== null) {
             $count = ['text' => $this->str($countNode->content['text'] ?? null, ''), 'one' => $this->str($countNode->content['one'] ?? null, '')];
             $countClass = $ctx->classes($countNode);
             $zero = $this->str($countNode->content['zero'] ?? null, '');
             $hideZero = ($countNode->settings['hideZero'] ?? null) === true;
+            $display = $countNode->settings['display'] ?? null;
+            $countDisplay = in_array($display, ['visible', 'screen-reader', 'none'], true) ? $display : 'visible';
         }
 
         $resetNode = $this->child($node, self::RESET);
@@ -120,6 +123,7 @@ final class CollectionRenderer implements Renderer, NodeValidator
             'count' => $count,
             'zero' => $zero,
             'hideZero' => $hideZero,
+            'countDisplay' => $countDisplay,
             'reset' => $reset,
             'countClass' => $countClass,
             'resetClass' => $resetClass,
@@ -403,6 +407,19 @@ final class CollectionRenderer implements Renderer, NodeValidator
                         __('url parameter not allowed for this filter', 'nucleo'),
                         $urlParam,
                         __('use a search filter with a parameter that is not a WordPress or Nucleo variable', 'nucleo'),
+                        'bad_url_param',
+                    );
+                }
+            }
+            // Un alias non può coprire la ricerca del sito né le variabili di WordPress o di Nucleo.
+            $publicVars = isset($GLOBALS['wp']) && is_array($GLOBALS['wp']->public_query_vars ?? null) ? $GLOBALS['wp']->public_query_vars : [];
+            foreach (is_array($filter['urlAliases'] ?? null) ? $filter['urlAliases'] : [] as $i => $alias) {
+                if (!is_string($alias) || in_array($alias, ['append', 'ctx', 'sig', 'rest_route', 's'], true) || in_array($alias, $publicVars, true)) {
+                    $errors[] = $this->error(
+                        "$base/urlAliases/$i",
+                        __('url parameter not allowed for this filter', 'nucleo'),
+                        $alias,
+                        __('use an old parameter name that is not a WordPress or Nucleo variable', 'nucleo'),
                         'bad_url_param',
                     );
                 }

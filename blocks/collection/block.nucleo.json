@@ -66,11 +66,12 @@
           "param": { "type": "string" },
           "multiple": { "type": "boolean" },
           "placeholder": { "type": "string", "maxLength": 100, "translatable": true, "description": "Only for type search: placeholder text of the search input." },
-          "hideLabel": { "type": "boolean", "description": "Only for type search: the label stays for screen readers but is hidden on screen." },
+          "hideLabel": { "type": "boolean", "description": "Any filter type: the label stays for screen readers but is hidden on screen. With ui dropdown the label is the button text and stays visible." },
           "urlParam": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$", "description": "Only for type search: name of the URL query parameter holding the search text (e.g. \"q\" for ?q=...). Collections with different prefixes and the same urlParam follow the same search, so collection.<prefix>.found counts each one. Lowercase letters, digits and hyphens, starts with a letter; not s, and not a WordPress query variable (a taxonomy or post type slug)." },
           "empty": { "type": "string", "enum": ["disable", "hide"], "default": "disable", "description": "Taxonomy and field filters: an option with no results is disabled (disable) or hidden (hide; the counts are computed for this filter even when counts is false). In a select it stays disabled." },
           "count": { "type": "string", "enum": ["paren", "plain", "none"], "default": "paren", "description": "Taxonomy and field filters: number of results next to each option, as (12), as 12, or none." },
           "searchTax": { "type": "array", "items": { "type": "string" }, "description": "Only for type search: taxonomy slugs whose term names the search text matches too; the posts with a matching term are added to the results." },
+          "urlAliases": { "type": "array", "maxItems": 5, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,63}$" }, "description": "Old names of the URL parameter (e.g. p_q after moving to urlParam q): read when the current name is missing, so saved links keep working; removed from the URL at the first update. Not for ui range." },
           "presets": { "type": "array", "items": { "type": "string", "enum": ["upcoming", "past", "month", "year"] } }
         }
       }

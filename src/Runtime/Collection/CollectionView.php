@@ -43,7 +43,10 @@ final class CollectionView
             if ($filter['urlParam'] !== '') {
                 $urlParams[] = $filter['urlParam'];
             }
+            // Gli alias si tolgono dall'URL al primo aggiornamento: resta solo il nome attuale.
+            array_push($urlParams, ...$filter['urlAliases']);
         }
+        $urlParams = array_values(array_unique($urlParams));
         if ($urlParams !== []) {
             $attrs .= ' data-params="' . self::e(implode(' ', $urlParams)) . '"';
         }
@@ -75,10 +78,12 @@ final class CollectionView
                 . '<button type="submit" class="nc-collection__apply">' . self::e(self::label($data, 'apply')) . '</button>'
                 . '</div>';
         }
-        // Il conteggio c'è con il figlio nc/collection-count o quando ci sono filtri da riassumere.
+        // Il conteggio c'è con il figlio nc/collection-count o quando ci sono filtri da riassumere;
+        // display del figlio: 'none' lo toglie, 'screen-reader' lo lascia solo ai lettori di schermo.
         $hideZero = ($data['hideZero'] ?? false) === true;
-        $countParagraph = is_array($data['count'] ?? null) || $config->filters !== []
-            ? '<p class="' . self::e(self::className($data, 'countClass', 'nc-collection-count')) . '"'
+        $countDisplay = $data['countDisplay'] ?? 'visible';
+        $countParagraph = $countDisplay !== 'none' && (is_array($data['count'] ?? null) || $config->filters !== [])
+            ? '<p class="' . self::e(trim(self::className($data, 'countClass', 'nc-collection-count') . ($countDisplay === 'screen-reader' ? ' screen-reader-text' : ''))) . '"'
                 . ($hideZero ? ' data-hide-zero' : '') . ($hideZero && $page->total === 0 ? ' hidden' : '') . '>'
                 . self::e(self::countText($data, $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>'
             : '';
@@ -388,6 +393,7 @@ final class CollectionView
         $chosen = self::chosen($state, $key);
         $wrap = ' data-empty="' . self::e($filter['empty']) . '" data-count="' . self::e($filter['count']) . '"';
         $hide = $filter['empty'] === 'hide';
+        $legendClass = $filter['hideLabel'] ? ' class="screen-reader-text"' : '';
 
         if ($filter['ui'] === 'range') {
             return self::rangeControl($data, $filter, $config, $state);
@@ -397,7 +403,6 @@ final class CollectionView
             $type = $filter['type'] === 'search' ? 'search' : 'text';
             $maxlength = $type === 'search' ? ' maxlength="100"' : '';
             $placeholder = $filter['placeholder'] !== '' ? ' placeholder="' . self::e($filter['placeholder']) . '"' : '';
-            $legendClass = $filter['hideLabel'] ? ' class="screen-reader-text"' : '';
 
             return '<fieldset class="nc-collection__filter nc-collection__filter--search" data-filter="' . self::e($key) . '"' . $wrap . '><legend' . $legendClass . '>' . $label . '</legend>'
                 . '<input class="nc-collection__search" type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . $placeholder . '>'
@@ -416,7 +421,7 @@ final class CollectionView
                     . ($selected ? ' selected' : '') . $disabled . '>' . self::e($text) . '</option>';
             }
 
-            return '<label class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><span>' . $label . '</span> '
+            return '<label class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><span' . $legendClass . '>' . $label . '</span> '
                 . '<select name="' . self::e($name) . '">' . $options . '</select></label>';
         }
 
@@ -447,7 +452,7 @@ final class CollectionView
                 . '<div class="nc-collection__menu">' . $controls . '</div></details>';
         }
 
-        return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><legend>' . $label . '</legend>'
+        return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><legend' . $legendClass . '>' . $label . '</legend>'
             . $controls . '</fieldset>';
     }
 
@@ -466,7 +471,7 @@ final class CollectionView
         $max = is_array($value) && array_key_exists('max', $value) ? $value['max'] : '';
 
         return '<fieldset class="nc-collection__filter nc-collection__range" data-filter="' . self::e($key) . '"'
-            . ' data-empty="' . self::e($filter['empty']) . '" data-count="' . self::e($filter['count']) . '"><legend>' . self::e($filter['label']) . '</legend>'
+            . ' data-empty="' . self::e($filter['empty']) . '" data-count="' . self::e($filter['count']) . '"><legend' . ($filter['hideLabel'] ? ' class="screen-reader-text"' : '') . '>' . self::e($filter['label']) . '</legend>'
             . '<label>' . self::e(self::label($data, 'from')) . ' <input type="' . $type . '" name="' . self::e($config->param($filter['key'] . '_min')) . '" value="' . self::e($min) . '"' . $step . '></label> '
             . '<label>' . self::e(self::label($data, 'to')) . ' <input type="' . $type . '" name="' . self::e($config->param($filter['key'] . '_max')) . '" value="' . self::e($max) . '"' . $step . '></label>'
             . '</fieldset>';
