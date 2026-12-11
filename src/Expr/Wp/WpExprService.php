@@ -140,16 +140,33 @@ final class WpExprService implements ExprService
             });
         }
 
+        $deps = Deps::fromPlan($plan);
+        // @live: param() o una dipendenza della radice collection (bind:collection:<campo>)
+        $live = !$constant && (self::readsParam($ast) || self::readsCollection($deps));
+
         return new CompiledExpr(
             $source,
             $ast,
             $type->name(),
             $plan->cost,
-            Deps::fromPlan($plan),
+            $deps,
             $constant,
             $value,
             !$constant && self::pageOnly($plan),
+            $live,
         );
+    }
+
+    /** @param list<string> $deps */
+    private static function readsCollection(array $deps): bool
+    {
+        foreach ($deps as $dep) {
+            if (str_starts_with($dep, 'bind:collection:')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param array<string,mixed> $ast */

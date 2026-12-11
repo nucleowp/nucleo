@@ -29,6 +29,8 @@ final class CollectionConfig
     private const MAX_SORTS = 8;
     private const KEY_RE = '/\A[a-z][a-z0-9_]{0,23}\z/';
     private const NAME_RE = '/\A[a-z][a-z0-9_]{0,63}\z/';
+    /** Nome libero nell'URL per la ricerca condivisa: senza _ non collide mai con <prefisso>_<chiave>. */
+    public const URL_PARAM_RE = '/\A[a-z][a-z0-9-]{0,31}\z/';
     private const TAXONOMY_RE = '/\A[a-z0-9_-]{1,32}\z/';
     private const POST_TYPE_RE = '/\A[a-z0-9_-]{1,20}\z/';
     private const COMPONENT_RE = '/\A[A-Za-z0-9_.:\/-]{1,64}\z/';
@@ -43,7 +45,7 @@ final class CollectionConfig
     private const TERM_ORDERBY = ['name', 'slug', 'count'];
 
     /**
-     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}> $filters
+     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}> $filters
      * @param list<array{key:string,label:string,orderby:string,order:string}> $sorts
      * @param list<string> $views
      * @param array<string,scalar|list<scalar>> $params
@@ -194,7 +196,7 @@ final class CollectionConfig
         foreach ($data['filters'] as $key => $filter) {
             // Filtri salvati prima di placeholder e hideLabel: il default.
             if (is_array($filter)) {
-                $filter += ['placeholder' => '', 'hideLabel' => false];
+                $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => []];
                 $data['filters'][$key] = $filter;
             }
             if (
@@ -202,6 +204,7 @@ final class CollectionConfig
                 'key' => 'string', 'label' => 'string', 'type' => 'string', 'ui' => 'string',
                 'multiple' => 'bool', 'taxonomy' => 'string', 'field' => 'string', 'fieldType' => 'string',
                 'param' => 'string', 'presets' => 'list', 'placeholder' => 'string', 'hideLabel' => 'bool',
+                'urlParam' => 'string', 'empty' => 'string', 'count' => 'string', 'searchTax' => 'list',
                 ])
             ) {
                 return null;
@@ -320,7 +323,18 @@ final class CollectionConfig
         return $this->prefix . '_' . $name;
     }
 
-    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}|null */
+    /**
+     * Nome nell'URL di un filtro: urlParam per la ricerca condivisa, altrimenti "<prefix>_<key>".
+     * @param array<string,mixed> $filter
+     */
+    public function filterName(array $filter): string
+    {
+        $shared = self::filterParam($filter);
+
+        return $shared !== '' ? $shared : $this->param((string) $filter['key']);
+    }
+
+    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}|null */
     public function filter(string $key): ?array
     {
         foreach ($this->filters as $filter) {
@@ -330,6 +344,13 @@ final class CollectionConfig
         }
 
         return null;
+    }
+
+    /** Nome nell'URL di un filtro di ricerca (urlParam); "" per gli altri tipi e per la ricerca senza urlParam. */
+    /** @param array<string,mixed> $filter */
+    public static function filterParam(array $filter): string
+    {
+        return $filter['type'] === 'search' ? (string) ($filter['urlParam'] ?? '') : '';
     }
 
     /**
@@ -345,7 +366,7 @@ final class CollectionConfig
     /**
      * @param list<mixed> $raws
      * @param array<string,string> $fieldTypes
-     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}>
+     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}>
      */
     private static function parseFilters(array $raws, array $fieldTypes): array
     {
@@ -366,7 +387,7 @@ final class CollectionConfig
 
     /**
      * @param array<string,string> $fieldTypes
-     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool}|null
+     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>}|null
      */
     private static function parseFilter(mixed $raw, array $fieldTypes): ?array
     {
@@ -383,6 +404,10 @@ final class CollectionConfig
         $presets = [];
         $placeholder = '';
         $hideLabel = false;
+        $urlParam = '';
+        $searchTax = [];
+        $empty = self::enum($raw['empty'] ?? null, ['disable', 'hide'], 'disable');
+        $count = self::enum($raw['count'] ?? null, ['paren', 'plain', 'none'], 'paren');
 
         if ($type === 'taxonomy') {
             $taxonomy = self::matching($raw['taxonomy'] ?? null, self::TAXONOMY_RE);
@@ -418,6 +443,15 @@ final class CollectionConfig
             // Testo del segnaposto: al più 100 caratteri; il controllo resta senza segnaposto se vuoto.
             $placeholder = is_string($raw['placeholder'] ?? null) ? mb_substr(trim($raw['placeholder']), 0, 100) : '';
             $hideLabel = ($raw['hideLabel'] ?? false) === true;
+            // Nome nell'URL senza prefisso di collezione (?q= vale per più collezioni); "" usa prefisso_chiave.
+            $urlParam = self::matching($raw['urlParam'] ?? null, self::URL_PARAM_RE);
+            // Tassonomie in cui cercare il testo: slug validi, senza doppioni.
+            foreach (self::items($raw['searchTax'] ?? null) as $taxonomy) {
+                $slug = self::matching($taxonomy, self::TAXONOMY_RE);
+                if ($slug !== '' && !in_array($slug, $searchTax, true)) {
+                    $searchTax[] = $slug;
+                }
+            }
         } elseif ($type === 'param') {
             $param = self::matching($raw['param'] ?? null, self::NAME_RE);
             if ($param === '' || !in_array($ui, self::PARAM_UI, true)) {
@@ -440,6 +474,10 @@ final class CollectionConfig
             'presets' => $presets,
             'placeholder' => $placeholder,
             'hideLabel' => $hideLabel,
+            'urlParam' => $urlParam,
+            'empty' => $empty,
+            'count' => $count,
+            'searchTax' => $searchTax,
         ];
     }
 

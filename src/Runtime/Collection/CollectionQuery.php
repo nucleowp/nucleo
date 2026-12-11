@@ -64,7 +64,7 @@ final class CollectionQuery
             $total,
             $page,
             min(self::MAX_PAGES, max(1, (int) ceil($total / $config->perPage))),
-            $config->counts ? self::counts($config, $state, $options, $context) : [],
+            self::countsWanted($config) ? self::counts($config, $state, $options, $context) : [],
             $options,
         );
     }
@@ -148,7 +148,7 @@ final class CollectionQuery
             $total,
             $page,
             $pages,
-            $config->counts ? self::counts($config, $state, $options, $context) : [],
+            self::countsWanted($config) ? self::counts($config, $state, $options, $context) : [],
             $options,
             $pageGroups,
         );
@@ -747,6 +747,7 @@ final class CollectionQuery
                 }
             } elseif ($filter['type'] === 'search') {
                 $args['s'] = $value[0];
+                self::searchTaxFilter($config, $filter, $value[0]);
             }
         }
 
@@ -771,6 +772,53 @@ final class CollectionQuery
         }
 
         return $args;
+    }
+
+    /**
+     * Ricerca anche nei termini delle tassonomie searchTax del filtro: il testo cerca nel nome dei termini (get_terms)
+     * e i post con uno di quei termini entrano nei risultati. Filtro posts_search one-shot: si toglie alla prima query.
+     * @param array<string,mixed> $filter
+     */
+    private static function searchTaxFilter(CollectionConfig $config, array $filter, string $search): void
+    {
+        $ids = [];
+        foreach ($filter['searchTax'] as $taxonomy) {
+            if (!is_string($taxonomy) || !self::taxonomyAllowed($taxonomy)) {
+                continue;
+            }
+            $found = get_terms(['taxonomy' => $taxonomy, 'name__like' => $search, 'fields' => 'tt_ids', 'hide_empty' => false, 'number' => 50]);
+            if (is_array($found)) {
+                array_push($ids, ...array_map('intval', $found));
+            }
+        }
+        if ($ids === []) {
+            return;
+        }
+
+        $where = static function (string $sql, \WP_Query $query) use (&$where, $ids): string {
+            global $wpdb;
+
+            remove_filter('posts_search', $where, 10);
+            if (!str_starts_with($sql, ' AND ')) {
+                return $sql;
+            }
+            $in = implode(',', $ids);
+
+            return ' AND (' . substr($sql, 5) . " OR {$wpdb->posts}.ID IN (SELECT object_id FROM {$wpdb->term_relationships} WHERE term_taxonomy_id IN ($in)))";
+        };
+        add_filter('posts_search', $where, 10, 2);
+    }
+
+    /** Conteggi delle faccette: con config->counts, o se un filtro nasconde le opzioni vuote (empty hide). */
+    private static function countsWanted(CollectionConfig $config): bool
+    {
+        foreach ($config->filters as $filter) {
+            if ($filter['empty'] === 'hide') {
+                return true;
+            }
+        }
+
+        return $config->counts;
     }
 
     /**

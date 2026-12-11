@@ -18,6 +18,20 @@ final class CardRenderer
      */
     public static function render(array $template, WP_Post|WP_Term|array $item): string
     {
+        Loop::push($item);
+        try {
+            return self::fill($template);
+        } finally {
+            Loop::pop();
+        }
+    }
+
+    /**
+     * Riempie gli slot del template con il Loop corrente, senza elemento.
+     * @param array<string,mixed> $template {html, slots}
+     */
+    public static function fill(array $template): string
+    {
         $html = is_string($template['html'] ?? null) ? $template['html'] : '';
         $slots = [];
         foreach (is_array($template['slots'] ?? null) ? $template['slots'] : [] as $i => $slot) {
@@ -29,11 +43,31 @@ final class CardRenderer
             return $html;
         }
 
-        Loop::push($item);
-        try {
-            return (new SlotRenderer())->fill($html, $slots, [Slots::class, 'render']);
-        } finally {
-            Loop::pop();
+        return (new SlotRenderer())->fill($html, $slots, [Slots::class, 'render']);
+    }
+
+    /**
+     * Stampa i dati slot di nc/collection e nc/query: stringa così, {html,slots} riempito, lista di template concatenata.
+     */
+    public static function parts(mixed $v): string
+    {
+        if (is_string($v)) {
+            return $v;
         }
+        if (!is_array($v)) {
+            return '';
+        }
+        if (array_key_exists('html', $v)) {
+            return self::fill($v);
+        }
+
+        $out = '';
+        foreach ($v as $template) {
+            if (is_array($template)) {
+                $out .= self::fill($template);
+            }
+        }
+
+        return $out;
     }
 }

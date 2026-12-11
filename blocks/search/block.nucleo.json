@@ -13,7 +13,15 @@
   },
   "settings": {
     "hideLabel": { "type": "boolean", "default": false },
-    "target": { "type": "string" },
+    "target": {
+      "type": "string",
+      "description": "Campo che il form pilota: il name di un campo di ricerca della collezione (es. f_q) oppure il nome condiviso filters[].urlParam (es. q: minuscole, cifre e trattini, massimo 32 caratteri, diverso da s), che aggiorna tutte le collezioni con quel urlParam."
+    },
+    "navigate": {
+      "type": "boolean",
+      "default": false,
+      "description": "Invio verso la pagina corrente con il parametro target aggiornato, invece di aggiornare la collezione in pagina. Campo vuoto: il parametro si toglie dall'URL."
+    },
     "buttonIcon": {
       "type": "string",
       "description": "Nome di un'icona (nc/icon) nel pulsante, prima del testo. Vuoto nessuna icona."

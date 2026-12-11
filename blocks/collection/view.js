@@ -4,6 +4,7 @@
 	'use strict';
 
 	const SEARCH_DELAY = 300;
+	const LIVE_DELAY = 150;
 	const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
 	// Coppie [nome, valore] di FormData in URLSearchParams, senza valori vuoti.
@@ -52,13 +53,14 @@
 		return !!counts && Object.prototype.hasOwnProperty.call(counts, filter);
 	}
 
-	// Path e query di currentHref senza i parametri "<prefix>_", più params; l'hash resta.
-	function mergeUrl(currentHref, prefix, params) {
+	// Path e query di currentHref senza i parametri "<prefix>_" e senza i nomi in names, più params; l'hash resta.
+	function mergeUrl(currentHref, prefix, params, names) {
 		const current = new URL(currentHref, 'http://localhost');
 		const own = prefix + '_';
+		const drop = names || [];
 		const out = new URLSearchParams();
 		for (const [name, value] of current.searchParams) {
-			if (!name.startsWith(own)) out.append(name, value);
+			if (!name.startsWith(own) && !drop.includes(name)) out.append(name, value);
 		}
 		for (const [name, value] of new URLSearchParams(params || '')) out.append(name, value);
 		const qs = out.toString();
@@ -95,13 +97,104 @@
 		return (names || []).filter((name) => matchesTarget(name, targets));
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, topLayer, matchesTarget, targetedNames };
+	// Marcatori <!--nc:live D-N-->...<!--/nc:live-->, dati dei commenti in ordine. Restituisce le coppie
+	// {id, start, end} (indici nell'elenco) in ordine di apertura. La chiusura con id si accoppia all'apertura con lo stesso id;
+	// senza id si accoppia all'ultima aperta (annidamento).
+	function pairLive(datas) {
+		const open = [];
+		const pairs = [];
+		datas.forEach((data, i) => {
+			const text = String(data).trim();
+			const start = /^nc:live\s+(\S+)$/.exec(text);
+			if (start) {
+				open.push({ id: start[1], start: i });
+				return;
+			}
+			const end = /^\/nc:live(?:\s+(\S+))?$/.exec(text);
+			if (!end) return;
+			let k = open.length - 1;
+			if (end[1]) {
+				while (k >= 0 && open[k].id !== end[1]) k--;
+			}
+			if (k < 0) return;
+			const top = open[k];
+			open.length = k;
+			pairs.push({ id: top.id, start: top.start, end: i });
+		});
+		return pairs.sort((a, b) => a.start - b.start);
+	}
+
+	// Nodi fra due nodi fratelli (esclusi).
+	function nodesBetween(from, to) {
+		const out = [];
+		for (let n = from.nextSibling; n && n !== to; n = n.nextSibling) out.push(n);
+		return out;
+	}
+
+	// Sostituisce nel documento i nodi fra i marcatori con quelli dello stesso id nella risposta.
+	// Salta le coppie il cui contenuto contiene il fuoco e quelle già rimosse da una sostituzione esterna.
+	function swapLive(current, fresh, active, importNode) {
+		const pairs = pairLive(current.map((c) => c.data));
+		const sources = pairLive(fresh.map((c) => c.data));
+		const byId = new Map();
+		for (const p of sources) {
+			if (!byId.has(p.id)) byId.set(p.id, p);
+		}
+		for (const p of pairs) {
+			const open = current[p.start];
+			const close = current[p.end];
+			if (!open.parentNode || open.parentNode !== close.parentNode) continue;
+			const src = byId.get(p.id);
+			if (!src) continue;
+			const fOpen = fresh[src.start];
+			const fClose = fresh[src.end];
+			if (fOpen.parentNode !== fClose.parentNode) continue;
+			const old = nodesBetween(open, close);
+			if (active && old.some((n) => n.nodeType === 1 && n.contains(active))) continue;
+			const next = nodesBetween(fOpen, fClose).map((n) => importNode(n));
+			for (const n of old) n.parentNode.removeChild(n);
+			for (const n of next) open.parentNode.insertBefore(n, close);
+		}
+	}
+
+	function liveComments(doc) {
+		const out = [];
+		const walker = doc.createTreeWalker(doc, NodeFilter.SHOW_COMMENT);
+		for (let n = walker.nextNode(); n; n = walker.nextNode()) out.push(n);
+		return out;
+	}
+
+	// Ricarica la pagina e aggiorna i soli marcatori live. Senza marcatori non fa richieste.
+	async function refreshLive() {
+		const current = liveComments(document);
+		if (!pairLive(current.map((c) => c.data)).length) return;
+		let html;
+		try {
+			const res = await fetch(location.href, { credentials: 'same-origin' });
+			if (!res.ok) return;
+			html = await res.text();
+		} catch (err) {
+			return;
+		}
+		const fresh = new DOMParser().parseFromString(html, 'text/html');
+		swapLive(current, liveComments(fresh), document.activeElement, (n) => document.importNode(n, true));
+	}
+
+	// Debounce unico: filtri, pager e reset chiamano la stessa funzione.
+	let liveTimer = null;
+	function scheduleLive() {
+		clearTimeout(liveTimer);
+		liveTimer = setTimeout(refreshLive, LIVE_DELAY);
+	}
+
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
 		const prefix = root.getAttribute('data-prefix') || 'f';
 		const doc = root.getAttribute('data-doc');
 		const node = root.getAttribute('data-nc-collection');
+		const ownParams = (root.getAttribute('data-params') || '').split(' ').filter(Boolean);
 		const form = root.querySelector('.nc-collection__form');
 		const results = root.querySelector('.nc-collection__results');
 		const countEl = root.querySelector('.nc-collection-count');
@@ -139,15 +232,22 @@
 				if (countEl) countEl.textContent = data.status;
 				if (statusEl) statusEl.textContent = data.status;
 			}
+			if (typeof data.found === 'number') {
+				for (const el of root.querySelectorAll('[data-hide-zero]')) el.hidden = data.found === 0;
+			}
 			for (const fieldset of root.querySelectorAll('[data-filter]')) {
 				const filter = fieldset.getAttribute('data-filter');
 				if (!api.hasCountsFor(data.counts, filter)) continue;
-				for (const span of fieldset.querySelectorAll('[data-count]')) {
-					const n = api.countFor(data.counts, filter, span.getAttribute('data-count'));
-					span.textContent = '(' + n + ')';
-					const label = span.closest('label');
-					const input = label ? label.querySelector('input') : null;
+				// data-count sul wrapper: paren (predefinito), plain, none. data-empty="hide" nasconde le opzioni a zero.
+				const mode = fieldset.getAttribute('data-count') || 'paren';
+				const hideEmpty = fieldset.getAttribute('data-empty') === 'hide';
+				for (const label of fieldset.querySelectorAll('[data-option]')) {
+					const n = api.countFor(data.counts, filter, label.getAttribute('data-option'));
+					const input = label.querySelector('input');
 					if (input) input.disabled = n === 0 && !input.checked;
+					label.hidden = hideEmpty && n === 0;
+					const span = label.querySelector('[data-count]');
+					if (span) span.textContent = mode === 'plain' ? String(n) : mode === 'none' ? '' : '(' + n + ')';
 				}
 			}
 		}
@@ -221,7 +321,8 @@
 			if (mine !== seq) return;
 			results.innerHTML = data.html;
 			applyResponse(data);
-			history.replaceState(null, '', mergeUrl(location.href, prefix, params));
+			history.replaceState(null, '', mergeUrl(location.href, prefix, params, ownParams));
+			scheduleLive();
 		}
 
 		// Link del pager: "Carica altri" accoda, il resto sostituisce i risultati.
@@ -239,7 +340,7 @@
 			try {
 				data = await load(endpointUrl(endpoint, params, more ? { append: '1' } : null));
 			} catch (err) {
-				location.assign(mergeUrl(location.href, prefix, params));
+				location.assign(mergeUrl(location.href, prefix, params, ownParams));
 				return;
 			}
 			if (mine !== seq) return;
@@ -251,8 +352,9 @@
 			}
 			results.innerHTML = data.html;
 			applyResponse(data);
-			history.pushState(null, '', mergeUrl(location.href, prefix, params));
+			history.pushState(null, '', mergeUrl(location.href, prefix, params, ownParams));
 			results.focus();
+			scheduleLive();
 		}
 
 		function setView(name) {

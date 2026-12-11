@@ -27,6 +27,7 @@ final class Library
         'empty' => ['args' => ['any'], 'returns' => 'boolean'],
         'join' => ['args' => ['list<any>', 'literal:text?'], 'returns' => 'text'],
         'first' => ['args' => ['list<T>'], 'returns' => 'T'],
+        'matching' => ['args' => ['list<T>', 'text'], 'returns' => 'list<T>'],
         'refs' => ['args' => ['literal:text', 'ref?'], 'returns' => 'list<ref>'],
         'meta' => ['args' => ['any', 'literal:text'], 'returns' => 'any'],
         'param' => ['args' => ['literal:text'], 'returns' => 'text'],

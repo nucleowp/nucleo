@@ -134,6 +134,11 @@ final class ReadPlanner
             if ($node->name === 'first' && count($node->args) === 1) {
                 return $this->extend($this->paths($node->args[0]), 'item', '', false);
             }
+            if ($node->name === 'matching' && count($node->args) === 2) {
+                $this->record($this->paths($node->args[1]));
+
+                return $this->extend($this->paths($node->args[0]), 'item', '', false);
+            }
         }
 
         foreach (self::children($node) as $child) {

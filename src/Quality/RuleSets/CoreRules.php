@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Quality\Rules\AnchorDuplicate;
 use Nucleo\Quality\Rules\ButtonInert;
+use Nucleo\Quality\Rules\CollectionPrefixDuplicate;
 use Nucleo\Quality\Rules\ContrastRule;
 use Nucleo\Quality\Rules\FormConsequential;
 use Nucleo\Quality\Rules\FormPrefillMeta;
@@ -22,6 +23,7 @@ use Nucleo\Quality\Rules\LayoutConflict;
 use Nucleo\Quality\Rules\LcpLazy;
 use Nucleo\Quality\Rules\LinkEmpty;
 use Nucleo\Quality\Rules\PositionFixedZIndex;
+use Nucleo\Quality\Rules\SearchTargetUnknown;
 use Nucleo\Quality\Rules\VisibilityLoggedIn;
 
 // Restituisce list<\Nucleo\Quality\Rule>.
@@ -44,4 +46,6 @@ return [
     new FormRecipient(),
     new FormPrefillMeta(),
     new LayoutConflict(),
+    new CollectionPrefixDuplicate(),
+    new SearchTargetUnknown(),
 ];

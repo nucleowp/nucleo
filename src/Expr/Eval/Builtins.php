@@ -36,6 +36,7 @@ final class Builtins
             'empty' => !self::filled($args[0]),
             'join' => self::joinTexts($args[0], self::literal($args[1] ?? ', '), $r),
             'first' => self::firstItem($args[0]),
+            'matching' => self::matchingItems($args[0], $args[1], $r),
             'meta' => self::meta($args[0], self::literal($args[1]), $r),
             'param' => self::param($args[0], $r),
             default => self::refsTo($args[0], array_slice($args, 1), $r),
@@ -225,6 +226,78 @@ final class Builtins
         }
 
         return $v[0] ?? null;
+    }
+
+    /**
+     * Elementi della lista il cui testo contiene almeno una parola del testo cercato (2+ caratteri), senza maiuscole né
+     * accenti. Testo senza parole: nessun elemento. Lista assente o non lista: null.
+     *
+     * @return list<mixed>|null
+     */
+    private static function matchingItems(mixed $v, mixed $query, DataReader $r): ?array
+    {
+        if (!is_array($v) || !array_is_list($v)) {
+            return null;
+        }
+        $words = self::searchWords(is_string($query) ? $query : '');
+        if ($words === []) {
+            return [];
+        }
+
+        $matches = [];
+        $spread = 0;
+        foreach ($v as $item) {
+            // Come joinTexts: le entità si leggono solo fino a MAX_SPREAD.
+            if ($item instanceof Entity && ++$spread > Limits::MAX_SPREAD) {
+                continue;
+            }
+            $text = self::foldText(Stringify::text($item, $r));
+            foreach ($words as $word) {
+                if (str_contains($text, $word)) {
+                    $matches[] = $item;
+                    break;
+                }
+            }
+        }
+
+        return $matches;
+    }
+
+    /**
+     * Parole di 2+ caratteri del testo cercato, senza maiuscole né accenti.
+     * @return list<string>
+     */
+    private static function searchWords(string $query): array
+    {
+        $words = [];
+        foreach (preg_split('/[^\p{L}\p{N}]+/u', self::foldText($query), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+            if (mb_strlen($word, 'UTF-8') >= 2) {
+                $words[] = $word;
+            }
+        }
+
+        return $words;
+    }
+
+    /** Minuscole e senza accenti: remove_accents di WordPress, altrimenti una tabella di lettere accentate latine. */
+    private static function foldText(string $text): string
+    {
+        $lower = mb_strtolower($text, 'UTF-8');
+        if (function_exists('remove_accents')) {
+            return remove_accents($lower);
+        }
+
+        // Lettere accentate latine scritte come escape: il sorgente resta ASCII.
+        return strtr($lower, [
+            "\u{e0}" => 'a', "\u{e1}" => 'a', "\u{e2}" => 'a', "\u{e3}" => 'a', "\u{e4}" => 'a', "\u{e5}" => 'a',
+            "\u{e8}" => 'e', "\u{e9}" => 'e', "\u{ea}" => 'e', "\u{eb}" => 'e',
+            "\u{ec}" => 'i', "\u{ed}" => 'i', "\u{ee}" => 'i', "\u{ef}" => 'i',
+            "\u{f2}" => 'o', "\u{f3}" => 'o', "\u{f4}" => 'o', "\u{f5}" => 'o', "\u{f6}" => 'o',
+            "\u{f9}" => 'u', "\u{fa}" => 'u', "\u{fb}" => 'u', "\u{fc}" => 'u',
+            "\u{e7}" => 'c',
+            "\u{f1}" => 'n',
+            "\u{fd}" => 'y', "\u{ff}" => 'y',
+        ]);
     }
 
     /**

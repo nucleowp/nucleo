@@ -29,6 +29,7 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             'inputIcon' => self::text($node->settings['inputIcon'] ?? null, ''),
             'inputIconPosition' => self::text($node->settings['inputIconPosition'] ?? null, 'inside'),
             'clearButton' => ($node->settings['clearButton'] ?? false) === true,
+            'navigate' => ($node->settings['navigate'] ?? false) === true,
             'clearIcon' => self::text($node->settings['clearIcon'] ?? null, 'x'),
         ], '');
     }
@@ -51,9 +52,11 @@ final class SearchRenderer implements Renderer, DynamicRenderer
 
         // Target valido: il form resta sulla pagina corrente e il campo ha il nome del parametro della collezione.
         $target = is_string($data['target'] ?? null) ? $data['target'] : '';
-        $targeted = preg_match('/\A[a-z]{1,8}_[a-z0-9_-]{1,40}\z/', $target) === 1;
+        // Due forme: "<prefisso>_<chiave>" del filtro, o il nome condiviso filters[].urlParam (mai s, la ricerca del sito).
+        $targeted = preg_match('/\A[a-z]{1,8}_[a-z0-9_-]{1,40}\z/', $target) === 1
+            || ($target !== 's' && preg_match(\Nucleo\Runtime\Collection\CollectionConfig::URL_PARAM_RE, $target) === 1);
         $action = $targeted ? '' : ' action="' . esc_url(home_url('/')) . '"';
-        $targetAttr = $targeted ? ' data-nc-target="' . esc_attr($target) . '"' : '';
+        $targetAttr = $targeted ? ' data-nc-target="' . esc_attr($target) . '"' . (($data['navigate'] ?? false) === true ? ' data-navigate' : '') : '';
         $name = $targeted ? $target : 's';
         if ($targeted) {
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- valore di ricerca solo da mostrare nel campo, senza modificare dati.

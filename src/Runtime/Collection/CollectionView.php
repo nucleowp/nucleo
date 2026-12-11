@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Nucleo\Runtime\Collection;
 
+use Nucleo\Runtime\CardRenderer;
+
 defined('ABSPATH') || exit;
 
 /**
  * Markup della collezione (docs/15-dati-dinamici.md, "Markup").
- * $data: dati dello slot {node, config, template, empty, count, reset, countClass, resetClass, labels, class}.
+ * $data: dati dello slot {node, config, template, empty, emptyNone, header, zero, hideZero, count, reset, countClass, resetClass, labels, class}.
  */
 final class CollectionView
 {
@@ -34,7 +36,17 @@ final class CollectionView
         $attrs = ' data-nc-collection="' . self::e($config->node) . '"'
             . ' data-doc="' . $doc . '"'
             . ' data-prefix="' . self::e($config->prefix) . '"'
-            . ' data-view="' . self::e($view) . '"';
+            . ' data-view="' . self::e($view) . '"'
+            . ' data-found="' . $page->total . '"';
+        $urlParams = [];
+        foreach ($config->filters as $filter) {
+            if ($filter['urlParam'] !== '') {
+                $urlParams[] = $filter['urlParam'];
+            }
+        }
+        if ($urlParams !== []) {
+            $attrs .= ' data-params="' . self::e(implode(' ', $urlParams)) . '"';
+        }
         if ($doc > 0) {
             $endpoint = rest_url('nucleo/v1/collection/' . $doc . '/' . $config->node);
             if ($context !== null) {
@@ -64,8 +76,11 @@ final class CollectionView
                 . '</div>';
         }
         // Il conteggio c'è con il figlio nc/collection-count o quando ci sono filtri da riassumere.
+        $hideZero = ($data['hideZero'] ?? false) === true;
         $countParagraph = is_array($data['count'] ?? null) || $config->filters !== []
-            ? '<p class="' . self::e(self::className($data, 'countClass', 'nc-collection-count')) . '">' . self::e(self::countText($data, $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>'
+            ? '<p class="' . self::e(self::className($data, 'countClass', 'nc-collection-count')) . '"'
+                . ($hideZero ? ' data-hide-zero' : '') . ($hideZero && $page->total === 0 ? ' hidden' : '') . '>'
+                . self::e(self::countText($data, $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>'
             : '';
 
         return '<div class="' . self::e($class) . '"' . $attrs . '>'
@@ -77,7 +92,7 @@ final class CollectionView
             . self::viewControl($data, $config)
             . '</div>'
             . '</form>'
-            . (is_string($data['header'] ?? null) && $data['header'] !== '' ? '<div class="' . self::e(trim('nc-collection__header ' . self::className($data, 'headerClass', ''))) . '">' . $data['header'] . '</div>' : '')
+            . (($header = CardRenderer::parts($data['header'] ?? null)) !== '' ? '<div class="' . self::e(trim('nc-collection__header ' . self::className($data, 'headerClass', ''))) . '">' . $header . '</div>' : '')
             . '<div class="nc-collection__results" tabindex="-1">'
             . self::results($data, $config, $state, $page)
             . '</div>'
@@ -95,8 +110,8 @@ final class CollectionView
         if ($config->group !== null && $page->groups !== []) {
             $html .= '<div class="nc-collection__groups">' . self::groups($data, $config, $state, $page, $config->group) . '</div>';
         } elseif ($page->items === []) {
-            if (!$append) {
-                $empty = is_string($data['empty'] ?? null) ? $data['empty'] : '';
+            if (!$append && ($data['emptyNone'] ?? false) !== true) {
+                $empty = CardRenderer::parts($data['empty'] ?? null);
                 $html .= '<div class="' . self::e(trim('nc-collection__empty ' . self::className($data, 'emptyClass', ''))) . '">' . ($empty !== '' ? $empty : '<p>' . esc_html__('No results', 'nucleo') . '</p>') . '</div>';
             }
         } else {
@@ -176,13 +191,17 @@ final class CollectionView
     }
 
     /**
-     * Testo del conteggio: count.one con 1, count.text altrimenti; senza figlio count, labels.results;
-     * senza testi propri, la forma plurale tradotta (_n). I testi passano da fill().
+     * Testo del conteggio: con zero e nessun risultato, zero (con {search}); count.one con 1, count.text altrimenti;
+     * senza figlio count, labels.results; senza testi propri, la forma plurale tradotta (_n). I testi passano da fill().
      * @param array<string,mixed> $data
      */
     public static function countText(array $data, int $total, string $search = '', int $shown = 0): string
     {
         $remaining = max(0, $total - $shown);
+        $zero = $data['zero'] ?? null;
+        if ($total === 0 && is_string($zero) && $zero !== '') {
+            return self::fill($zero, 0, false, $search, $remaining);
+        }
         $count = $data['count'] ?? null;
         if (is_array($count)) {
             $one = is_string($count['one'] ?? null) ? $count['one'] : '';
@@ -359,14 +378,16 @@ final class CollectionView
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
      */
     private static function filterControl(array $data, array $filter, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
     {
         $key = $filter['key'];
-        $name = $config->param($key);
+        $name = $config->filterName($filter);
         $label = self::e($filter['label']);
         $chosen = self::chosen($state, $key);
+        $wrap = ' data-empty="' . self::e($filter['empty']) . '" data-count="' . self::e($filter['count']) . '"';
+        $hide = $filter['empty'] === 'hide';
 
         if ($filter['ui'] === 'range') {
             return self::rangeControl($data, $filter, $config, $state);
@@ -378,7 +399,7 @@ final class CollectionView
             $placeholder = $filter['placeholder'] !== '' ? ' placeholder="' . self::e($filter['placeholder']) . '"' : '';
             $legendClass = $filter['hideLabel'] ? ' class="screen-reader-text"' : '';
 
-            return '<fieldset class="nc-collection__filter nc-collection__filter--search" data-filter="' . self::e($key) . '"><legend' . $legendClass . '>' . $label . '</legend>'
+            return '<fieldset class="nc-collection__filter nc-collection__filter--search" data-filter="' . self::e($key) . '"' . $wrap . '><legend' . $legendClass . '>' . $label . '</legend>'
                 . '<input class="nc-collection__search" type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($chosen[0] ?? '') . '"' . $maxlength . $placeholder . '>'
                 . '</fieldset>';
         }
@@ -388,12 +409,14 @@ final class CollectionView
         if ($filter['ui'] === 'select') {
             $options = '<option value=""' . ($chosen === [] ? ' selected' : '') . '>' . self::e($all) . '</option>';
             foreach (self::options($page, $key) as $option) {
-                $selected = in_array($option['value'], $chosen, true) ? ' selected' : '';
+                $selected = in_array($option['value'], $chosen, true);
+                $disabled = self::count($config, $page, $key, $option['value']) === 0 && !$selected ? ' disabled' : '';
                 $text = self::optionLabel($data, $filter['type'], $option['value'], $option['label']);
-                $options .= '<option value="' . self::e($option['value']) . '"' . $selected . '>' . self::e($text) . '</option>';
+                $options .= '<option value="' . self::e($option['value']) . '" data-option="' . self::e($option['value']) . '"'
+                    . ($selected ? ' selected' : '') . $disabled . '>' . self::e($text) . '</option>';
             }
 
-            return '<label class="nc-collection__filter" data-filter="' . self::e($key) . '"><span>' . $label . '</span> '
+            return '<label class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><span>' . $label . '</span> '
                 . '<select name="' . self::e($name) . '">' . $options . '</select></label>';
         }
 
@@ -414,21 +437,23 @@ final class CollectionView
                 in_array($option['value'], $chosen, true),
                 self::count($config, $page, $key, $option['value']),
                 $class,
+                $hide,
+                $filter['count'],
             );
         }
 
         if ($filter['ui'] === 'dropdown') {
-            return '<details class="nc-collection__dropdown" data-filter="' . self::e($key) . '"><summary>' . $label . '</summary>'
+            return '<details class="nc-collection__dropdown" data-filter="' . self::e($key) . '"' . $wrap . '><summary>' . $label . '</summary>'
                 . '<div class="nc-collection__menu">' . $controls . '</div></details>';
         }
 
-        return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"><legend>' . $label . '</legend>'
+        return '<fieldset class="nc-collection__filter" data-filter="' . self::e($key) . '"' . $wrap . '><legend>' . $label . '</legend>'
             . $controls . '</fieldset>';
     }
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool} $filter
      */
     private static function rangeControl(array $data, array $filter, CollectionConfig $config, CollectionState $state): string
     {
@@ -440,19 +465,26 @@ final class CollectionView
         $min = is_array($value) && array_key_exists('min', $value) ? $value['min'] : '';
         $max = is_array($value) && array_key_exists('max', $value) ? $value['max'] : '';
 
-        return '<fieldset class="nc-collection__filter nc-collection__range" data-filter="' . self::e($key) . '"><legend>' . self::e($filter['label']) . '</legend>'
-            . '<label>' . self::e(self::label($data, 'from')) . ' <input type="' . $type . '" name="' . self::e($config->param($key . '_min')) . '" value="' . self::e($min) . '"' . $step . '></label> '
-            . '<label>' . self::e(self::label($data, 'to')) . ' <input type="' . $type . '" name="' . self::e($config->param($key . '_max')) . '" value="' . self::e($max) . '"' . $step . '></label>'
+        return '<fieldset class="nc-collection__filter nc-collection__range" data-filter="' . self::e($key) . '"'
+            . ' data-empty="' . self::e($filter['empty']) . '" data-count="' . self::e($filter['count']) . '"><legend>' . self::e($filter['label']) . '</legend>'
+            . '<label>' . self::e(self::label($data, 'from')) . ' <input type="' . $type . '" name="' . self::e($config->param($filter['key'] . '_min')) . '" value="' . self::e($min) . '"' . $step . '></label> '
+            . '<label>' . self::e(self::label($data, 'to')) . ' <input type="' . $type . '" name="' . self::e($config->param($filter['key'] . '_max')) . '" value="' . self::e($max) . '"' . $step . '></label>'
             . '</fieldset>';
     }
 
-    private static function control(string $type, string $name, string $value, string $label, bool $checked, ?int $count, string $class): string
+    /**
+     * Opzione con il conteggio: count 'paren' "(n)", 'plain' "n", 'none' nessuno. Senza risultati e non scelta:
+     * con empty 'hide' l'etichetta è nascosta (hidden), altrimenti resta disabilitata.
+     */
+    private static function control(string $type, string $name, string $value, string $label, bool $checked, ?int $count, string $class, bool $hide = false, string $countStyle = 'paren'): string
     {
         $disabled = $count === 0 && !$checked;
-        $html = '<label class="' . $class . '"><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
+        $hidden = $hide && $disabled ? ' hidden' : '';
+        $html = '<label class="' . $class . '" data-option="' . self::e($value) . '"' . $hidden . '><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
             . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> ' . self::e($label);
-        if ($count !== null) {
-            $html .= ' <span data-count="' . self::e($value) . '">(' . $count . ')</span>';
+        if ($count !== null && $countStyle !== 'none') {
+            $text = $countStyle === 'plain' ? (string) $count : '(' . $count . ')';
+            $html .= ' <span data-count="' . self::e($value) . '">' . $text . '</span>';
         }
 
         return $html . '</label>';

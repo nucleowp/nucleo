@@ -38,7 +38,7 @@ final class CollectionState
     {
         $names = [$config->param('sort'), $config->param('page')];
         foreach ($config->filters as $filter) {
-            $names[] = $config->param($filter['key']);
+            $names[] = self::paramName($config, $filter);
             if ($filter['ui'] === 'range') {
                 $names[] = $config->param($filter['key'] . '_min');
                 $names[] = $config->param($filter['key'] . '_max');
@@ -63,7 +63,7 @@ final class CollectionState
         $values = [];
         foreach ($config->filters as $filter) {
             $key = $filter['key'];
-            $name = $config->param($key);
+            $name = self::paramName($config, $filter);
             if ($filter['ui'] === 'range') {
                 $range = self::parseRange($config, $filter, $params);
                 if ($range !== null) {
@@ -132,7 +132,7 @@ final class CollectionState
                 continue;
             }
             if (array_is_list($value)) {
-                $query[$config->param($name)] = $filter['type'] === 'search' || $filter['ui'] === 'text' ? ($value[0] ?? '') : $value;
+                $query[self::paramName($config, $filter)] = $filter['type'] === 'search' || $filter['ui'] === 'text' ? ($value[0] ?? '') : $value;
             } else {
                 if ($value['min'] !== '') {
                     $query[$config->param($name . '_min')] = $value['min'];
@@ -151,6 +151,15 @@ final class CollectionState
         }
 
         return $query;
+    }
+
+    /**
+     * Nome nell'URL di un filtro: urlParam per la ricerca condivisa, altrimenti prefisso_chiave.
+     * @param array<string,mixed> $filter
+     */
+    private static function paramName(CollectionConfig $config, array $filter): string
+    {
+        return $config->filterName($filter);
     }
 
     /**

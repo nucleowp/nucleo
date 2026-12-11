@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.10
+Stable tag: 0.6.11
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,14 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.11 =
+
+* Fixed: Nodes with expressions or visibility inside the empty state and header of a collection, and inside the empty state of nc/query, are evaluated on every request and after every filter.
+* New: Several collections follow the same search with `urlParam` in the search filter, keeping separate counts; nc/search accepts that name as target and has `navigate`.
+* New: Texts and visibility that read `collection` or `param()` refresh after a search or a filter, without reloading the page.
+* New: `searchTax` in the search filter also matches term names; the `matching()` function shows the matched term.
+* New: `content.zero` and `hideZero` for the count; `empty` and `count` for filter options; an empty state without children prints nothing.
 
 = 0.6.10 =
 

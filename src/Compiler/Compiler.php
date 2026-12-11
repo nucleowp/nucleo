@@ -45,7 +45,9 @@ final class Compiler
             : substr(sha1((string) wp_json_encode([$doc['kind'] ?? '', $doc['meta'] ?? [], $rawRoot])), 0, 4) . '-';
         $css = (new StyleCompiler($this->tokens, $this->breakpoints, $this->registry->partSelectors()))->compile($root, $scope);
 
-        $ctx = new CompileContext($this->registry, $this->tokens, $css, $bindings, $markIds, $placeholders, $this->breakpoints->minWidths, ExprScopes::root($doc));
+        // Chiave dei marcatori live: dipende solo dal documento, quindi la pagina riletta dal JS ha le stesse chiavi.
+        $liveKey = substr(sha1((string) wp_json_encode([$doc['kind'] ?? '', $doc['meta'] ?? [], $rawRoot])), 0, 8);
+        $ctx = new CompileContext($this->registry, $this->tokens, $css, $bindings, $markIds, $placeholders, $this->breakpoints->minWidths, ExprScopes::root($doc), $liveKey);
         $html = SchemaRegistry::consolidate($ctx->renderNode($root));
 
         $types = $ctx->blockTypes();

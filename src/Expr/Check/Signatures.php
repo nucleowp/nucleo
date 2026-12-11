@@ -122,6 +122,11 @@ final class Signatures
             return $bound ?? Type::of(TypeKind::Any);
         }
 
+        // list<T>: lista degli stessi elementi del primo argomento; senza legame, lista di Any.
+        if ($returns === 'list<T>') {
+            return Type::list($bound ?? Type::of(TypeKind::Any));
+        }
+
         return self::toType($returns);
     }
 

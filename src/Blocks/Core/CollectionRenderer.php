@@ -69,13 +69,15 @@ final class CollectionRenderer implements Renderer, NodeValidator
         $card = $cardNode?->children[0] ?? null;
         $template = $card === null ? ['html' => '', 'slots' => []] : $ctx->template($card);
 
+        // Empty e header sono liste di template: la stampa riempie gli slot con CardRenderer::parts.
         $emptyNode = $this->child($node, self::EMPTY);
-        $empty = $emptyNode === null ? '' : $ctx->renderChildren($emptyNode);
+        $empty = $emptyNode === null ? [] : $this->templates($emptyNode, $ctx);
+        $emptyNone = $emptyNode !== null && $emptyNode->children === [];
         $emptyClass = $emptyNode === null ? '' : $ctx->classes($emptyNode);
 
         // L'intestazione è resa una volta sola e non si aggiorna con il REST.
         $headerNode = $this->child($node, self::HEADER);
-        $header = $headerNode === null ? '' : $ctx->renderChildren($headerNode);
+        $header = $headerNode === null ? [] : $this->templates($headerNode, $ctx);
         $headerClass = $headerNode === null ? '' : $ctx->classes($headerNode);
 
         // Solo i testi del documento: i predefiniti si traducono a ogni richiesta in CollectionView.
@@ -87,9 +89,13 @@ final class CollectionRenderer implements Renderer, NodeValidator
         $countNode = $this->child($node, self::COUNT);
         $count = null;
         $countClass = '';
+        $zero = '';
+        $hideZero = false;
         if ($countNode !== null) {
             $count = ['text' => $this->str($countNode->content['text'] ?? null, ''), 'one' => $this->str($countNode->content['one'] ?? null, '')];
             $countClass = $ctx->classes($countNode);
+            $zero = $this->str($countNode->content['zero'] ?? null, '');
+            $hideZero = ($countNode->settings['hideZero'] ?? null) === true;
         }
 
         $resetNode = $this->child($node, self::RESET);
@@ -107,10 +113,13 @@ final class CollectionRenderer implements Renderer, NodeValidator
             'config' => $config->toArray(),
             'template' => $template,
             'empty' => $empty,
+            'emptyNone' => $emptyNone,
             'emptyClass' => $emptyClass,
             'header' => $header,
             'headerClass' => $headerClass,
             'count' => $count,
+            'zero' => $zero,
+            'hideZero' => $hideZero,
             'reset' => $reset,
             'countClass' => $countClass,
             'resetClass' => $resetClass,
@@ -380,6 +389,22 @@ final class CollectionRenderer implements Renderer, NodeValidator
             } elseif ($type === 'search') {
                 if ($ui !== 'text') {
                     $errors[] = $this->badUi("$base/ui", $ui, ['text']);
+                }
+            }
+
+            // Il parametro URL si legge solo nei filtri di ricerca, e non può coprire le variabili di WordPress o di Nucleo.
+            $urlParam = $filter['urlParam'] ?? null;
+            if ($urlParam !== null) {
+                $publicVars = isset($GLOBALS['wp']) && is_array($GLOBALS['wp']->public_query_vars ?? null) ? $GLOBALS['wp']->public_query_vars : [];
+                $reserved = ['append', 'ctx', 'sig', 'rest_route', 's'];
+                if ($type !== 'search' || !is_string($urlParam) || in_array($urlParam, $reserved, true) || in_array($urlParam, $publicVars, true)) {
+                    $errors[] = $this->error(
+                        "$base/urlParam",
+                        __('url parameter not allowed for this filter', 'nucleo'),
+                        $urlParam,
+                        __('use a search filter with a parameter that is not a WordPress or Nucleo variable', 'nucleo'),
+                        'bad_url_param',
+                    );
                 }
             }
         }
@@ -691,6 +716,20 @@ final class CollectionRenderer implements Renderer, NodeValidator
         }
 
         return $types;
+    }
+
+    /**
+     * Un template per figlio, da riempire al momento della stampa (gli slot non si perdono nel fallback).
+     * @return list<array<string,mixed>>
+     */
+    private function templates(Node $node, RenderContext $ctx): array
+    {
+        $templates = [];
+        foreach ($node->children as $child) {
+            $templates[] = $ctx->template($child);
+        }
+
+        return $templates;
     }
 
     private function child(Node $node, string $type): ?Node

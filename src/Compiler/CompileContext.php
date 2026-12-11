@@ -46,6 +46,12 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
     /** @var array<string,float> frazione della larghezza dello schermo per breakpoint, dalle colonne degli antenati */
     private array $fractions = [];
 
+    /** true nel corpo di una scheda (template()): i nodi della scheda non portano marcatori live */
+    private bool $inCard = false;
+
+    /** true se un bind del nodo in corso è live: lo legge renderNode subito dopo applyBindings */
+    private bool $bindLive = false;
+
     public function __construct(
         private readonly Registry $registry,
         private readonly TokenResolver $tokens,
@@ -59,6 +65,8 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         private readonly array $minWidths = \Nucleo\Css\Breakpoints::DEFAULTS,
         /** ScopeContext del punto corrente: del nodo per i suoi bind e la sua visibilità, dei figli per i figli */
         private ScopeContext $scope = new ScopeContext('page'),
+        /** chiave del documento per i marcatori live (<!--nc:live D-N-->), stabile fra due richieste; null: nessun marcatore */
+        private readonly ?string $liveKey = null,
     ) {
     }
 
@@ -161,7 +169,9 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
             $imageWhen = null;
         }
 
+        $this->bindLive = false;
         [$node, $pending] = $this->applyBindings($node);
+        $live = $this->takeBindLive();
 
         // Visibilità {expr}: costante vera non lascia slot, costante falsa o errore toglie il nodo.
         $whenExpr = ExprScopes::source($node->visibility['when'] ?? null);
@@ -246,7 +256,19 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
             $html = $this->slot('nc/visibility', ['when' => ['expr' => $compiledWhen->ast], 'html' => $html], '');
         }
 
+        // @live: il marcatore sta fuori dallo slot di visibilità, quindi resta anche se il nodo è nascosto.
+        $live = $live || ($compiledWhen !== null && $compiledWhen->live);
+        if ($live && $this->liveKey !== null && !$this->inCard) {
+            $html = '<!--nc:live ' . $this->liveKey . '-' . $node->id . '-->' . $html . '<!--/nc:live-->';
+        }
+
         return $html;
+    }
+
+    /** Un bind del nodo appena risolto legge param() o la radice collection (@live). */
+    private function takeBindLive(): bool
+    {
+        return $this->bindLive;
     }
 
     /** Aggiunge un attributo al primo tag di apertura dell'HTML, saltando i commenti degli slot. Senza tag: invariato. */
@@ -394,6 +416,9 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
                     $compiled = null;
                 }
                 $pageId = $compiled !== null ? $this->pageStatic($compiled) : null;
+                if ($compiled !== null && $compiled->live) {
+                    $this->bindLive = true;
+                }
                 if ($compiled === null || $compiled->constant) {
                     // Un'espressione costante o non valida non legge dati: il valore va nel nodo, '' usa il fallback.
                     $text = $compiled === null ? '' : self::constantText($compiled->value);
@@ -658,6 +683,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         $sub = new self($this->registry, $this->tokens, $this->css, null, $this->markIds, $this->placeholders, scope: $this->scope);
         // Nessuna immagine della scheda è candidata LCP: si ripete per ogni elemento.
         $sub->lcpNodeId = '';
+        $sub->inCard = true;
         $html = $sub->renderNode($card);
         foreach (array_keys($sub->blockTypes) as $type) {
             $this->blockTypes[$type] = true;

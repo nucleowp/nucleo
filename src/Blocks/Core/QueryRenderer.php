@@ -65,7 +65,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
             return $ctx->slot('nc/query', [
                 'node' => $node->id,
                 'class' => trim($ctx->classes($node)),
-                'empty' => $this->emptyHtml($node, $ctx, $empty),
+                'empty' => $this->emptyData($node, $ctx, $empty),
                 'query' => $node->settings,
                 'template' => $this->template($node, $ctx),
                 'labels' => $this->groupLabels($node),
@@ -92,7 +92,9 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     public function renderSlot(array $data): string
     {
         $class = esc_attr($this->str($data['class'] ?? null, ''));
-        $empty = $this->str($data['empty'] ?? null, '');
+        // Il vuoto è una stringa di testo o una lista di template: la stampa riempie gli slot.
+        $empty = $data['empty'] ?? '';
+        $emptyHtml = CardRenderer::parts($empty);
         $query = is_array($data['query'] ?? null) ? $data['query'] : [];
         $template = is_array($data['template'] ?? null) ? $data['template'] : null;
         $node = $this->str($data['node'] ?? null, '');
@@ -109,7 +111,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $postId = $current !== null ? $current->ID : 0;
         // Anteprima con un punto di vista simulato: niente cache, la voce non deve arrivare ai visitatori veri.
         if (($postId === 0 && !wp_using_ext_object_cache()) || Viewer::simulated()) {
-            return $this->slotHtml($query, null, $node, $template, $class, $empty, $labels);
+            return $this->slotHtml($query, null, $node, $template, $class, $emptyHtml, $labels);
         }
 
         $key = Slots::document() . ':' . $node;
@@ -132,7 +134,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
             return $cached['html'];
         }
 
-        $html = $this->slotHtml($query, $current, $node, $template, $class, $empty, $labels);
+        $html = $this->slotHtml($query, $current, $node, $template, $class, $emptyHtml, $labels);
         $this->cacheSet($postId, $key, $stamp + ['html' => $html]);
 
         return $html;
@@ -724,6 +726,29 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         foreach ($node->children as $child) {
             if ($child->type === self::EMPTY) {
                 return '<div class="nc-query__empty">' . $ctx->renderChildren($child) . '</div>';
+            }
+        }
+
+        return $empty === '' ? '' : '<div class="nc-query__empty"><p>' . esc_html($empty) . '</p></div>';
+    }
+
+    /**
+     * Caso vuoto dello slot: lista di template con il div nc-query__empty attorno al figlio nc/collection-empty,
+     * oppure il testo di settings.empty come HTML.
+     *
+     * @return list<array<string,mixed>>|string
+     */
+    private function emptyData(Node $node, RenderContext $ctx, string $empty): array|string
+    {
+        foreach ($node->children as $child) {
+            if ($child->type === self::EMPTY) {
+                $templates = [['html' => '<div class="nc-query__empty">', 'slots' => []]];
+                foreach ($child->children as $item) {
+                    $templates[] = $ctx->template($item);
+                }
+                $templates[] = ['html' => '</div>', 'slots' => []];
+
+                return $templates;
             }
         }
 
