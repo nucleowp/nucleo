@@ -16,6 +16,7 @@ final class FormSubmission
      * @param array<string,array{text:string,at:string}> $consents prova per campo consent accettato: testo e data
      * @param array<string,string> $secrets valori dei campi password (nome => testo): solo alle azioni component
      * @param array<string,string> $vars variabili del passo OTP verificato (nome => testo): solo ai segnaposto {var:x}, mai ai dati salvati
+     * @param array<string, list<array{path: string, name: string, type: string, size: int}>> $files file dei campi file nell'area temporanea (FormFiles::stash)
      */
     public function __construct(
         public readonly int $doc,
@@ -26,6 +27,7 @@ final class FormSubmission
         public readonly array $consents = [],
         public readonly array $secrets = [],
         public readonly array $vars = [],
+        public readonly array $files = [],
     ) {
     }
 

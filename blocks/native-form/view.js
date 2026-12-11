@@ -120,8 +120,31 @@
 		}
 	}
 
+	// Chiave di @msg per i file scelti oltre i limiti del campo (numero, dimensione, estensione), null se vanno bene.
+	// Il server rifà tutti i controlli, tipo reale compreso: qui si evita solo un invio inutile.
+	function fileProblem(control) {
+		if (!control || control.type !== 'file' || !control.files) return null;
+		const files = Array.from(control.files);
+		const maxFiles = Number(control.getAttribute('data-max-files')) || 1;
+		const maxSize = Number(control.getAttribute('data-max-size')) || Infinity;
+		const accept = (control.getAttribute('accept') || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+		if (files.length > maxFiles) return 'fileCount';
+		if (files.some((f) => f.size > maxSize)) return 'fileSize';
+		const ext = (name) => {
+			const dot = String(name).lastIndexOf('.');
+			return dot < 0 ? '' : String(name).slice(dot).toLowerCase();
+		};
+		if (accept.length && files.some((f) => !accept.includes(ext(f.name)))) return 'fileType';
+		return null;
+	}
+
 	// Messaggio di un controllo non valido, '' se è valido. Non usa reportValidity: il messaggio va nel modulo.
 	function validationMessage(control) {
+		const fileKey = fileProblem(control);
+		if (fileKey) {
+			const files = messageTable(control);
+			return files && typeof files[fileKey] === 'string' && files[fileKey] !== '' ? files[fileKey] : FALLBACK_INVALID;
+		}
 		if (!control || control.checkValidity()) return '';
 		const table = messageTable(control);
 		const text = table ? table[messageKey(control)] : '';
@@ -461,6 +484,7 @@
 		maskValue,
 		fillTemplate,
 		conditionHolds,
+		fileProblem,
 		validationMessage,
 		shouldNovalidate,
 		errorEntries,

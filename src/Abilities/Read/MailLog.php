@@ -48,6 +48,7 @@ final class MailLog implements AbilityDefinition
                                 'to' => ['type' => 'array', 'items' => ['type' => 'string']],
                                 'subject' => ['type' => 'string'],
                                 'body' => ['type' => 'string'],
+                                'attachments' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Names of the attached files, if any.'],
                             ],
                         ],
                     ],

@@ -45,6 +45,7 @@ final class OtpTickets
             'node' => $submission->config->node,
             'hash' => self::hash($code),
             'values' => $submission->values,
+            'files' => $submission->files,
             'context' => $submission->context === null ? 0 : $submission->context->ID,
             'until' => time() + $ttl,
         ], $ttl);
@@ -113,7 +114,7 @@ final class OtpTickets
      * sono oltre il limite o se il ticket è già stato usato; 'wrong' altrimenti.
      * Il ticket valido si cancella; il primo consumo vince anche con richieste in parallelo.
      * I ticket "step" non si verificano qui: restituiscono 'expired'.
-     * @return array{values: array<string,string|list<string>>, context: int}|'expired'|'wrong'
+     * @return array{values: array<string,string|list<string>>, files: array<string, list<array{path: string, name: string, type: string, size: int}>>, context: int}|'expired'|'wrong'
      */
     public static function verify(int $doc, string $node, string $ticket, string $code): array|string
     {
@@ -152,6 +153,7 @@ final class OtpTickets
 
         return [
             'values' => is_array($state['values'] ?? null) ? $state['values'] : [],
+            'files' => is_array($state['files'] ?? null) ? $state['files'] : [],
             'context' => is_int($state['context'] ?? null) ? $state['context'] : 0,
         ];
     }

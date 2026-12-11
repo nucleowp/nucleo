@@ -149,6 +149,8 @@ final class FormView
             . ($simulated
                 ? ' data-preview="1"'
                 : ' data-nonce-url="' . esc_url($action . '/nonce') . '"')
+            // Con un campo file il modulo si invia anche senza script come multipart.
+            . (in_array('file', array_column($config->fields, 'type'), true) ? ' enctype="multipart/form-data"' : '')
             . ' data-steps="' . $count . '"'
             . ' data-error-label="' . esc_attr($labels['error']) . '"'
             . ' data-nc-messages="' . esc_attr((string) wp_json_encode(FormMessages::all())) . '"'
@@ -539,6 +541,12 @@ final class FormView
             // La password non stampa mai il valore; l'autocomplete segue la regola di scelta della password.
             'password' => $label . self::control($field, '<input type="password"' . $attrs . ' maxlength="' . $field['maxLength'] . '"'
                 . $placeholder . ' autocomplete="' . ($field['minLength'] > 0 || $field['match'] !== '' ? 'new-password' : 'current-password') . '">'),
+            // File: nessun valore stampato; accept e limiti servono allo script, il server li ricontrolla.
+            'file' => $label . '<input type="file"'
+                . ($field['multiple'] ? str_replace(' name="' . esc_attr($name) . '"', ' name="' . esc_attr($name) . '[]"', $attrs) . ' multiple' : $attrs)
+                . ' accept="' . esc_attr(implode(',', array_map(static fn (string $ext): string => '.' . $ext, $field['accept']))) . '"'
+                . ' data-max-size="' . FormFiles::maxBytes($field) . '"'
+                . ' data-max-files="' . ($field['multiple'] ? FormFiles::MAX_FILES : 1) . '">',
             'radio', 'checkboxes' => self::group($field, $node, $describedBy, $labels, $fill),
             'checkbox', 'consent' => '<div class="nc-native-form__check"><input type="checkbox"' . $attrs
                 . ' value="1"' . (in_array('1', $chosen, true) ? ' checked' : '') . '>' . $label . '</div>',

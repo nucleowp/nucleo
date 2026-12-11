@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.18
+Stable tag: 0.6.19
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,14 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.6.19 =
+
+* New: `nc/native-form` has a `file` field, for example for a CV in a job application. It accepts only the types in `accept` up to `maxSize` MB, checks the real file type on the server and stores files as private attachments of the created post; temporary files are deleted after 2 hours.
+* New: Style keys `applyGap` and `applyFontSize` for the Apply button of `nc/collection`, `detailWeight` for the option detail, `closeTop` and `closeRight` for the close button of `nc/offcanvas`.
+* Fixed: With `listMaxHeight` the dropdown menu has no default height limit, so Clear and Apply stay visible.
+* Fixed: In the mobile panel with expanded dropdowns, `controlRingOpen` no longer draws a ring on the filter titles.
+* Fixed: The detail of a chosen option keeps its own weight, and the Apply icon has space before the text.
 
 = 0.6.18 =
 

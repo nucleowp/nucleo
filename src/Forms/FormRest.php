@@ -218,9 +218,18 @@ final class FormRest
             ], self::stashFallback($request, $doc, $config, $params, $checked['errors']));
         }
 
-        $split = self::splitValues($config, $checked['values'], $context);
+        // File validati nell'area temporanea, fino alle azioni (o al ticket del codice). Ogni uscita senza azioni li cancella.
+        $files = FormFiles::stash($config, $params, $checked['values']);
+        if ($files === null) {
+            return self::answer($request, $params, $node, 500, [
+                'ok' => false,
+                'code' => 'upload_failed',
+                'message' => $config->labels['error'],
+            ]);
+        }
+        $split = self::splitValues($config, array_merge($checked['values'], FormFiles::values($config, $files)), $context);
         $values = $split['values'];
-        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values), $split['secrets'], $proofVars);
+        $submission = new FormSubmission($doc, $config, $values, $context, $ip, self::consents($config, $values), $split['secrets'], $proofVars, $files);
 
         if ($otp !== null) {
             $field = is_string($otp['field'] ?? null) ? $otp['field'] : '';
@@ -229,6 +238,8 @@ final class FormRest
             // Invio finale dopo la verifica del passo: la prova vale una volta sola e per questo indirizzo.
             if ($step !== null && $proof !== '') {
                 if (!OtpTickets::redeem($doc, $node, $proof, $address, self::stepSecret($doc, $node))) {
+                    FormFiles::discard($files);
+
                     return self::answer($request, $params, $node, 410, [
                         'ok' => false,
                         'code' => 'otp_expired',
@@ -240,14 +251,19 @@ final class FormRest
             }
 
             if (self::otpLimited($config, $doc, $node, $address)) {
+                FormFiles::discard($files);
+
                 return self::answer($request, $params, $node, 429, [
                     'ok' => false,
                     'code' => 'rate_limited',
                     'message' => $config->labels['otpLimit'],
                 ]);
             }
+            // Il ticket porta anche i file del lotto: restano nell'area temporanea fino al codice, poi li toglie il cron.
             $ticket = OtpTickets::issue($submission, $otp);
             if ($ticket === null) {
+                FormFiles::discard($files);
+
                 return self::answer($request, $params, $node, 500, [
                     'ok' => false,
                     'code' => 'otp_failed',
@@ -523,7 +539,7 @@ final class FormRest
         }
 
         $context = self::publicPost($result['context']);
-        $submission = new FormSubmission($doc, $config, $result['values'], $context, $ip, self::consents($config, $result['values']));
+        $submission = new FormSubmission($doc, $config, $result['values'], $context, $ip, self::consents($config, $result['values']), files: $result['files']);
 
         return self::finish($request, $params, $submission);
     }
@@ -550,6 +566,8 @@ final class FormRest
     private static function finish(\WP_REST_Request $request, array $params, FormSubmission $submission): \WP_REST_Response
     {
         $result = FormActions::run($submission);
+        // Le azioni hanno copiato o allegato i file: il lotto temporaneo non serve più, riuscite o no.
+        FormFiles::discard($submission->files);
         if (!$result['ok']) {
             $config = $submission->config;
             $errors = $result['errors'] ?? [];
@@ -687,7 +705,7 @@ final class FormRest
 
     /**
      * Errori e valori inviati di un invio non valido senza JS, nel transient legato a documento e nodo. Restituisce il
-     * token per nc_back, o '' se la risposta è JSON. I valori di hidden, context, consent e password non tornano nel modulo.
+     * token per nc_back, o '' se la risposta è JSON. I valori di hidden, context, consent, password e file non tornano nel modulo.
      * @param array<string,mixed> $params
      * @param array<string,string> $errors
      * @param string $message messaggio dell'azione per il visitatore; '' per usare l'etichetta di errore
@@ -701,7 +719,7 @@ final class FormRest
         foreach ($config->fields as $field) {
             $name = (string) $field['name'];
             $value = $params[$name] ?? null;
-            if (in_array($field['type'], ['hidden', 'context', 'consent', 'password'], true) || $value === null) {
+            if (in_array($field['type'], ['hidden', 'context', 'consent', 'password', 'file'], true) || $value === null) {
                 continue;
             }
             if (is_string($value)) {
@@ -916,8 +934,16 @@ final class FormRest
         if (is_string($body['_nc_back'] ?? null)) {
             $params['_nc_back'] = sanitize_url(wp_unslash($body['_nc_back']));
         }
+        $files = $request->get_file_params();
         foreach ($config->fields as $field) {
             $name = (string) $field['name'];
+            // I file arrivano solo da get_file_params, in _nc_files: un testo con lo stesso nome nel corpo non conta.
+            if ($field['type'] === 'file') {
+                $params['_nc_files'][$name] = FormFiles::uploads($files[$name] ?? null);
+                // Le condizioni sugli altri campi leggono i nomi dei file, come form.<campo> nel browser.
+                $params[$name] = array_column($params['_nc_files'][$name], 'name');
+                continue;
+            }
             if (array_key_exists($name, $body)) {
                 $params[$name] = wp_unslash($body[$name]);
             }

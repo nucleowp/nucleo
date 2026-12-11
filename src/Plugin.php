@@ -193,6 +193,8 @@ final class Plugin
         self::call('Nucleo\\Forms\\FormActions');
         // Esito degli invii email e, in local/development, registro delle email al posto dell'invio.
         self::call('Nucleo\\Forms\\DevMail');
+        // File dei campi file dei moduli: pulizia dell'area temporanea (cron) e download protetto degli allegati.
+        self::call('Nucleo\\Forms\\FormFiles');
         self::call('Nucleo\\Content\\FieldsMetaBox');
         // Impostazioni Nucleo della pagina (layout per area, titolo, larghezza) e passaggio tra editor Nucleo e WordPress.
         self::call('Nucleo\\Content\\PageSettings');

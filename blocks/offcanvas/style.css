@@ -13,6 +13,8 @@
   --nc-offcanvas-handle-color: initial;
   --nc-offcanvas-handle-radius: initial;
   --nc-offcanvas-close-offset: initial;
+  --nc-offcanvas-close-top: initial;
+  --nc-offcanvas-close-right: initial;
   --nc-offcanvas-close-z: initial;
 }
 
@@ -122,8 +124,8 @@ html.nc-offcanvas-locked {
 /* Pulsante di chiusura (settings.closeButton), in alto a destra nel pannello. */
 .nc-offcanvas__close {
   position: absolute;
-  top: var(--nc-offcanvas-close-offset, 0.75rem);
-  right: var(--nc-offcanvas-close-offset, 0.75rem);
+  top: var(--nc-offcanvas-close-top, var(--nc-offcanvas-close-offset, 0.75rem));
+  right: var(--nc-offcanvas-close-right, var(--nc-offcanvas-close-offset, 0.75rem));
   z-index: var(--nc-offcanvas-close-z, 3);
   display: inline-flex;
   align-items: center;

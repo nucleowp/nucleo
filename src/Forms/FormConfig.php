@@ -8,7 +8,8 @@ defined('ABSPATH') || exit;
 
 /**
  * Configurazione di un nc/native-form (docs/15-dati-dinamici.md, livello 3), normalizzata.
- * Campo: {name, type, label, required, help, step, maxLength, min, max, decimals, placeholder, options, value, from, width, group}.
+ * Campo: {name, type, label, required, help, step, maxLength, min, max, decimals, placeholder, options, value, from, width, group},
+ * per i file anche {accept, maxSize, multiple}.
  * Azione: {type, ...configurazione dell'azione}.
  */
 final class FormConfig
@@ -29,7 +30,7 @@ final class FormConfig
     private const MAX_FIELDS = 40;
     private const TYPES = [
         'text', 'email', 'tel', 'url', 'textarea', 'number', 'date',
-        'select', 'radio', 'checkboxes', 'checkbox', 'consent', 'hidden', 'context', 'password', 'note',
+        'select', 'radio', 'checkboxes', 'checkbox', 'consent', 'hidden', 'context', 'password', 'note', 'file',
     ];
     /** Tipi con icona (campo icon). */
     private const ICON_TYPES = ['text', 'email', 'tel', 'url', 'number', 'date', 'password', 'select'];
@@ -370,6 +371,10 @@ final class FormConfig
             if ($type === 'password') {
                 $field['minLength'] = self::intMin($item['minLength'] ?? null, 0, 0);
                 $field['match'] = self::str($item['match'] ?? null);
+            }
+            // File: estensioni ammesse (lista chiusa), megabyte per file e più file.
+            if ($type === 'file') {
+                $field += FormFiles::normalize($item);
             }
             $prefill = self::str($item['prefill'] ?? null);
             if (

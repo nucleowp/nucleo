@@ -29,6 +29,10 @@ final class FormMessages
             'passwordShort' => __('The password is too short.', 'nucleo'),
             'passwordMatch' => __('The passwords do not match.', 'nucleo'),
             'passwordWrong' => __('The current password is not correct.', 'nucleo'),
+            'fileType' => __('This file type is not allowed.', 'nucleo'),
+            'fileSize' => __('The file is too large.', 'nucleo'),
+            'fileCount' => __('Too many files.', 'nucleo'),
+            'upload' => __('The file could not be uploaded. Try again.', 'nucleo'),
         ];
     }
 }

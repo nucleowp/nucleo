@@ -28,6 +28,8 @@ final class FormActions
     public const META_CONTEXT = '_nucleo_context';
     /** Prove di consenso (JSON): per campo consent accettato, testo dell'etichetta e data. */
     public const META_CONSENTS = '_nc_consents';
+    /** Allegati dei campi file (campo => lista di id), sul post dell'invio salvato. */
+    public const META_FILES = '_nucleo_files';
 
     /** Azioni gestite altrove: otp nel flusso del codice. */
     private const SKIPPED = ['otp'];
@@ -462,8 +464,22 @@ final class FormActions
             'post_title' => $submission->config->node . ' – ' . current_time('Y-m-d H:i:s'),
             'meta_input' => $meta,
         ], true);
+        if (is_wp_error($id)) {
+            return $id->get_error_message();
+        }
+        if ($submission->files === []) {
+            return null;
+        }
+        // File allegati all'invio privato: senza tutti gli allegati l'invio non resta.
+        $attached = FormFiles::attach($submission->files, $id);
+        if ($attached === null) {
+            wp_delete_post($id, true);
 
-        return is_wp_error($id) ? $id->get_error_message() : null;
+            return 'form files not attached';
+        }
+        update_post_meta($id, self::META_FILES, $attached);
+
+        return null;
     }
 
     /** @param array<string,mixed> $action */
@@ -476,6 +492,11 @@ final class FormActions
             return 'invalid recipient';
         }
         $headers = ['Content-Type: text/plain; charset=UTF-8'];
+        // I file vanno solo a destinatari scelti da chi configura il modulo, mai a un indirizzo scritto dal visitatore
+        // (field:<nome>): il modulo non diventa un modo per spedire allegati a chiunque. attachFiles false li toglie.
+        $attachments = !str_starts_with($ref, 'field:') && ($action['attachFiles'] ?? true) !== false
+            ? FormFiles::paths($submission->files)
+            : [];
         $replyTo = self::fieldEmail($submission, self::text($action, 'replyTo'));
         if ($replyTo !== null) {
             $headers[] = 'Reply-To: ' . $replyTo;
@@ -485,6 +506,7 @@ final class FormActions
             self::oneLine($submission->fill(self::text($action, 'subject'))),
             $submission->fill(self::text($action, 'body')),
             $headers,
+            $attachments,
         );
 
         return $sent ? null : 'wp_mail did not send the message';
@@ -536,12 +558,26 @@ final class FormActions
             return $id->get_error_message();
         }
 
+        // File allegati al post creato; {file:<campo>} nei campi del modello diventa l'id (o gli id, separati da virgola).
+        $tokens = [];
+        if ($submission->files !== []) {
+            $attached = FormFiles::attach($submission->files, $id);
+            if ($attached === null) {
+                wp_delete_post($id, true);
+
+                return 'form files not attached';
+            }
+            foreach ($attached as $name => $ids) {
+                $tokens['file:' . $name] = implode(',', $ids);
+            }
+        }
+
         $values = [];
         $fields = $action['fields'] ?? [];
         if (is_array($fields)) {
             foreach ($fields as $key => $template) {
                 if (is_string($key) && is_string($template)) {
-                    $values[$key] = $submission->fill($template);
+                    $values[$key] = $submission->fill($template, $tokens);
                 }
             }
         }
@@ -552,7 +588,10 @@ final class FormActions
         if ($result['ok']) {
             return null;
         }
-        // Campi non validi: niente contenuto a metà.
+        // Campi non validi: niente contenuto a metà, allegati compresi.
+        foreach (get_children(['post_parent' => $id, 'post_type' => 'attachment', 'fields' => 'ids']) as $child) {
+            wp_delete_attachment((int) $child, true);
+        }
         wp_delete_post($id, true);
 
         return (string) wp_json_encode($result['errors'] ?? []);

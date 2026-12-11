@@ -59,11 +59,12 @@ final class DevMail
      *
      * @param string|list<string> $to
      * @param list<string> $headers
+     * @param list<string> $attachments percorsi assoluti; nel registro restano solo i nomi
      */
-    public static function send(string|array $to, string $subject, string $message, array $headers = []): bool
+    public static function send(string|array $to, string $subject, string $message, array $headers = [], array $attachments = []): bool
     {
         if (!self::active()) {
-            $sent = wp_mail($to, $subject, $message, $headers);
+            $sent = wp_mail($to, $subject, $message, $headers, $attachments);
             if (!$sent) {
                 self::failed(null);
             }
@@ -77,6 +78,7 @@ final class DevMail
             'to' => self::recipients($to),
             'subject' => $subject,
             'body' => mb_substr($message, 0, self::MAX_BODY),
+            'attachments' => array_map('wp_basename', $attachments),
         ];
         update_option(self::OPTION, array_slice($entries, -self::LIMIT), false);
         if (wp_next_scheduled(self::PRUNE_HOOK) === false) {
@@ -102,7 +104,7 @@ final class DevMail
     /**
      * Ultime email del registro, dalla meno recente. Vuoto se il registro non è attivo.
      *
-     * @return list<array{time:int,to:list<string>,subject:string,body:string}>
+     * @return list<array{time:int,to:list<string>,subject:string,body:string,attachments?:list<string>}>
      */
     public static function entries(int $limit): array
     {
@@ -156,7 +158,7 @@ final class DevMail
     /**
      * Voci non più vecchie di 24 ore.
      *
-     * @return list<array{time:int,to:list<string>,subject:string,body:string}>
+     * @return list<array{time:int,to:list<string>,subject:string,body:string,attachments?:list<string>}>
      */
     private static function fresh(mixed $stored): array
     {
@@ -165,7 +167,7 @@ final class DevMail
         }
         $oldest = time() - DAY_IN_SECONDS;
 
-        /** @var list<array{time:int,to:list<string>,subject:string,body:string}> $entries voci scritte da send() */
+        /** @var list<array{time:int,to:list<string>,subject:string,body:string,attachments?:list<string>}> $entries voci scritte da send() */
         $entries = array_values(array_filter(
             $stored,
             static fn (mixed $entry): bool => is_array($entry) && (int) ($entry['time'] ?? 0) >= $oldest,

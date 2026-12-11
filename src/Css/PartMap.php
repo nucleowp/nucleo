@@ -44,6 +44,8 @@ final class PartMap
         'applyRadius' => ['buttons', '--nc-control-apply-radius'],
         'applyPadding' => ['buttons', '--nc-control-apply-padding'],
         'applyWeight' => ['buttons', '--nc-control-apply-weight'],
+        'applyGap' => ['buttons', '--nc-control-apply-gap'],
+        'applyFontSize' => ['buttons', '--nc-control-apply-font-size'],
         'controlBackgroundActive' => ['choices', '--nc-control-active-bg'],
         'controlColorActive' => ['choices', '--nc-control-active-color'],
         'controlBorderActive' => ['choices', '--nc-control-active-border'],
@@ -98,6 +100,7 @@ final class PartMap
         'indexActiveColor' => ['choices', '--nc-control-index-active-color'],
         'detailColor' => ['choices', '--nc-control-detail-color'],
         'detailSize' => ['choices', '--nc-control-detail-size'],
+        'detailWeight' => ['choices', '--nc-control-detail-weight'],
         'applyIconSize' => ['buttons', '--nc-control-apply-icon-size'],
         'applyIconBackground' => ['buttons', '--nc-control-apply-icon-bg'],
         'applyIconColor' => ['buttons', '--nc-control-apply-icon-color'],
@@ -152,6 +155,8 @@ final class PartMap
         'handleColor' => ['overlay', '--nc-offcanvas-handle-color'],
         'handleRadius' => ['overlay', '--nc-offcanvas-handle-radius'],
         'closeOffset' => ['overlay', '--nc-offcanvas-close-offset'],
+        'closeTop' => ['overlay', '--nc-offcanvas-close-top'],
+        'closeRight' => ['overlay', '--nc-offcanvas-close-right'],
         'closeZIndex' => ['overlay', '--nc-offcanvas-close-z'],
     ];
 
@@ -187,7 +192,7 @@ final class PartMap
         'space' => [
             'controlPadding', 'buttonPadding', 'controlsInset', 'resultsGap', 'fieldGap',
             'popoverPadding', 'popoverOffset', 'optionPadding', 'chipPadding', 'viewsPadding',
-            'applyPadding', 'closeOffset',
+            'applyPadding', 'closeOffset', 'applyGap', 'closeTop', 'closeRight',
         ],
         'radius' => [
             'controlRadius', 'buttonRadius', 'checkRadius',

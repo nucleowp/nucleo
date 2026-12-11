@@ -377,6 +377,11 @@ final class PropertyMap
             return ['display:-webkit-box', '-webkit-box-orient:vertical', '-webkit-line-clamp:' . $text, 'line-clamp:' . $text, 'overflow:hidden'];
         }
 
+        // Con la sola lista limitata, il menu intero perde il suo limite predefinito (popoverMaxHeight, se c'è, vince).
+        if ($key === 'listMaxHeight') {
+            return [self::MAP[$key][1] . ':' . $text, '--nc-control-menu-max:none'];
+        }
+
         // Valori con nome diverso dalla scrittura CSS (countAlign: start = 0, end = auto).
         if (isset(PartMap::ENUM_VALUES[$key][$text])) {
             $text = PartMap::ENUM_VALUES[$key][$text];

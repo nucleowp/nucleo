@@ -76,6 +76,10 @@
   --nc-control-apply-radius: initial;
   --nc-control-apply-padding: initial;
   --nc-control-apply-weight: initial;
+  --nc-control-apply-gap: initial;
+  --nc-control-apply-font-size: initial;
+  --nc-control-detail-weight: initial;
+  --nc-control-menu-max: initial;
   --nc-control-chip-x-size: initial;
   --nc-control-chip-x-bg: initial;
   --nc-control-chip-x-color: initial;
@@ -380,7 +384,7 @@
   z-index: 20;
   display: grid;
   min-width: var(--nc-control-popover-width, 12rem);
-  max-height: var(--nc-control-popover-max-height, 16rem);
+  max-height: var(--nc-control-popover-max-height, var(--nc-control-menu-max, 16rem));
   overflow-y: auto;
   margin-top: var(--nc-control-popover-offset, 0.25rem);
   padding: var(--nc-control-popover-padding, 0.5rem);
@@ -488,6 +492,7 @@
 .nc-collection__option-detail {
   display: block;
   font-size: var(--nc-control-detail-size, 0.8125em);
+  font-weight: var(--nc-control-detail-weight, normal);
   color: var(--nc-control-detail-color, var(--nc-color-muted, currentColor));
 }
 
@@ -559,6 +564,10 @@
   border-radius: var(--nc-control-apply-radius, var(--nc-control-button-radius, var(--nc-radius-full)));
   padding: var(--nc-control-apply-padding, var(--nc-control-button-padding, 0.5rem 1rem));
   font-weight: var(--nc-control-apply-weight, var(--nc-control-button-weight, inherit));
+  font-size: var(--nc-control-apply-font-size, inherit);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--nc-control-apply-gap, 0.5rem);
 }
 
 .nc-collection__apply,
@@ -873,6 +882,7 @@
     background: none;
     color: var(--nc-control-color, var(--nc-color-text));
     font-weight: 700;
+    box-shadow: none;
     cursor: default;
   }
 

@@ -56,6 +56,26 @@ final class FormValidator
                 continue;
             }
 
+            if ($type === 'file') {
+                // File dell'upload (FormRest::params): tipo reale, dimensione e numero. I nomi diventano definitivi dopo FormFiles::stash.
+                /** @var list<array{name: string, tmp_name: string, size: int, error: int}> $uploads scritto da FormFiles::uploads */
+                $uploads = is_array($input['_nc_files'][$name] ?? null) ? array_values($input['_nc_files'][$name]) : [];
+                if ($uploads === []) {
+                    if ($field['required'] === true) {
+                        $errors[$name] = $messages['required'];
+                    }
+                    continue;
+                }
+                $key = FormFiles::check($field, $uploads);
+                if ($key === null) {
+                    $names = array_map(static fn (array $file): string => sanitize_file_name((string) $file['name']), $uploads);
+                    $values[$name] = $field['multiple'] === true ? $names : $names[0];
+                } else {
+                    $errors[$name] = $messages[$key];
+                }
+                continue;
+            }
+
             if ($type === 'hidden') {
                 // Con prefill param.<nome> il valore arriva dall'URL della pagina, quindi dal browser.
                 $text = str_starts_with((string) ($field['prefill'] ?? ''), 'param.') ? self::scalar($raw, 'text') : (string) $field['value'];
