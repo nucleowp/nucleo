@@ -548,8 +548,42 @@ final class CollectionQuery
             // Le clausole di ordinamento entrano in AND con le meta_query dei filtri e del where.
             $args['meta_query'] = ['relation' => 'AND', ...(isset($args['meta_query']) ? [$args['meta_query']] : []), ...$sort['meta']];
         }
+        $args['orderby'] = self::tieBreak($args['orderby'] ?? 'date', (string) ($args['order'] ?? 'DESC'));
 
         return $args;
+    }
+
+    /**
+     * Spareggio stabile: a parità di chiave (stessa data, stesso valore) l'ordine segue l'ID,
+     * così non cambia da una ricompilazione all'altra né fra le pagine. Gli ordini senza chiave
+     * (rand, none, post__in, post_name__in) e quelli che hanno già l'ID restano come sono.
+     * @param mixed $orderby
+     * @return mixed
+     */
+    public static function tieBreak(mixed $orderby, string $order): mixed
+    {
+        $keyless = ['rand', 'none', 'post__in', 'post_name__in', 'post_parent__in', 'ID'];
+        $direction = strtoupper($order) === 'ASC' ? 'ASC' : 'DESC';
+        if (is_string($orderby)) {
+            $orderby = trim($orderby);
+            if ($orderby === '' || str_contains($orderby, ' ') || in_array($orderby, $keyless, true) || str_starts_with($orderby, 'RAND(')) {
+                return $orderby;
+            }
+
+            return [$orderby => $direction, 'ID' => $direction];
+        }
+        if (!is_array($orderby) || $orderby === []) {
+            return $orderby;
+        }
+        foreach (array_keys($orderby) as $key) {
+            if (in_array($key, $keyless, true) || (is_string($key) && str_starts_with($key, 'RAND('))) {
+                return $orderby;
+            }
+        }
+        $last = end($orderby);
+        $orderby['ID'] = is_string($last) && strtoupper($last) === 'ASC' ? 'ASC' : 'DESC';
+
+        return $orderby;
     }
 
     /**
