@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Nucleo\Runtime\Collection;
 
+use Nucleo\Bindings\BindSlot;
+use Nucleo\Messages\MessageTemplate;
 use Nucleo\Runtime\CardRenderer;
 
 defined('ABSPATH') || exit;
@@ -14,6 +16,9 @@ defined('ABSPATH') || exit;
  */
 final class CollectionView
 {
+    /** Chiave di labels → chiave del messaggio, dove i nomi differiscono. */
+    private const MESSAGE_KEYS = ['groupCountLabel' => 'groupCount', 'groupMissingLabel' => 'groupMissing', 'groupMoreLabel' => 'groupMore'];
+
     /** Preset del filtro data: con etichetta in labels, sostituisce il testo dell'opzione. */
     private const PRESETS = ['upcoming', 'past', 'month'];
 
@@ -24,20 +29,22 @@ final class CollectionView
     public static function render(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, int $doc, ?array $context = null): string
     {
         $extra = trim(is_string($data['class'] ?? null) ? $data['class'] : '');
-        $class = trim('nc-collection ' . $extra);
-        if ($config->mobileFilters === 'drawer') {
+        // Con data.layout la collection è composta: niente drawer né barra degli strumenti, solo le classi di base.
+        $composed = is_array($data['layout'] ?? null);
+        $class = trim(($composed ? 'nc-collection nc-collection--composed ' : 'nc-collection ') . $extra);
+        if (!$composed && $config->mobileFilters === 'drawer') {
             $class .= ' nc-collection--drawer';
             if ($config->drawerSide !== 'full') {
                 $class .= ' nc-collection--drawer-' . $config->drawerSide;
             }
         }
-        if ($config->mobileFilters === 'drawer' && $config->drawerFilters === 'expanded') {
+        if (!$composed && $config->mobileFilters === 'drawer' && $config->drawerFilters === 'expanded') {
             $class .= ' nc-collection--drawer-expanded';
         }
         if ($config->cardSize === 'small') {
             $class .= ' nc-collection--small';
         }
-        if ($config->toolbar !== null) {
+        if (!$composed && $config->toolbar !== null) {
             $class .= ' nc-collection--toolbar';
         }
         $view = $config->views[0];
@@ -71,57 +78,13 @@ final class CollectionView
             $attrs .= ' data-endpoint="' . self::e($endpoint) . '"';
         }
 
-        $panelId = 'nc-' . $config->node . '-panel';
-        $reset = is_string($data['reset'] ?? null)
-            ? '<a class="' . self::e(self::className($data, 'resetClass', 'nc-collection-reset')) . '" href="?">' . self::e($data['reset'] !== '' ? $data['reset'] : __('Reset filters', 'nucleo')) . '</a>'
-            : '';
-        // Senza filtri non ci sono né pannello né bottone per aprirlo; il bottone serve solo con il drawer mobile.
-        $panel = '';
-        if ($config->filters !== []) {
-            $open = $config->mobileFilters === 'drawer'
-                ? '<button type="button" class="nc-collection__open" aria-expanded="false" aria-controls="' . self::e($panelId) . '" hidden>'
-                    . self::e(self::label($data, 'filters')) . '</button>'
-                : '';
-            // Maniglia solo nel drawer dal basso; titolo del drawer = etichetta dei filtri se non ne ha una sua.
-            $handle = $config->drawerSide === 'bottom' ? '<span class="nc-collection__handle" aria-hidden="true"></span>' : '';
-            $drawerTitle = self::rawLabel($data, 'drawerTitle') !== '' ? self::label($data, 'drawerTitle') : self::label($data, 'filters');
-            $closeLabel = self::e(self::label($data, 'close'));
-            $closeSvg = $config->closeIcon !== '' ? \Nucleo\Blocks\Core\IconRenderer::svg($config->closeIcon) : '';
-            $close = $closeSvg !== ''
-                ? '<button type="button" class="nc-collection__close" hidden aria-label="' . $closeLabel . '"><span class="nc-collection__close-icon" aria-hidden="true">' . $closeSvg . '</span></button>'
-                : '<button type="button" class="nc-collection__close" hidden>' . $closeLabel . '</button>';
-            $panel = $open
-                . '<div class="nc-collection__panel" id="' . self::e($panelId) . '">'
-                . $handle
-                . '<div class="nc-collection__panel-head"><span class="nc-collection__panel-title">' . self::e($drawerTitle) . '</span>' . $close . '</div>'
-                . self::filters($data, $config, $state, $page)
-                . '<div class="nc-collection__panel-foot">' . $reset
-                . '<button type="submit" class="nc-collection__apply">' . self::applyContent($data, 'apply', $config, $page) . '</button></div>'
-                . '</div>';
-        }
-        // Il conteggio c'è con il figlio nc/collection-count o quando ci sono filtri da riassumere;
-        // display del figlio: 'none' lo toglie, 'screen-reader' lo lascia solo ai lettori di schermo.
-        $hideZero = ($data['hideZero'] ?? false) === true;
-        $countDisplay = $data['countDisplay'] ?? 'visible';
-        $countParagraph = $countDisplay !== 'none' && (is_array($data['count'] ?? null) || $config->filters !== [])
-            ? '<p class="' . self::e(trim(self::className($data, 'countClass', 'nc-collection-count') . ($countDisplay === 'screen-reader' ? ' screen-reader-text' : ''))) . '"'
-                . ($hideZero ? ' data-hide-zero' : '') . ($hideZero && $page->total === 0 ? ' hidden' : '') . '>'
-                . self::e(self::countText($data, $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>'
-            : '';
-
-        // Con la barra degli strumenti le parti vanno nelle sue aree; senza, pannello e barra come sempre.
-        $sort = self::sortControl($data, $config, $state);
-        $views = self::viewControl($data, $config);
-        $body = $config->toolbar === null
-            ? $panel . '<div class="nc-collection__bar">' . $countParagraph . $sort . $views . '</div>'
-            : self::toolbarAreas($config->toolbar, [
-                'filters' => $panel,
-                'count' => $countParagraph,
-                'active' => self::activeChips($data, $config, $state, $page),
-                'reset' => $reset,
-                'sort' => $sort,
-                'views' => $views,
-            ]);
+        // Corpo del form: l'albero del preset, oppure i pezzi nel layout della composizione.
+        $body = $composed
+            ? self::composed($data, $config, $state, $page)
+            : CollectionExpander::render(
+                CollectionExpander::tree($config, $data),
+                fn (array $part): string => self::part($part, $data, $config, $state, $page)
+            );
 
         return '<div class="' . self::e($class) . '"' . $attrs . '>'
             . '<form class="nc-collection__form" method="get" action="">'
@@ -133,6 +96,117 @@ final class CollectionView
             . '</div>'
             . '<p class="nc-collection__status" role="status" aria-live="polite"></p>'
             . '</div>';
+    }
+
+    /**
+     * Un pezzo (ADR-017, dati in CollectionPart): lo stesso HTML del preset, con le classi del nodo sulla radice e,
+     * con $for (pezzo fuori dalla collection), data-nc-for sulla radice. Vuoto se il pezzo non ha nulla da mostrare.
+     * @param array<string,mixed> $part
+     * @param array<string,mixed> $data dati dello slot della collection
+     */
+    public static function part(array $part, array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, string $for = ''): string
+    {
+        $name = is_string($part['part'] ?? null) ? $part['part'] : '';
+        $key = is_string($part['key'] ?? null) ? $part['key'] : '';
+        $class = is_string($part['class'] ?? null) ? trim($part['class']) : '';
+        // Icone del pezzo (CollectionPartRenderer::data), solo se il pezzo ha settings.icons.
+        $icons = is_array($part['icons'] ?? null) ? $part['icons'] : [];
+        $html = match ($name) {
+            'filter' => self::filterPart($key, $icons, $data, $config, $state, $page),
+            'sort' => self::sortControl($data, $config, $state),
+            'active' => self::activeChips($data, $config, $state, $page),
+            'apply' => '<button type="submit" class="nc-collection__apply">' . self::applyContent($data, 'apply', $config, $page, $icons) . '</button>',
+            'views' => self::viewControl($data, $config),
+            'count' => self::countPart($part, $data, $config, $state, $page),
+            'reset' => self::resetPart($part),
+            default => '',
+        };
+
+        // Conteggio e reset hanno la classe intera sul proprio tag: la classe del pezzo non va sulla radice.
+        return self::onRoot($html, in_array($name, ['count', 'reset'], true) ? '' : $class, $for);
+    }
+
+    /**
+     * Il composto: i pezzi nei segnaposto del layout (CardRenderer::parts); un id sconosciuto non stampa nulla.
+     * @param array<string,mixed> $data
+     */
+    private static function composed(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
+    {
+        $parts = is_array($data['parts'] ?? null) ? $data['parts'] : [];
+
+        return preg_replace_callback(
+            CollectionPart::MARKER_RE,
+            fn (array $m): string => is_array($parts[$m[1]] ?? null) ? self::part($parts[$m[1]], $data, $config, $state, $page) : '',
+            CardRenderer::parts($data['layout'])
+        ) ?? '';
+    }
+
+    /**
+     * Aggiunge la classe e data-nc-for al tag radice, subito dopo l'attributo class.
+     */
+    private static function onRoot(string $html, string $class, string $for): string
+    {
+        $end = strpos($html, '>');
+        if ($end === false || ($class === '' && $for === '')) {
+            return $html;
+        }
+        $head = substr($html, 0, $end);
+        $rest = substr($html, $end);
+        $extra = $for !== '' ? ' data-nc-for="' . self::e($for) . '"' : '';
+        if (preg_match('/ class="[^"]*"/', $head, $m, PREG_OFFSET_CAPTURE) === 1) {
+            $value = $class !== '' ? trim(substr($m[0][0], 8, -1) . ' ' . self::e($class)) : substr($m[0][0], 8, -1);
+            $head = substr_replace($head, ' class="' . $value . '"' . $extra, $m[0][1], strlen($m[0][0]));
+        } else {
+            $head .= ($class !== '' ? ' class="' . self::e($class) . '"' : '') . $extra;
+        }
+
+        return $head . $rest;
+    }
+
+    /**
+     * @param array<string,mixed> $icons icone del pezzo: ruolo search del pezzo nc/collection-filter
+     * @param array<string,mixed> $data
+     */
+    private static function filterPart(string $key, array $icons, array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
+    {
+        foreach ($config->filters as $filter) {
+            if ($filter['key'] === $key) {
+                // Il pezzo nc/collection-filter (ruolo search) sovrascrive l'icona della ricerca di questo filtro soltanto.
+                if (is_string($icons['search']['name'] ?? null)) {
+                    $filter['icon'] = $icons['search']['name'];
+                }
+                return self::filterControl($data, $filter, $config, $state, $page);
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Conteggio come nel preset: testo da count/zero del pezzo, classe intera del pezzo; display 'none' lo toglie.
+     * @param array<string,mixed> $part
+     * @param array<string,mixed> $data
+     */
+    private static function countPart(array $part, array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
+    {
+        $display = $part['countDisplay'] ?? 'visible';
+        if ($display === 'none') {
+            return '';
+        }
+        $hideZero = ($part['hideZero'] ?? false) === true;
+        $class = trim(self::className($part, 'class', 'nc-collection-count') . ($display === 'screen-reader' ? ' screen-reader-text' : ''));
+
+        return '<p class="' . self::e($class) . '"'
+            . ($hideZero ? ' data-hide-zero' : '') . ($hideZero && $page->total === 0 ? ' hidden' : '') . '>'
+            . self::e(self::countText(array_merge($data, $part), $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>';
+    }
+
+    /** @param array<string,mixed> $part */
+    private static function resetPart(array $part): string
+    {
+        $text = is_string($part['reset'] ?? null) ? $part['reset'] : '';
+
+        return '<a class="' . self::e(self::className($part, 'class', 'nc-collection-reset')) . '" href="?">' . self::e($text !== '' ? $text : __('Reset filters', 'nucleo')) . '</a>';
     }
 
     /**
@@ -181,7 +255,10 @@ final class CollectionView
                 $cards .= '<li class="nc-collection__item">' . $item . '</li>';
             }
             $label = $group['value'] === '' ? self::label($data, 'groupMissingLabel') : $group['label'];
-            $countText = $spec->counts ? self::fill(self::label($data, 'groupCountLabel'), $group['count']) : '';
+            $groupMessage = self::message($data, 'groupCountLabel');
+            $countText = !$spec->counts ? '' : ($groupMessage !== null
+                ? self::say($groupMessage, ['count' => $group['count']])
+                : self::fill(self::label($data, 'groupCountLabel'), $group['count']));
             $more = $group['more'] ? self::groupMore($data, $config, $state, $spec, $group['value']) : '';
 
             $html .= GroupView::section(
@@ -232,6 +309,7 @@ final class CollectionView
      */
     public static function countText(array $data, int $total, string $search = '', int $shown = 0): string
     {
+        $data = self::boundCount($data);
         $remaining = max(0, $total - $shown);
         $zero = $data['zero'] ?? null;
         if ($total === 0 && is_string($zero) && $zero !== '') {
@@ -249,6 +327,10 @@ final class CollectionView
             }
         }
 
+        $message = self::message($data, 'results');
+        if ($message !== null) {
+            return self::say($message, ['count' => $total, 'search' => $search, 'remaining' => $remaining]);
+        }
         $label = self::rawLabel($data, 'results');
         if ($label === '') {
             /* translators: %d: number of results. */
@@ -256,6 +338,64 @@ final class CollectionView
         }
 
         return self::fill($label, $total, true, $search, $remaining);
+    }
+
+    /**
+     * Testi del conteggio con i bind letti nella richiesta (countBinds per chiave: text, one, zero): il valore prende il
+     * posto del testo e riceve poi i segnaposto come un testo scritto; vuoto, vale la riserva del bind.
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    private static function boundCount(array $data): array
+    {
+        $binds = $data['countBinds'] ?? null;
+        if (!is_array($binds)) {
+            return $data;
+        }
+        $count = is_array($data['count'] ?? null) ? $data['count'] : [];
+        foreach (['text', 'one', 'zero'] as $key) {
+            $spec = $binds[$key] ?? null;
+            if (!is_array($spec)) {
+                continue;
+            }
+            $value = BindSlot::resolve($spec) ?? '';
+            if ($value === '') {
+                $value = is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '';
+            }
+            if ($key === 'zero') {
+                $data['zero'] = $value;
+            } else {
+                $count[$key] = $value;
+            }
+        }
+        $data['count'] = $count;
+
+        return $data;
+    }
+
+    /**
+     * Dati per il testo di stato dell'endpoint: nel composto i testi stanno nel pezzo conteggio dentro la collection.
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    public static function statusData(array $data): array
+    {
+        foreach (is_array($data['parts'] ?? null) ? $data['parts'] : [] as $part) {
+            if (is_array($part) && ($part['part'] ?? null) === 'count') {
+                return array_merge($data, $part);
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Vero se il testo di stato legge la richiesta (un bind del conteggio): la risposta non va nelle cache condivise.
+     * @param array<string,mixed> $data
+     */
+    public static function statusReadsRequest(array $data): bool
+    {
+        return is_array(self::statusData($data)['countBinds'] ?? null);
     }
 
     /**
@@ -335,8 +475,12 @@ final class CollectionView
      * non di chi ha salvato). I preset delle date senza testo restano vuoti: vale l'etichetta dell'opzione.
      * @param array<string,mixed> $data
      */
-    private static function label(array $data, string $key): string
+    public static function label(array $data, string $key): string
     {
+        $message = self::message($data, $key);
+        if ($message !== null) {
+            return self::say($message);
+        }
         $labels = $data['labels'] ?? [];
         $text = is_array($labels) && is_string($labels[$key] ?? null) ? $labels[$key] : '';
 
@@ -344,11 +488,47 @@ final class CollectionView
     }
 
     /** @param array<string,mixed> $data */
-    private static function rawLabel(array $data, string $key): string
+    public static function rawLabel(array $data, string $key): string
     {
+        $message = self::message($data, $key);
+        if ($message !== null) {
+            return self::say($message);
+        }
         $labels = $data['labels'] ?? [];
 
         return is_array($labels) && is_string($labels[$key] ?? null) ? $labels[$key] : '';
+    }
+
+    /**
+     * Segmenti compilati del messaggio di una chiave di labels (docs/contracts/messages.md): testo del nodo, alias o
+     * messaggio del sito. null senza: vale labels o il predefinito.
+     * @param array<string,mixed> $data
+     * @return list<string|array<string,mixed>>|null
+     */
+    private static function message(array $data, string $key): ?array
+    {
+        $messages = $data['messages'] ?? null;
+        $segments = is_array($messages) ? ($messages[self::MESSAGE_KEYS[$key] ?? $key] ?? null) : null;
+
+        return is_array($segments) && array_is_list($segments) ? $segments : null;
+    }
+
+    /**
+     * Testo di un messaggio. Segmenti di solo testo: uniti senza caricare il motore.
+     * @param list<string|array<string,mixed>> $segments
+     * @param array<string,string|int|float|bool|null> $values
+     */
+    private static function say(array $segments, array $values = []): string
+    {
+        $text = '';
+        foreach ($segments as $segment) {
+            if (!is_string($segment)) {
+                return MessageTemplate::render($segments, $values);
+            }
+            $text .= $segment;
+        }
+
+        return $text;
     }
 
     private static function defaultLabel(string $key): string
@@ -385,7 +565,7 @@ final class CollectionView
      * Classe del nodo figlio (countClass, resetClass); senza figlio o con classe vuota, la classe di base.
      * @param array<string,mixed> $data
      */
-    private static function className(array $data, string $key, string $fallback): string
+    public static function className(array $data, string $key, string $fallback): string
     {
         $value = $data[$key] ?? null;
         $class = is_string($value) ? trim($value) : '';
@@ -407,17 +587,6 @@ final class CollectionView
         }
 
         return $label;
-    }
-
-    /** @param array<string,mixed> $data */
-    private static function filters(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
-    {
-        $html = '';
-        foreach ($config->filters as $filter) {
-            $html .= self::filterControl($data, $filter, $config, $state, $page);
-        }
-
-        return $html;
     }
 
     /**
@@ -512,9 +681,11 @@ final class CollectionView
         }
         $more = '';
         if ($collapsed > 0) {
-            $template = self::label($data, 'moreOptions');
+            $message = self::message($data, 'moreOptions');
+            $template = $message !== null ? MessageTemplate::forScript($message) : self::label($data, 'moreOptions');
+            $text = $message !== null ? self::say($message, ['count' => $collapsed]) : str_replace('{count}', (string) $collapsed, $template);
             $more = '<button type="button" class="nc-collection__more-options" data-template="' . self::e($template) . '">'
-                . self::e(str_replace('{count}', (string) $collapsed, $template)) . '</button>';
+                . self::e($text) . '</button>';
         }
         // Drawer a pillole: classe sul contenitore del filtro.
         $pills = ($filter['drawerUi'] ?? 'list') === 'pills' ? ' nc-collection__filter--drawer-pills' : '';
@@ -526,7 +697,8 @@ final class CollectionView
                 ? '<span class="nc-collection__badge" data-badge' . (count($chosen) === 0 ? ' hidden' : '') . '>' . count($chosen) . '</span>'
                 : '';
             // Il placeholder del filtro, se presente, sostituisce quello predefinito; {total} è il numero di opzioni.
-            $placeholder = str_replace(
+            $searchMessage = $filter['placeholder'] === '' ? self::message($data, 'menuSearch') : null;
+            $placeholder = $searchMessage !== null ? self::say($searchMessage, ['total' => count($options)]) : str_replace(
                 '{total}',
                 (string) count($options),
                 $filter['placeholder'] !== '' ? $filter['placeholder'] : self::label($data, 'menuSearch')
@@ -777,40 +949,14 @@ final class CollectionView
     }
 
     /**
-     * Aree della barra degli strumenti: start e end nel contenitore .nc-collection__toolbar, below sotto. Le aree vuote non si stampano.
-     * @param array{start:list<string>,end:list<string>,below:list<string>} $toolbar
-     * @param array<string,string> $parts html di ogni parte
-     */
-    private static function toolbarAreas(array $toolbar, array $parts): string
-    {
-        $areas = '';
-        foreach (['start', 'end'] as $area) {
-            $inner = '';
-            foreach ($toolbar[$area] as $part) {
-                $inner .= $parts[$part] ?? '';
-            }
-            if ($inner !== '') {
-                $areas .= '<div class="nc-collection__' . $area . '">' . $inner . '</div>';
-            }
-        }
-        $html = $areas !== '' ? '<div class="nc-collection__toolbar">' . $areas . '</div>' : '';
-
-        $below = '';
-        foreach ($toolbar['below'] as $part) {
-            $below .= $parts[$part] ?? '';
-        }
-
-        return $below !== '' ? $html . '<div class="nc-collection__below">' . $below . '</div>' : $html;
-    }
-
-    /**
      * Chip dei valori scelti: una per valore dei filtri a opzioni (tassonomia, campo, date) e una per la ricerca non vuota.
      * Il contenitore c'è sempre, nascosto senza chip: lo script lo riempie dopo ogni aggiornamento.
      * @param array<string,mixed> $data
      */
     private static function activeChips(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
     {
-        $remove = self::label($data, 'remove');
+        $message = self::message($data, 'remove');
+        $remove = $message !== null ? MessageTemplate::forScript($message) : self::label($data, 'remove');
         $chips = '';
         foreach ($config->filters as $filter) {
             if ($filter['ui'] === 'range') {
@@ -829,6 +975,7 @@ final class CollectionView
      */
     private static function filterChips(array $data, array $filter, CollectionState $state, CollectionPage $page): string
     {
+        $message = self::message($data, 'remove');
         $remove = self::label($data, 'remove');
         $key = $filter['key'];
         // Coppie [valore, testo]: il testo della ricerca è la ricerca stessa.
@@ -856,7 +1003,7 @@ final class CollectionView
         $chips = '';
         foreach ($pairs as [$value, $text]) {
             $chips .= '<button type="button" class="nc-collection__chip" data-filter="' . self::e($key) . '" data-value="' . self::e($value) . '"'
-                . ' aria-label="' . self::e(str_replace('{label}', $text, $remove)) . '">' . self::e($text)
+                . ' aria-label="' . self::e($message !== null ? self::say($message, ['label' => $text]) : str_replace('{label}', $text, $remove)) . '">' . self::e($text)
                 . '<span class="nc-collection__chip-x" aria-hidden="true">×</span></button>';
         }
 
@@ -867,20 +1014,31 @@ final class CollectionView
      * Contenuto del bottone Applica: icona e testo. Con {count} il testo è quello del numero di risultati e il grezzo
      * va in data-template. Senza icona né {count} resta il solo testo.
      * @param array<string,mixed> $data
+     * @param array<string,mixed> $icons icona propria del pezzo nc/collection-apply (IconSlot::own), campo per campo
      */
-    private static function applyContent(array $data, string $key, CollectionConfig $config, CollectionPage $page): string
+    private static function applyContent(array $data, string $key, CollectionConfig $config, CollectionPage $page, array $icons = []): string
     {
-        $template = self::label($data, $key);
-        $svg = $config->applyIcon !== '' ? \Nucleo\Blocks\Core\IconRenderer::svg($config->applyIcon) : '';
-        $counted = str_contains($template, '{count}');
+        $message = self::message($data, $key);
+        $template = $message !== null ? MessageTemplate::forScript($message) : self::label($data, $key);
+        // Il pezzo nc/collection-apply (ruolo apply) sovrascrive solo i campi che imposta; il resto è quello del contenitore.
+        $own = $key === 'apply' && is_array($icons['apply'] ?? null) ? $icons['apply'] : [];
+        $name = $own['name'] ?? $config->applyIcon;
+        $end = in_array($own['position'] ?? $config->applyIconPosition, ['end', 'after'], true);
+        $only = $own['only'] ?? $config->applyIconOnly;
+        $svg = $name !== '' ? \Nucleo\Blocks\Core\IconRenderer::svg($name) : '';
+        // Con un messaggio il numero c'è se i segmenti hanno un segnaposto; senza, se il testo ha {count}.
+        $counted = $message !== null ? MessageTemplate::constant($message) === null : str_contains($template, '{count}');
+        $text = $message !== null ? self::say($message, ['count' => $page->total]) : str_replace('{count}', (string) $page->total, $template);
         if ($svg === '' && !$counted) {
-            return self::e($template);
+            return self::e($text);
         }
         $icon = $svg !== '' ? '<span class="nc-collection__apply-icon" aria-hidden="true">' . $svg . '</span>' : '';
         $templateAttr = $counted ? ' data-template="' . self::e($template) . '"' : '';
+        // Con only l'etichetta va ai lettori di schermo; senza SVG il testo resta visibile (il pulsante ha sempre un nome).
+        $labelClass = $only === true && $svg !== '' ? 'nc-collection__apply-label screen-reader-text' : 'nc-collection__apply-label';
+        $label = '<span class="' . $labelClass . '"' . $templateAttr . '>' . self::e($text) . '</span>';
 
-        return $icon . '<span class="nc-collection__apply-label"' . $templateAttr . '>'
-            . self::e(str_replace('{count}', (string) $page->total, $template)) . '</span>';
+        return $end ? $label . $icon : $icon . $label;
     }
 
     private static function pager(CollectionConfig $config, CollectionState $state, CollectionPage $page): string
@@ -933,7 +1091,7 @@ final class CollectionView
         return self::e('?' . http_build_query($state->query($config, $page)));
     }
 
-    private static function e(string $value): string
+    public static function e(string $value): string
     {
         return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }

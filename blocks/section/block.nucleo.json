@@ -46,5 +46,8 @@
     }
   },
   "renderer": "Nucleo\\Blocks\\Core\\SectionRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "inner": { "selector": " .nc-section__inner", "element": "div" }
+  }
 }

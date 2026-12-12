@@ -12,6 +12,7 @@ use Nucleo\Compiler\TokensPublisher;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Layout\LayoutPublisher;
 use Nucleo\Services;
+use Nucleo\Site\SiteCss;
 use Nucleo\Support\Filesystem;
 use RuntimeException;
 
@@ -104,6 +105,7 @@ final class StoreMaintenance
 
         try {
             TokensPublisher::publish();
+            SiteCss::publish();
             RulesPublisher::install();
             LayoutPublisher::republish();
             ModelRepository::publish();

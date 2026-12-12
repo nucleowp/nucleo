@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-section__inner {
   max-width: var(--nc-container-lg);
   margin-inline: auto;
@@ -8,4 +12,5 @@
 .nc-section__inner:has(> .nc-section) {
   max-width: none;
   padding-inline: 0;
+}
 }

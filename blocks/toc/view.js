@@ -1,5 +1,5 @@
 // Indice nc/toc: evidenzia la voce della sezione corrente mentre si scorre la pagina.
-// setup(doc, win) collega ogni .nc-toc della pagina; init li collega tutti.
+// setup(root, win) collega un .nc-toc; init li collega tutti.
 (function () {
   'use strict';
 
@@ -26,29 +26,39 @@
     return link;
   }
 
-  function setup(doc, win) {
-    const lists = [];
-    for (const toc of doc.querySelectorAll('.nc-toc')) {
-      const entries = [];
-      for (const link of toc.querySelectorAll('a[href^="#"]')) {
-        const target = doc.getElementById(link.getAttribute('href').slice(1));
-        if (target) entries.push({ link, item: itemOf(link, toc), target });
-      }
-      if (entries.length > 0) lists.push(entries);
-    }
-    if (lists.length === 0) return;
+  // Emette un evento sul root; false se un listener lo ha annullato.
+  function emit(root, name, detail, cancelable) {
+    return root.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable: !!cancelable, detail: detail || {} }));
+  }
 
-    const update = () => {
+  function setup(root, win) {
+    const doc = root.ownerDocument;
+    let entries = [];
+    let index = -1;
+
+    const collect = () => {
+      entries = [];
+      for (const link of root.querySelectorAll('a[href^="#"]')) {
+        const target = doc.getElementById(link.getAttribute('href').slice(1));
+        if (target) entries.push({ link, item: itemOf(link, root), target });
+      }
+    };
+
+    // notify: emette nc-toc:change solo se la voce corrente è cambiata.
+    const update = (notify) => {
       const atBottom = win.innerHeight + win.scrollY >= doc.documentElement.scrollHeight - 2;
-      for (const entries of lists) {
-        const tops = entries.map((e) => e.target.getBoundingClientRect().top);
-        const current = pickCurrent(tops, win.innerHeight, atBottom);
-        entries.forEach((e, i) => {
-          const on = i === current;
-          e.item.classList.toggle('is-current', on);
-          if (on) e.link.setAttribute('aria-current', 'true');
-          else e.link.removeAttribute('aria-current');
-        });
+      const tops = entries.map((e) => e.target.getBoundingClientRect().top);
+      const current = pickCurrent(tops, win.innerHeight, atBottom);
+      const previous = index;
+      index = current;
+      entries.forEach((e, i) => {
+        const on = i === current;
+        e.item.classList.toggle('is-current', on);
+        if (on) e.link.setAttribute('aria-current', 'true');
+        else e.link.removeAttribute('aria-current');
+      });
+      if (notify && current !== previous) {
+        emit(root, 'nc-toc:change', { index: current, id: current >= 0 ? entries[current].target.id : '' });
       }
     };
 
@@ -58,19 +68,38 @@
       if (frame) return;
       frame = win.requestAnimationFrame(() => {
         frame = 0;
-        update();
+        update(true);
       });
     };
 
-    win.addEventListener('scroll', schedule, { passive: true });
-    win.addEventListener('resize', schedule);
-    update();
+    // Ascoltatori di scroll e resize: aggiunti una sola volta, e solo se ci sono voci da evidenziare.
+    let listening = false;
+    const listen = () => {
+      if (listening || entries.length === 0) return;
+      listening = true;
+      win.addEventListener('scroll', schedule, { passive: true });
+      win.addEventListener('resize', schedule);
+    };
+
+    collect();
+    listen();
+    update(false);
+    root.ncToc = {
+      current: () => index,
+      refresh: () => {
+        collect();
+        listen();
+        update(true);
+      },
+    };
+    emit(root, 'nc-toc:ready', {}, false);
+    return root.ncToc;
   }
 
   const api = { pickCurrent, setup };
 
   function init() {
-    setup(document, window);
+    for (const root of document.querySelectorAll('.nc-toc')) setup(root, window);
   }
 
   if (typeof module !== 'undefined') module.exports = api;

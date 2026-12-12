@@ -11,9 +11,11 @@ use DateTimeZone;
 use Exception;
 use Nucleo\Bindings\BindSlot;
 use Nucleo\Blocks\DynamicRenderer;
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Messages\BlockMessages;
 
 final class CalendarRenderer implements Renderer, DynamicRenderer
 {
@@ -26,10 +28,12 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
     {
         $class = trim($ctx->classes($node));
         $services = $this->services($node);
-        $icon = self::text($node->settings['icon'] ?? null);
-        $iconEnd = ($node->settings['iconPosition'] ?? 'start') === 'end';
+        $link = IconSlot::resolve('nc/calendar', $node->settings, 'link');
+        $icon = self::text($link['name']);
+        $iconEnd = $link['position'] === 'end';
         $content = [];
         $binds = [];
+        $messages = BlockMessages::forNode($node);
         foreach (self::FIELDS as $key) {
             $value = self::text($node->content[$key] ?? null);
             $spec = $node->bind['content.' . $key] ?? null;
@@ -50,10 +54,11 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
                 'binds' => $binds,
                 'icon' => $icon,
                 'iconEnd' => $iconEnd,
+                'messages' => $messages,
             ], '');
         }
 
-        return $this->build($class, $services, $content, $icon, $iconEnd);
+        return $this->build($class, $services, $content, $icon, $iconEnd, $messages);
     }
 
     public function renderSlot(array $data): string
@@ -77,14 +82,18 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
             $content,
             is_string($data['icon'] ?? null) ? $data['icon'] : '',
             ($data['iconEnd'] ?? false) === true,
+            is_array($data['messages'] ?? null) ? $data['messages'] : [],
         );
     }
 
     /**
+     * I messages (google, outlook, icsLabel) danno i testi dei link quando il contenuto non ha un'etichetta.
+     *
      * @param list<string> $services
      * @param array<mixed> $content
+     * @param array<string,mixed> $messages
      */
-    private function build(string $class, array $services, array $content, string $icon, bool $iconEnd): string
+    private function build(string $class, array $services, array $content, string $icon, bool $iconEnd, array $messages): string
     {
         $tz = wp_timezone();
         $title = self::text($content['title'] ?? null);
@@ -109,9 +118,9 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
         $links = '';
         foreach ($services as $service) {
             $links .= match ($service) {
-                'google' => $this->webLink('google', self::label($content, 'googleLabel', __('Google Calendar', 'nucleo')), $this->googleUrl($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
-                'outlook' => $this->webLink('outlook', self::label($content, 'outlookLabel', __('Outlook', 'nucleo')), $this->outlookUrl($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
-                default => $this->icsLink($title, self::label($content, 'icsLabel', __('Apple Calendar (.ics)', 'nucleo')), self::ics($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
+                'google' => $this->webLink('google', self::serviceLabel($content, $messages, 'googleLabel', 'google', __('Google Calendar', 'nucleo')), $this->googleUrl($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
+                'outlook' => $this->webLink('outlook', self::serviceLabel($content, $messages, 'outlookLabel', 'outlook', __('Outlook', 'nucleo')), $this->outlookUrl($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
+                default => $this->icsLink($title, self::serviceLabel($content, $messages, 'icsLabel', 'ics', __('Apple Calendar (.ics)', 'nucleo')), self::ics($title, $details, $location, $startAt, $endAt, $allDay), $iconHtml, $iconEnd),
             };
         }
 
@@ -149,9 +158,7 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
     /** Span decorativo con lo svg dell'icona; vuoto se il nome non è un'icona nota. */
     private static function iconSpan(string $name): string
     {
-        $svg = $name !== '' ? IconRenderer::svg($name) : '';
-
-        return $svg !== '' ? '<span class="nc-calendar__icon" aria-hidden="true">' . $svg . '</span>' : '';
+        return IconSlot::span($name, 'nc-calendar__icon');
     }
 
     /** Testo del link con l'icona prima o dopo; senza icona resta il solo testo. */
@@ -285,6 +292,22 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
     private static function utc(DateTimeImmutable $at, string $format): string
     {
         return $at->setTimezone(new DateTimeZone('UTC'))->format($format);
+    }
+
+    /**
+     * Testo di un servizio: content.messages.<chiave> vince sull'etichetta in content (alias), che vince sul sito.
+     * L'alias resta letto da content come prima, così un'etichetta legata a un campo si risolve alla resa.
+     * @param array<string,mixed> $content
+     * @param array<string,mixed> $messages
+     */
+    private static function serviceLabel(array $content, array $messages, string $alias, string $key, string $default): string
+    {
+        $own = is_array($content['messages'] ?? null) ? self::text($content['messages'][$key] ?? null) : '';
+        if ($own !== '') {
+            return self::text(BlockMessages::pick($messages, $key) ?? $own);
+        }
+
+        return self::label($content, $alias, BlockMessages::pick($messages, $key) ?? $default);
     }
 
     /** @param array<mixed> $content */

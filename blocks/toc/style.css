@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-toc {
   display: flex;
   flex-direction: column;
@@ -10,4 +14,5 @@
 
 .nc-toc-h4 {
   padding-left: 2em;
+}
 }

@@ -13,6 +13,7 @@ use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Content\FieldValues;
+use Nucleo\Messages\BlockMessages;
 use Nucleo\Runtime\CardRenderer;
 use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Collection\CollectionView;
@@ -41,6 +42,8 @@ use Nucleo\Runtime\Viewer;
 final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
 {
     private const DEFAULT_PER_PAGE = 6;
+    /** Tetto di perPage fissato nel codice: il valore del sito (policy query.perPage) si applica alla compilazione. */
+    private const PER_PAGE_CEILING = 100;
     /** Prefisso di relatedTo che punta al campo relation del post corrente. */
     private const FIELD_PREFIX = 'field:';
     /** Figlio opzionale del caso vuoto, con stile proprio. */
@@ -57,22 +60,33 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
     public function render(Node $node, RenderContext $ctx): string
     {
         $class = esc_attr(trim($ctx->classes($node)));
-        $empty = $this->str($node->settings['empty'] ?? null, __('No content', 'nucleo'));
+        $messages = BlockMessages::forNode($node);
+        $empty = BlockMessages::pick($messages, 'empty') ?? $this->str($node->settings['empty'] ?? null, __('No content', 'nucleo'));
+        // Il tetto del sito si legge qui, alla compilazione: lo slot riceve perPage già ricondotto e a ogni richiesta
+        // non si carica il registro delle politiche (P1).
+        $settings = $node->settings;
+        $perPage = is_int($settings['perPage'] ?? null) ? $settings['perPage'] : self::DEFAULT_PER_PAGE;
+        $settings['perPage'] = max(1, min(\Nucleo\Policy\Policies::get('query.perPage'), $perPage));
 
-        $where = $this->oldWhere($node->settings);
-        $reads = $this->exprReads($node->settings);
-        if ($this->relationOf($node->settings) !== '' || Where::usesToday($where) || $reads['today'] || $reads['now'] || $this->usesUser($node->settings) || $this->groupOf($node->settings) !== null) {
-            return $ctx->slot('nc/query', [
+        $where = $this->oldWhere($settings);
+        $reads = $this->exprReads($settings);
+        if ($this->relationOf($settings) !== '' || Where::usesToday($where) || $reads['today'] || $reads['now'] || $this->usesUser($settings) || $this->groupOf($settings) !== null) {
+            $slotData = [
                 'node' => $node->id,
                 'class' => trim($ctx->classes($node)),
                 'empty' => $this->emptyData($node, $ctx, $empty),
-                'query' => $node->settings,
+                'query' => $settings,
                 'template' => $this->template($node, $ctx),
                 'labels' => $this->groupLabels($node),
-            ], '');
+            ];
+            if ($messages !== []) {
+                $slotData['messages'] = $messages;
+            }
+
+            return $ctx->slot('nc/query', $slotData, '');
         }
 
-        $posts = $this->posts($node->settings);
+        $posts = $this->posts($settings);
         if ($posts === []) {
             return $this->emptyHtml($node, $ctx, $empty);
         }
@@ -99,6 +113,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $template = is_array($data['template'] ?? null) ? $data['template'] : null;
         $node = $this->str($data['node'] ?? null, '');
         $labels = is_array($data['labels'] ?? null) ? $data['labels'] : [];
+        $messages = is_array($data['messages'] ?? null) ? $data['messages'] : [];
 
         // Elenco dell'utente collegato: la pagina non va nella cache di pagina condivisa.
         if ($this->usesUser($query) && Viewer::loggedIn() && !defined('DONOTCACHEPAGE')) {
@@ -111,7 +126,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         $postId = $current !== null ? $current->ID : 0;
         // Anteprima con un punto di vista simulato: niente cache, la voce non deve arrivare ai visitatori veri.
         if (($postId === 0 && !wp_using_ext_object_cache()) || Viewer::simulated()) {
-            return $this->slotHtml($query, null, $node, $template, $class, $emptyHtml, $labels);
+            return $this->slotHtml($query, null, $node, $template, $class, $emptyHtml, $labels, $messages);
         }
 
         $key = Slots::document() . ':' . $node;
@@ -124,17 +139,24 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         }
         // La lingua entra nella firma: l'HTML contiene date ed etichette tradotte.
         // Con l'elenco dell'utente collegato entra il suo ID: la cache non passa da un utente all'altro.
-        // Le etichette dei gruppi entrano nella firma: cambiano l'HTML.
+        // Le etichette dei gruppi entrano nella firma: cambiano l'HTML. I messaggi entrano solo se ce ne sono.
+        $signed = [$query, $template, $class, $empty, $labels];
+        if ($messages !== []) {
+            $signed[] = $messages;
+        }
+        $signed[] = determine_locale();
+        $signed[] = $clock;
+        $signed[] = $this->usesUser($query) ? get_current_user_id() : 0;
         $stamp = [
             'v' => ContentVersion::get(),
-            't' => md5((string) wp_json_encode([$query, $template, $class, $empty, $labels, determine_locale(), $clock, $this->usesUser($query) ? get_current_user_id() : 0])),
+            't' => md5((string) wp_json_encode($signed)),
         ];
         $cached = $this->cacheGet($postId, $key);
         if ($cached !== null && ($cached['v'] ?? null) === $stamp['v'] && ($cached['t'] ?? null) === $stamp['t'] && is_string($cached['html'] ?? null)) {
             return $cached['html'];
         }
 
-        $html = $this->slotHtml($query, $current, $node, $template, $class, $emptyHtml, $labels);
+        $html = $this->slotHtml($query, $current, $node, $template, $class, $emptyHtml, $labels, $messages);
         $this->cacheSet($postId, $key, $stamp + ['html' => $html]);
 
         return $html;
@@ -146,15 +168,16 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
      * @param array<string,mixed> $query
      * @param array<string,mixed>|null $template
      * @param array<string,mixed> $labels
+     * @param array<string,mixed> $messages messaggi compilati del nodo
      */
-    private function slotHtml(array $query, ?WP_Post $current, string $node, ?array $template, string $class, string $empty, array $labels): string
+    private function slotHtml(array $query, ?WP_Post $current, string $node, ?array $template, string $class, string $empty, array $labels, array $messages): string
     {
         $spec = $this->groupOf($query);
         if ($spec === null) {
             return $this->relatedHtml($this->slotPosts($query, $current), $template, $class, $empty);
         }
 
-        return $this->groupedHtml($query, $spec, $node, $template, $class, $empty, $labels);
+        return $this->groupedHtml($query, $spec, $node, $template, $class, $empty, $labels, $messages);
     }
 
     /**
@@ -164,8 +187,9 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
      * @param array<string,mixed> $query
      * @param array<string,mixed>|null $template
      * @param array<string,mixed> $labels
+     * @param array<string,mixed> $messages messaggi compilati del nodo: groupCount e groupMissing
      */
-    private function groupedHtml(array $query, GroupSpec $spec, string $node, ?array $template, string $class, string $empty, array $labels): string
+    private function groupedHtml(array $query, GroupSpec $spec, string $node, ?array $template, string $class, string $empty, array $labels, array $messages): string
     {
         $postType = sanitize_key($this->str($query['postType'] ?? null, 'post'));
         // Con i gruppi l'ordine lo dà lo spec: orderBy non si applica.
@@ -206,9 +230,9 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
                 continue;
             }
             if ($group['value'] === '') {
-                $group['label'] = $missingLabel;
+                $group['label'] = BlockMessages::pick($messages, 'groupMissing') ?? $missingLabel;
             }
-            $countText = $spec->counts ? CollectionView::fill($countLabel, $group['count']) : '';
+            $countText = $spec->counts ? (BlockMessages::pick($messages, 'groupCount', ['count' => $group['count']]) ?? CollectionView::fill($countLabel, $group['count'])) : '';
             $sections .= GroupView::section('nc-query', $node, $spec, $group, $cards, $countText);
         }
         if ($sections === '') {
@@ -233,7 +257,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         return GroupSpec::fromSettings(
             $settings['group'] ?? null,
             sanitize_key($this->str($settings['postType'] ?? null, 'post')),
-            max(1, min(24, $perPage)),
+            max(1, min(self::PER_PAGE_CEILING, $perPage)),
             24,
         );
     }
@@ -524,7 +548,7 @@ final class QueryRenderer implements Renderer, NodeValidator, DynamicRenderer
         if (!is_int($perPage)) {
             $perPage = self::DEFAULT_PER_PAGE;
         }
-        $perPage = max(1, min(24, $perPage));
+        $perPage = max(1, min(self::PER_PAGE_CEILING, $perPage));
 
         $fields = $this->fieldIndex($postType);
         $requested = $this->str($settings['orderby'] ?? null, 'date');

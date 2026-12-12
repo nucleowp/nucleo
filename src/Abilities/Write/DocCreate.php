@@ -104,20 +104,24 @@ final class DocCreate implements AbilityDefinition
             return new \WP_Error('invalid_input', __('Invalid slug: use lowercase letters, digits and hyphens, for example "about-us".', 'nucleo'));
         }
 
-        $result = Services::documents()->create($document, new SaveOptions(
+        $options = new SaveOptions(
             publish: $publish,
             dryRun: $dryRun,
             acknowledge: $acknowledge,
             title: $title,
             postType: $postType,
             slug: $slug ?? '',
-        ));
-        $summary = $result->ok ? ($dryRun ? 'dry-run' : ($publish ? 'publish' : 'draft')) : ($result->error['code'] ?? 'error');
-        AuditLog::record('doc-create', $result->postId, $result->ok, $summary);
+        );
+        $result = Services::documents()->create($document, $options);
+        // Il dry-run non lascia tracce: nessuna riga di audit, come nessuna scrittura.
+        if (!$dryRun) {
+            AuditLog::record('doc-create', $result->postId, $result->ok, $result->ok ? ($publish ? 'publish' : 'draft') : ($result->error['code'] ?? 'error'));
+        }
 
         $out = $result->toArray();
-        if ($result->ok && !$dryRun && $result->postId > 0) {
-            $out['slug'] = (string) get_post_field('post_name', $result->postId);
+        if ($result->ok && ($dryRun || $result->postId > 0)) {
+            // Il dry-run riporta lo slug che il salvataggio assegnerebbe, calcolato allo stesso modo, e lo stesso avviso.
+            $out['slug'] = $dryRun ? Services::documents()->newSlug($options) : (string) get_post_field('post_name', $result->postId);
             // Slug già usato: WordPress aggiunge un suffisso. L'agente lo deve sapere per i link e i file locali.
             if ($slug !== null && $out['slug'] !== $slug) {
                 /* translators: 1: requested slug, 2: slug assigned by WordPress. */
@@ -190,7 +194,9 @@ final class DocCreate implements AbilityDefinition
         }
 
         $result = Services::documents()->start($postId, $document, new SaveOptions(dryRun: $dryRun, acknowledge: $acknowledge));
-        AuditLog::record('doc-create', $result->postId, $result->ok, $result->ok ? ($dryRun ? 'dry-run' : 'attach') : ($result->error['code'] ?? 'error'));
+        if (!$dryRun) {
+            AuditLog::record('doc-create', $result->postId, $result->ok, $result->ok ? 'attach' : ($result->error['code'] ?? 'error'));
+        }
 
         return $result->toArray();
     }

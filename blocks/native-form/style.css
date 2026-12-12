@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 /* Modulo nativo nc/native-form. Senza script il modulo è un form unico: i passaggi si nascondono solo con .is-enhanced. */
 
 /* Azzera le variabili ereditate da un blocco esterno; :where lascia vincere la classe del nodo. */
@@ -87,7 +91,7 @@
 }
 
 .nc-native-form.is-enhanced .nc-native-form__step[hidden] {
-	display: none;
+	display: none !important;
 }
 
 /* Con groupNumbering il form conta i gruppi di campi e la legend di ciascuno mostra la lettera o la cifra. */
@@ -515,7 +519,7 @@
 }
 
 .nc-native-form--inline .nc-native-form__step[hidden] {
-	display: none;
+	display: none !important;
 }
 
 .nc-native-form--inline .nc-native-form__step,
@@ -659,4 +663,5 @@
 .nc-native-form .nc-native-form__resend:disabled {
 	color: var(--nc-color-muted, inherit);
 	text-decoration: none;
+}
 }

@@ -13,7 +13,9 @@ use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\Components;
+use Nucleo\Messages\BlockMessages;
 use Nucleo\Runtime\Collection\CollectionConfig;
+use Nucleo\Runtime\Collection\CollectionPart;
 use Nucleo\Runtime\Collection\CollectionQuery;
 use Nucleo\Runtime\Collection\GroupSpec;
 use Nucleo\Runtime\Collection\CollectionState;
@@ -35,6 +37,8 @@ final class CollectionRenderer implements Renderer, NodeValidator
     private const HEADER = 'nc/collection-header';
     private const COUNT = 'nc/collection-count';
     private const RESET = 'nc/collection-reset';
+    private const FILTER = 'nc/collection-filter';
+    private const COLLECTION = 'nc/collection';
     private const PICK_UI = ['pills', 'select', 'checkboxes', 'dropdown'];
     private const SORT_TYPES = ['number', 'date', 'text', 'select'];
     private const PICK_TYPES = ['select', 'boolean'];
@@ -89,17 +93,24 @@ final class CollectionRenderer implements Renderer, NodeValidator
         foreach (self::LABELS as $key => $field) {
             $labels[$key] = $this->str($node->content[$field] ?? null, '');
         }
+        // Messaggi (docs/contracts/messages.md): content.messages, alias e messaggi del sito, compilati qui;
+        // i predefiniti restano in CollectionView, tradotti a ogni richiesta.
+        $manifest = BlockMessages::manifest('nc/collection');
+        $messages = $manifest !== null ? BlockMessages::compiled($manifest, $node->content) : [];
 
         $countNode = $this->child($node, self::COUNT);
         $count = null;
+        $countBinds = [];
         $countClass = '';
         $zero = '';
         $hideZero = false;
         $countDisplay = 'visible';
         if ($countNode !== null) {
-            $count = ['text' => $this->str($countNode->content['text'] ?? null, ''), 'one' => $this->str($countNode->content['one'] ?? null, '')];
+            $texts = CollectionPartRenderer::countTexts($countNode, $ctx);
+            $count = $texts['count'];
+            $countBinds = $texts['countBinds'] ?? [];
             $countClass = $ctx->classes($countNode);
-            $zero = $this->str($countNode->content['zero'] ?? null, '');
+            $zero = $texts['zero'];
             $hideZero = ($countNode->settings['hideZero'] ?? null) === true;
             $display = $countNode->settings['display'] ?? null;
             $countDisplay = in_array($display, ['visible', 'screen-reader', 'none'], true) ? $display : 'visible';
@@ -114,6 +125,9 @@ final class CollectionRenderer implements Renderer, NodeValidator
             $classes,
             static fn (string $c): bool => $c !== '' && $c !== 'nc-collection',
         )));
+
+        // Composta (ADR-017): un figlio che non è fisso né conteggio o reset; le parti sono in layout e parts.
+        $composed = array_filter($node->children, static fn (Node $child): bool => self::composedChild($child->type)) !== [];
 
         $data = [
             'node' => $node->id,
@@ -134,6 +148,24 @@ final class CollectionRenderer implements Renderer, NodeValidator
             'labels' => $labels,
             'class' => $class,
         ];
+        if ($messages !== []) {
+            $data['messages'] = $messages;
+        }
+        if ($countBinds !== []) {
+            $data['countBinds'] = $countBinds;
+        }
+        if ($composed) {
+            // Il layout sono i figli non fissi, già resi come template; le parti sono i dati per id.
+            unset($data['count'], $data['countBinds'], $data['reset'], $data['countClass'], $data['resetClass']);
+            $layout = [];
+            foreach ($node->children as $child) {
+                if (!in_array($child->type, CollectionPart::FIXED_TYPES, true)) {
+                    $layout[] = $ctx->template($child);
+                }
+            }
+            $data['layout'] = $layout;
+            $data['parts'] = $this->partsData($node, $ctx);
+        }
 
         $state = CollectionState::fromRequest($config, []);
         $fallback = CollectionView::render($data, $config, $state, CollectionQuery::page($config, $state, $template), 0);
@@ -260,7 +292,168 @@ final class CollectionRenderer implements Renderer, NodeValidator
             );
         }
 
+        $composed = array_filter($children, static fn (mixed $child): bool => is_array($child) && self::composedChild($child['type'] ?? null)) !== [];
+        if ($composed) {
+            $errors = array_merge($errors, $this->composedErrors($settings, $children, $path));
+        }
+
         return array_merge($errors, $this->childErrors($children, $path, $source === 'terms'));
+    }
+
+    /**
+     * Figlio che rende la collection composta: non è scheda, vuoto, intestazione, conteggio o reset (ADR-017).
+     */
+    private static function composedChild(mixed $type): bool
+    {
+        return is_string($type) && !in_array($type, [...CollectionPart::FIXED_TYPES, self::COUNT, self::RESET], true);
+    }
+
+    /**
+     * Parti per id di una collection composta: ogni discendente dei figli del layout con un tipo di parte e senza
+     * settings.target; non si entra in un nc/collection annidato.
+     * @return array<string,array<string,mixed>>
+     */
+    private function partsData(Node $node, RenderContext $ctx): array
+    {
+        $parts = [];
+        foreach ($node->children as $child) {
+            if (!in_array($child->type, CollectionPart::FIXED_TYPES, true)) {
+                $this->collectParts($child, $ctx, $parts);
+            }
+        }
+
+        return $parts;
+    }
+
+    /** @param array<string,array<string,mixed>> $parts */
+    private function collectParts(Node $node, RenderContext $ctx, array &$parts): void
+    {
+        if ($node->type === self::COLLECTION) {
+            return;
+        }
+        if (array_key_exists($node->type, CollectionPart::TYPES) && !self::hasTarget($node->settings)) {
+            $parts[$node->id] = CollectionPartRenderer::data($node, $ctx);
+        }
+        foreach ($node->children as $child) {
+            $this->collectParts($child, $ctx, $parts);
+        }
+    }
+
+    /**
+     * Errori della collection composta: impostazioni del layout, filtri con drawerUi, parti senza filtro o doppie.
+     * @param array<mixed> $settings
+     * @param list<mixed> $children
+     * @return list<ValidationError>
+     */
+    private function composedErrors(array $settings, array $children, string $path): array
+    {
+        $errors = [];
+        foreach (CollectionPart::LAYOUT_SETTINGS as $key) {
+            $value = $settings[$key] ?? null;
+            if ($value !== null && $value !== (CollectionPart::LAYOUT_DEFAULTS[$key] ?? null)) {
+                $errors[] = $this->error(
+                    "$path/settings/$key",
+                    __('a composed collection takes its layout from its parts, not from this setting', 'nucleo'),
+                    $settings[$key],
+                    __('remove the setting, and place the parts in the layout', 'nucleo'),
+                    'layout_setting_composed',
+                );
+            }
+        }
+        $keys = [];
+        foreach (self::items($settings['filters'] ?? null) as $i => $filter) {
+            if (!is_array($filter)) {
+                continue;
+            }
+            if (!in_array($filter['drawerUi'] ?? null, [null, 'list'], true)) {
+                $errors[] = $this->error(
+                    "$path/settings/filters/$i/drawerUi",
+                    __('a composed collection takes its drawer from its parts, not from this setting', 'nucleo'),
+                    $filter['drawerUi'],
+                    __('remove drawerUi, and place the filter part in the drawer', 'nucleo'),
+                    'layout_setting_composed',
+                );
+            }
+            if (is_string($filter['key'] ?? null)) {
+                $keys[] = $filter['key'];
+            }
+        }
+
+        $seen = [];
+        foreach (self::partNodes($children, "$path/children") as [$part, $partPath]) {
+            $partSettings = is_array($part['settings'] ?? null) ? $part['settings'] : [];
+            if ($part['type'] === self::FILTER) {
+                $key = is_string($partSettings['key'] ?? null) ? $partSettings['key'] : '';
+                if (!in_array($key, $keys, true)) {
+                    $errors[] = $this->error(
+                        "$partPath/settings/key",
+                        __('filter part for a key not in the filters of the collection', 'nucleo'),
+                        $key,
+                        __('add the filter to settings.filters, or remove the part', 'nucleo'),
+                        'unknown_filter_part',
+                    );
+                }
+                $identity = "filter:$key";
+            } else {
+                $identity = (string) $part['type'];
+            }
+            if (isset($seen[$identity])) {
+                $errors[] = $this->error(
+                    $partPath,
+                    __('a part appears twice in the collection', 'nucleo'),
+                    $part['type'],
+                    __('keep one part of each type, and one filter part per key', 'nucleo'),
+                    'duplicate_part',
+                );
+            }
+            $seen[$identity] = true;
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Parti di una collection composta (vedi partsData), come nodi grezzi con il loro percorso.
+     * @param list<mixed> $children
+     * @return list<array{0: array<mixed>, 1: string}>
+     */
+    private static function partNodes(array $children, string $path): array
+    {
+        $found = [];
+        foreach ($children as $i => $child) {
+            if (is_array($child) && !in_array($child['type'] ?? null, CollectionPart::FIXED_TYPES, true)) {
+                self::collectPartNodes($child, "$path/$i", $found);
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * @param array<mixed> $node
+     * @param list<array{0: array<mixed>, 1: string}> $found
+     */
+    private static function collectPartNodes(array $node, string $path, array &$found): void
+    {
+        $type = $node['type'] ?? null;
+        if ($type === self::COLLECTION) {
+            return;
+        }
+        $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
+        if (is_string($type) && array_key_exists($type, CollectionPart::TYPES) && !self::hasTarget($settings)) {
+            $found[] = [$node, $path];
+        }
+        foreach (is_array($node['children'] ?? null) ? array_values($node['children']) : [] as $i => $child) {
+            if (is_array($child)) {
+                self::collectPartNodes($child, "$path/children/$i", $found);
+            }
+        }
+    }
+
+    /** @param array<mixed> $settings */
+    private static function hasTarget(array $settings): bool
+    {
+        return is_string($settings['target'] ?? null) && trim($settings['target']) !== '';
     }
 
     /**

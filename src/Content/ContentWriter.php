@@ -261,6 +261,11 @@ final class ContentWriter
                 // Dry-run: un'immagine di media/ già in libreria vale come nel push vero.
                 $thumbnail = $attachment;
             }
+            // Stessa condizione di set_post_thumbnail(): un allegato senza immagine (un PDF senza anteprima) non si
+            // salva. Si controlla prima di scrivere, così il dry-run dà lo stesso errore del salvataggio vero.
+            if (is_int($thumbnail) && wp_get_attachment_image($thumbnail, 'thumbnail') === '') {
+                self::fail($errors, 'error', '/featuredImage', __('The featured image could not be saved.', 'nucleo'));
+            }
         }
 
         $terms = [];

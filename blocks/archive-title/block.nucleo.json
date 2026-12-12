@@ -25,5 +25,6 @@
     "heading": { "levelFrom": "settings.level" }
   },
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\ArchiveTitleRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\ArchiveTitleRenderer",
+  "anatomy": {}
 }

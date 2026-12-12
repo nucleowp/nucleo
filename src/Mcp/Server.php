@@ -6,6 +6,7 @@ namespace Nucleo\Mcp;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Docs\Reference;
 use Nucleo\OAuth\CurrentToken;
 use Nucleo\OAuth\Scopes;
 
@@ -19,7 +20,7 @@ final class Server
 
     private const ABILITY_PREFIX = 'nucleo/';
 
-    private const INSTRUCTIONS = 'Before writing, call nucleo-guide and follow the phases in order. It reads the state of the site and returns the rules, the tools and the exit conditions of the current phase. nucleo-site-describe describes the site, the design tokens and the document constraints. Pages, posts, layouts and sections built with Nucleo blocks go through nucleo-doc-*; title, fields, terms and items without a Nucleo document go through nucleo-content-*. Everything goes through Nucleo: no mu-plugins, no code in functions.php or in the theme, no CSS or scripts in wp_head. When Nucleo cannot do something, tell the user it is a Nucleo gap; site PHP goes only in a component (nucleo component new), with the user\'s consent.';
+    private const INSTRUCTIONS = 'Before writing, call nucleo-guide and follow the phases in order. It reads the state of the site and returns the rules, the tools and the exit conditions of the current phase. nucleo-site-describe describes the site, the design tokens and the document constraints. Pages, posts, layouts and sections built with Nucleo blocks go through nucleo-doc-*; title, fields, terms and items without a Nucleo document go through nucleo-content-*. Everything goes through Nucleo: no mu-plugins, no code in functions.php or in the theme, no CSS or scripts in wp_head. When the design asks for more than the presets of the blocks, climb the levels in order and stop at the first that covers the case: ' . Reference::LEVELS . '. Every level before components is a normal way, not a gap: rule R4.6 of nucleo-guide explains each one. A Nucleo gap is only what no level covers, or a bug: tell the user and report it with nucleo-gap-report. Site PHP goes only in a component (nucleo component new), the last level, with the user\'s consent.';
 
     /**
      * Decodifica un messaggio JSON grezzo (una riga STDIO o il corpo HTTP) e risponde.

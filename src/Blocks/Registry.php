@@ -8,13 +8,15 @@ defined('ABSPATH') || exit;
 
 use InvalidArgumentException;
 use JsonException;
+use Nucleo\Messages\BlockMessages;
+use Nucleo\Messages\MessageTemplate;
 use RuntimeException;
 
 /** Registry of blocks: reads block.nucleo.json manifests and keeps one renderer per block type. */
 final class Registry
 {
     private const NAME_PATTERN = '/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/D';
-    private const STRATEGIES = ['eager', 'visible', 'interaction', 'idle'];
+    public const STRATEGIES = ['eager', 'visible', 'interaction', 'idle'];
 
     /** @var array<string,Manifest> */
     private array $manifests = [];
@@ -72,6 +74,32 @@ final class Registry
     public const BASE_STYLE = ['size', 'spacing', 'typography', 'color', 'border', 'motion'];
 
     /**
+     * Ruoli dell'anatomia con i soli campi noti; un ruolo senza selettore si scarta (la forma la controlla il test dei manifest).
+     *
+     * @param array<array-key,mixed> $raw
+     * @return array<string,array{selector:string,element:string,states?:list<string>,script?:bool}>
+     */
+    private static function anatomy(array $raw): array
+    {
+        $out = [];
+        foreach ($raw as $name => $role) {
+            if (!is_array($role) || !is_string($role['selector'] ?? null)) {
+                continue;
+            }
+            $entry = ['selector' => $role['selector'], 'element' => is_string($role['element'] ?? null) ? $role['element'] : ''];
+            if (is_array($role['states'] ?? null)) {
+                $entry['states'] = array_values(array_filter($role['states'], 'is_string'));
+            }
+            if (is_bool($role['script'] ?? null)) {
+                $entry['script'] = $role['script'];
+            }
+            $out[(string) $name] = $entry;
+        }
+
+        return $out;
+    }
+
+    /**
      * supports.style con i gruppi di base aggiunti in coda, tranne quelli di supports.styleExclude.
      * @param array<string,mixed> $supports
      * @return array<string,mixed>
@@ -92,6 +120,19 @@ final class Registry
         foreach ($this->all() as $manifest) {
             if ($manifest->parts !== []) {
                 $out[$manifest->name] = $manifest->parts;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string,array<string,string>> tipo di blocco → ruolo dell'anatomia → selettore dentro il nodo */
+    public function roleSelectors(): array
+    {
+        $out = [];
+        foreach ($this->all() as $manifest) {
+            if ($manifest->anatomy !== []) {
+                $out[$manifest->name] = array_map(static fn (array $role): string => $role['selector'], $manifest->anatomy);
             }
         }
 
@@ -206,6 +247,12 @@ final class Registry
             throw new InvalidArgumentException(sprintf(/* translators: %s: file path */ __('Field "parents" is invalid in %s', 'nucleo'), $file));
         }
 
+        $ancestor = $data['ancestor'] ?? null;
+        if ($ancestor !== null && !$this->isNameList($ancestor)) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+            throw new InvalidArgumentException(sprintf(/* translators: %s: file path */ __('Field "ancestor" is invalid in %s', 'nucleo'), $file));
+        }
+
         $assets = $this->arrayField($data, 'assets', $file);
         foreach (['style', 'script'] as $key) {
             if (isset($assets[$key]) && !is_string($assets[$key])) {
@@ -221,6 +268,13 @@ final class Registry
         }
         $assets['strategy'] = $strategy;
 
+        $messages = self::messages($this->arrayField($data, 'messages', $file), $file);
+        $content = $this->arrayField($data, 'content', $file);
+        if ($messages !== []) {
+            // content.messages: testi del nodo per chiave (docs/contracts/messages.md), traducibili come gli altri testi.
+            $content['messages'] = ['type' => 'object', 'translatable' => true, 'description' => 'Texts of the block messages by key: see messages in catalog-get.'];
+        }
+
         return new Manifest(
             name: $name,
             version: $version,
@@ -229,7 +283,7 @@ final class Registry
             category: $this->stringField($data, 'category', 'general', $file),
             description: $this->stringField($data, 'description', '', $file),
             aiHints: $this->stringField($data, 'aiHints', '', $file),
-            content: $this->arrayField($data, 'content', $file),
+            content: $content,
             settings: $this->arrayField($data, 'settings', $file),
             supports: self::withBaseStyle($this->arrayField($data, 'supports', $file)),
             children: $children,
@@ -239,7 +293,92 @@ final class Registry
             renderer: $this->stringField($data, 'renderer', '', $file),
             deps: $this->depsField($data, $file),
             parts: array_filter($this->arrayField($data, 'parts', $file), 'is_string'),
+            anatomy: self::anatomy($this->arrayField($data, 'anatomy', $file)),
+            events: array_values(array_filter($this->arrayField($data, 'events', $file), 'is_array')),
+            api: array_values(array_filter($this->arrayField($data, 'api', $file), 'is_array')),
+            messages: $messages,
+            ancestor: $ancestor,
+            icons: self::icons($this->arrayField($data, 'anatomy', $file), $this->arrayField($data, 'settings', $file), $file),
         );
+    }
+
+    /**
+     * Slot icon dichiarati nell'anatomia (piano 3.4): forma, posizioni del vocabolario di IconSlot::POSITIONS,
+     * default dentro le posizioni, preset che nominano impostazioni del manifest.
+     * @param array<array-key,mixed> $anatomy
+     * @param array<array-key,mixed> $settings
+     * @return array<string,array{positions:list<string>,only:bool,default:array{name?:string,position?:string,only?:bool},preset:array{name?:string,position?:string,only?:string}}>
+     */
+    private static function icons(array $anatomy, array $settings, string $file): array
+    {
+        $out = [];
+        foreach ($anatomy as $role => $spec) {
+            if (!is_array($spec) || !array_key_exists('icon', $spec)) {
+                continue;
+            }
+            $icon = $spec['icon'];
+            $positions = is_array($icon) ? ($icon['positions'] ?? []) : null;
+            $default = is_array($icon) ? ($icon['default'] ?? []) : null;
+            $preset = is_array($icon) ? ($icon['preset'] ?? []) : null;
+            $only = is_array($icon) ? ($icon['only'] ?? false) : null;
+            $valid = is_array($icon) && array_diff(array_keys($icon), ['positions', 'only', 'default', 'preset']) === []
+                && is_array($positions) && array_is_list($positions) && array_diff($positions, IconSlot::POSITIONS) === []
+                && is_bool($only) && is_array($default) && is_array($preset)
+                && array_diff(array_keys($default), ['name', 'position', 'only']) === []
+                && array_diff(array_keys($preset), ['name', 'position', 'only']) === []
+                && (!isset($default['name']) || is_string($default['name']))
+                && (!isset($default['position']) || in_array($default['position'], $positions, true))
+                && (!isset($default['only']) || ($only && is_bool($default['only'])))
+                && (!isset($preset['position']) || $positions !== [])
+                && (!isset($preset['only']) || $only);
+            foreach (is_array($preset) ? $preset : [] as $setting) {
+                $valid = $valid && is_string($setting) && is_array($settings[$setting] ?? null);
+            }
+            if (!$valid || !is_array($positions) || !is_array($default) || !is_array($preset)) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                throw new InvalidArgumentException(sprintf(/* translators: 1: anatomy role, 2: file path */ __('anatomy.%1$s.icon is invalid in %2$s', 'nucleo'), (string) $role, $file));
+            }
+            /** @var array{name?:string,position?:string,only?:bool} $default */
+            /** @var array{name?:string,position?:string,only?:string} $preset */
+            $out[(string) $role] = ['positions' => array_values(array_map('strval', $positions)), 'only' => $only === true, 'default' => $default, 'preset' => $preset];
+        }
+
+        return $out;
+    }
+
+    /**
+     * messages del manifest (docs/contracts/messages.md): chiave, default, where e tipi dei segnaposto controllati.
+     * @param array<mixed> $raw
+     * @return array<string,array{default:string,placeholders:array<string,string>,where:string,alias?:string,legacy?:string,live?:bool,syntax?:string}>
+     */
+    private static function messages(array $raw, string $file): array
+    {
+        $out = [];
+        foreach ($raw as $key => $spec) {
+            $placeholders = is_array($spec) ? ($spec['placeholders'] ?? []) : null;
+            $valid = is_string($key) && preg_match(BlockMessages::KEY_RE, $key) === 1 && is_array($spec)
+                && is_string($spec['default'] ?? null) && is_string($spec['where'] ?? null) && is_array($placeholders);
+            foreach (is_array($placeholders) ? $placeholders : [] as $name => $type) {
+                $valid = $valid && is_string($name) && preg_match(BlockMessages::KEY_RE, $name) === 1
+                    && in_array($type, MessageTemplate::TYPES, true);
+            }
+            if (!$valid || !is_string($key) || !is_array($spec) || !is_array($placeholders)) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                throw new InvalidArgumentException(sprintf(/* translators: 1: message key, 2: file path */ __('messages.%1$s is invalid in %2$s', 'nucleo'), (string) $key, $file));
+            }
+            $entry = ['default' => (string) $spec['default'], 'placeholders' => $placeholders, 'where' => (string) $spec['where']];
+            foreach (['alias', 'legacy', 'syntax'] as $field) {
+                if (is_string($spec[$field] ?? null)) {
+                    $entry[$field] = $spec[$field];
+                }
+            }
+            if (($spec['live'] ?? false) === true) {
+                $entry['live'] = true;
+            }
+            $out[$key] = $entry;
+        }
+
+        return $out;
     }
 
     /** @param array<string,mixed> $data */

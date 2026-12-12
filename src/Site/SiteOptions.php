@@ -7,7 +7,10 @@ namespace Nucleo\Site;
 defined('ABSPATH') || exit;
 
 use Nucleo\Media\ImageFormats;
+use Nucleo\Messages\SiteMessages;
+use Nucleo\Policy\Policies;
 use Nucleo\Seo\Business;
+use Nucleo\Services;
 use WP_Error;
 
 /**
@@ -19,7 +22,7 @@ final class SiteOptions
     /** Locale WordPress: it_IT, de_DE_formal, es, en_US. Si accetta anche il trattino (it-IT). */
     private const LOCALE_PATTERN = '/^[a-z]{2,3}(?:[_-][A-Z]{2})?(?:_[a-z0-9]+)?$/D';
 
-    /** @return array{title:string,tagline:string,homepage:?string,postsPage:?string,language:string,dateFormat:string,timeFormat:string,business:?array<string,mixed>,icons:array<string,string>,imageFormats:list<string>,siteIcon:?string,logo:?string,loginBrand:bool} */
+    /** @return array{title:string,tagline:string,homepage:?string,postsPage:?string,language:string,dateFormat:string,timeFormat:string,business:?array<string,mixed>,icons:array<string,string>,imageFormats:list<string>,siteIcon:?string,logo:?string,loginBrand:bool,policy:array<string,int>,messages:array<string,array<string,string>>} */
     public static function get(): array
     {
         $locale = get_option('WPLANG');
@@ -38,11 +41,13 @@ final class SiteOptions
             'siteIcon' => self::siteIconUrl(),
             'logo' => self::logoUrl(),
             'loginBrand' => LoginBrand::enabled(),
+            'policy' => Policies::stored(),
+            'messages' => SiteMessages::all(),
         ];
     }
 
     /** Chiavi di site.json "site". */
-    public const KEYS = ['title', 'tagline', 'homepage', 'postsPage', 'language', 'dateFormat', 'timeFormat', 'business', 'icons', 'imageFormats', 'siteIcon', 'logo', 'loginBrand'];
+    public const KEYS = ['title', 'tagline', 'homepage', 'postsPage', 'language', 'dateFormat', 'timeFormat', 'business', 'icons', 'imageFormats', 'siteIcon', 'logo', 'loginBrand', 'policy', 'messages'];
 
     /** Chiave di site.json → opzione WordPress dei formati PHP di data e ora (es. "j F Y", "H:i"). */
     private const FORMATS = ['dateFormat' => 'date_format', 'timeFormat' => 'time_format'];
@@ -115,6 +120,9 @@ final class SiteOptions
         $error = array_key_exists('business', $input) ? Business::check($input['business']) : null;
         $error ??= array_key_exists('icons', $input) ? SiteIcons::check($input['icons']) : null;
         $error ??= array_key_exists('imageFormats', $input) ? ImageFormats::check($input['imageFormats']) : null;
+        $error ??= array_key_exists('policy', $input) ? Policies::check($input['policy']) : null;
+        $messagesError = array_key_exists('messages', $input) ? SiteMessages::check($input['messages'], Services::registry()) : null;
+        $error ??= $messagesError !== null ? new WP_Error('invalid_input', $messagesError) : null;
         if ($error !== null) {
             return $error;
         }
@@ -219,8 +227,17 @@ final class SiteOptions
         if (array_key_exists('icons', $input)) {
             SiteIcons::save(is_array($input['icons']) ? $input['icons'] : []);
         }
+        // Testi dei blocchi per tutto il sito (docs/contracts/messages.md): il salvataggio accoda la ricompilazione.
+        if (array_key_exists('messages', $input)) {
+            SiteMessages::save(is_array($input['messages']) ? $input['messages'] : []);
+        }
         if (array_key_exists('imageFormats', $input)) {
             ImageFormats::save(is_array($input['imageFormats']) ? $input['imageFormats'] : []);
+        }
+        if (array_key_exists('policy', $input) && is_array($input['policy'])) {
+            /** @var array<string,int> $policy controllata da check() */
+            $policy = $input['policy'];
+            Policies::save($policy);
         }
         // Favicon: WordPress la stampa da site_icon (wp_site_icon); 0 la toglie.
         if (array_key_exists('siteIcon', $input)) {

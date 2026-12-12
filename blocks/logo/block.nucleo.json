@@ -25,5 +25,8 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\LogoRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\LogoRenderer",
+  "anatomy": {
+    "img": { "selector": " img", "element": "img" }
+  }
 }

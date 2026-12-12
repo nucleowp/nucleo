@@ -1,0 +1,30 @@
+{
+  "name": "nc/collection-apply",
+  "version": 1,
+  "title": "Collection apply",
+  "category": "dynamic",
+  "description": "Apply button of a nc/collection, which submits the chosen filters. Inside nc/collection it may sit in any container; outside it needs settings.target.",
+  "aiHints": "Use it to place the Apply button of a nc/collection where the layout needs it, for example in a drawer footer or next to the filters; it matters with applyMode deferred. The text comes from the applyLabel message of the collection, with the number of results the choices show. settings.applyIcon of the collection sets its icon. Outside nc/collection it needs settings.target set to the id of the collection.",
+  "content": {},
+  "settings": {
+    "target": { "type": "string", "pattern": "^[a-z0-9]{1,12}$", "description": "Id of the nc/collection when the part is outside it; empty inside it." }
+  },
+  "supports": {
+    "style": ["typography", "color", "spacing"]
+  },
+  "children": false,
+  "parents": null,
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "messages": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer",
+  "anatomy": {
+    "apply": { "selector": " .nc-collection__apply", "element": "button", "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" } } },
+    "applyIcon": { "selector": " .nc-collection__apply-icon", "element": "span" },
+    "applyLabel": { "selector": " .nc-collection__apply-label", "element": "span" }
+  }
+}

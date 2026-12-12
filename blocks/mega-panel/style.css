@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-mega {
   display: none;
 }
@@ -22,4 +26,5 @@
     background: #fff;
     box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
   }
+}
 }

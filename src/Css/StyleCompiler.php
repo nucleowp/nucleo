@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Blocks\Node;
 use Nucleo\Schema\Sanitizer;
+use Nucleo\Tokens\KeyframeSource;
 use Nucleo\Tokens\TokenResolver;
 
 /**
@@ -25,7 +26,7 @@ final class StyleCompiler
     /** Separa il selettore dalla dichiarazione per le chiavi con selettore (PropertyMap::selector). */
     private const SELECTOR_SEP = "\x1F";
 
-    /** Nessun caricamento di risorse esterne dai valori di style.custom. */
+    /** Nessun url( digitato in style.custom: le risorse entrano solo con media:<file>. */
     private const CUSTOM_URL = '/url\s*\(/i';
 
     public function __construct(
@@ -33,6 +34,10 @@ final class StyleCompiler
         private readonly Breakpoints $breakpoints,
         /** @var array<string,array<string,string>> Registry::partSelectors() */
         private readonly array $parts = [],
+        /** @var array<string,array<string,string>> Registry::roleSelectors() (tipo → ruolo → selettore) */
+        private readonly array $roles = [],
+        /** @var ?\Closure(string):?string file di media:<file> → URL; null senza risorse, il valore si scarta */
+        private readonly ?\Closure $media = null,
     ) {
     }
 
@@ -101,8 +106,9 @@ final class StyleCompiler
         }
         $css .= $hidden;
 
-        // Motion: keyframes dei soli preset usati, una volta ciascuno, poi la regola reduced-motion.
+        // Motion: keyframes dei preset e dei @keyframes del sito usati, una volta ciascuno, poi la regola reduced-motion.
         $presets = [];
+        $sites = [];
         $reduced = '';
         foreach ($rules as $name => $entry) {
             // Una regola reduced-motion per selettore con motion: la classe del nodo e ogni sua parte.
@@ -117,6 +123,10 @@ final class StyleCompiler
                     if ($preset !== null) {
                         $presets[] = $preset;
                     }
+                    $site = Motion::siteKeyframeOf($body);
+                    if ($site !== null) {
+                        $sites[$site] = true;
+                    }
                 }
             }
             foreach (array_keys($motionSelectors) as $selector) {
@@ -125,9 +135,24 @@ final class StyleCompiler
                     $selector . self::SELECTOR_SEP . 'transition:none',
                 ]);
             }
+            // Le custom con $motion.<n>: il nome entra nei keyframes (di preset o del sito); la regola reduced vale per la regola custom.
+            foreach ($entry['motion']['names'] as $motionName) {
+                $presets[] = $motionName;
+                $sites[$motionName] = true;
+            }
+            foreach ($entry['motion']['selectors'] as $key) {
+                $reduced .= self::customRuleCss($name, $key, 'animation:none');
+            }
         }
         if ($presets !== []) {
             $css .= Motion::keyframes($presets);
+        }
+        // I @keyframes del sito (TokenSet) dopo quelli dei preset, una volta ciascuno; i token dei passi si risolvono come le dichiarazioni.
+        $siteKeyframes = $this->tokens instanceof KeyframeSource ? $this->tokens->siteKeyframes() : [];
+        foreach (array_keys($sites) as $site) {
+            if (isset($siteKeyframes[$site])) {
+                $css .= SiteKeyframes::css($site, $siteKeyframes[$site], fn (string $value): ?string => $this->resolveParts($value));
+            }
         }
         if ($reduced !== '') {
             $css .= '@media (prefers-reduced-motion:reduce){' . $reduced . '}';
@@ -171,14 +196,14 @@ final class StyleCompiler
     /**
      * Depth-first, document order. Appends an entry for each node that has declarations.
      *
-     * @param list<array{id:string,sig:string,container:?array<string,int>,decls:array<string,list<string>>,hide:list<array{0:string,1:?string}>,custom:array<string,array<string,list<string>>>}> $entries
+     * @param list<array{id:string,sig:string,container:?array<string,int>,decls:array<string,list<string>>,hide:list<array{0:string,1:?string}>,custom:array<string,array<string,list<string>>>,motion:array{selectors:list<string>,names:list<string>}}> $entries
      * @param ?array<string,int> $inContainer soglie del container più vicino, null fuori da un container
      */
     private function collect(Node $node, ?array $inContainer, array &$entries): void
     {
         $decls = array_fill_keys(Breakpoints::KEYS, []);
         $style = $node->style;
-        unset($style['parts'], $style['custom']);
+        unset($style['parts'], $style['custom'], $style['roles']);
         if ($node->type === 'nc/container') {
             $style = self::columnNoWrap($style);
         }
@@ -192,6 +217,16 @@ final class StyleCompiler
                 $partSelector = KeyedParts::resolve($partSelectors, (string) $part);
                 if (is_array($partStyle) && $partSelector !== null) {
                     $this->addDeclarations($partStyle, $partSelector, $decls);
+                }
+            }
+        }
+
+        // style.roles: le dichiarazioni dei ruoli entrano dopo quelle delle parti, con lo stesso formato.
+        if (isset($node->style['roles'])) {
+            $roleDecls = RoleStyles::declarations($node->style['roles'], $this->roles[$node->type] ?? [], $this->customValue(...));
+            foreach ($roleDecls as $bp => $list) {
+                foreach ($list as [$selector, $declaration]) {
+                    $decls[$bp][] = $selector . self::SELECTOR_SEP . $declaration;
                 }
             }
         }
@@ -210,18 +245,21 @@ final class StyleCompiler
             );
         }
 
-        $custom = $this->customRules($node->style['custom'] ?? null);
+        $motion = ['selectors' => [], 'names' => []];
+        $custom = $this->customRules($node->style['custom'] ?? null, $motion);
         $hide = self::hiddenRanges($node->visibility['breakpoints'] ?? null);
         if (array_filter($decls) !== [] || $hide !== [] || $custom !== []) {
             $entries[] = [
                 'id' => $node->id,
                 'sig' => self::signature($decls, $inContainer)
                     . ($hide === [] ? '' : '|hide' . wp_json_encode($hide))
-                    . ($custom === [] ? '' : '|custom' . wp_json_encode($custom)),
+                    . ($custom === [] ? '' : '|custom' . wp_json_encode($custom))
+                    . ($motion['selectors'] === [] ? '' : '|motion' . wp_json_encode($motion)),
                 'container' => $inContainer,
                 'decls' => $decls,
                 'hide' => $hide,
                 'custom' => $custom,
+                'motion' => $motion,
             ];
         }
 
@@ -264,9 +302,11 @@ final class StyleCompiler
      *
      * Un valore può essere un oggetto per breakpoint, come nelle altre chiavi di stile: ogni breakpoint va nella sua media query.
      *
+     * @param array{selectors:list<string>,names:list<string>} $motion
+     * @param-out array{selectors:list<string>,names:list<string>} $motion
      * @return array<string,array<string,list<string>>> breakpoint → selettore (con &) → dichiarazioni "proprietà:valore"
      */
-    private function customRules(mixed $custom): array
+    private function customRules(mixed $custom, array &$motion): array
     {
         if (!is_array($custom) || $custom === [] || CustomRules::errors($custom, '') !== []) {
             return [];
@@ -274,13 +314,32 @@ final class StyleCompiler
 
         $rules = [];
         foreach ($custom as $rule) {
+            // Con media (hover, reduced-motion, print) la chiave è media e selettore, separati da SELECTOR_SEP.
             $selector = CustomRules::selector($rule, '&');
+            $media = CustomRules::mediaQuery($rule);
+            $key = $media === null ? $selector : $media . self::SELECTOR_SEP . $selector;
             foreach ($rule['css'] as $prop => $raw) {
                 $byBreakpoint = is_array($raw) ? $raw : ['base' => $raw];
-                foreach (Breakpoints::KEYS as $key) {
-                    $value = array_key_exists($key, $byBreakpoint) ? $this->customValue($byBreakpoint[$key]) : null;
-                    if ($value !== null) {
-                        $rules[$key][$selector][] = $prop . ':' . $value;
+                foreach (Breakpoints::KEYS as $breakpoint) {
+                    if (!array_key_exists($breakpoint, $byBreakpoint)) {
+                        continue;
+                    }
+                    $value = $this->customValue((string) $prop, $byBreakpoint[$breakpoint]);
+                    if ($value === null) {
+                        continue;
+                    }
+                    $rules[$breakpoint][$key][] = $prop . ':' . $value;
+                    $raw = $byBreakpoint[$breakpoint];
+                    if (is_string($raw) && str_contains($raw, '$motion.')) {
+                        if (!in_array($key, $motion['selectors'], true)) {
+                            $motion['selectors'][] = $key;
+                        }
+                        preg_match_all('/\$motion\.([a-z][a-z0-9-]*)/', $raw, $names);
+                        foreach ($names[1] as $name) {
+                            if (!in_array($name, $motion['names'], true)) {
+                                $motion['names'][] = $name;
+                            }
+                        }
                     }
                 }
             }
@@ -289,19 +348,32 @@ final class StyleCompiler
         return $rules;
     }
 
-    /** @param array<string,list<string>> $rules selettore (con &) → dichiarazioni */
+    /** @param array<string,list<string>> $rules chiave (selettore con &, eventualmente con media) → dichiarazioni */
     private static function customCss(string $name, array $rules): string
     {
         $css = '';
-        foreach ($rules as $selector => $decls) {
-            $css .= str_replace('&', '.' . $name, (string) $selector) . '{' . implode(';', $decls) . '}';
+        foreach ($rules as $key => $decls) {
+            $css .= self::customRuleCss($name, (string) $key, implode(';', $decls));
         }
 
         return $css;
     }
 
-    /** Valore di style.custom: il numero com'è, la stringa con i token risolti e controllata come le altre dichiarazioni. */
-    private function customValue(mixed $raw): ?string
+    /** Una regola custom per la classe del nodo; con media la regola va nel suo @media. */
+    private static function customRuleCss(string $name, string $key, string $body): string
+    {
+        $parts = explode(self::SELECTOR_SEP, $key, 2);
+        [$media, $selector] = count($parts) === 2 ? $parts : [null, $parts[0]];
+        $css = str_replace('&', '.' . $name, $selector) . '{' . $body . '}';
+
+        return $media === null ? $css : '@media ' . $media . '{' . $css . '}';
+    }
+
+    /**
+     * Valore di style.custom: il numero com'è; la stringa con i token risolti, senza url( digitato,
+     * e poi controllata e con le risorse media:<file> sostituite da CustomRules::compileValue.
+     */
+    private function customValue(string $property, mixed $raw): ?string
     {
         if (is_int($raw) || is_float($raw)) {
             return is_finite((float) $raw) ? (string) $raw : null;
@@ -311,11 +383,11 @@ final class StyleCompiler
         }
 
         $resolved = $this->resolveParts($raw);
-        if ($resolved === null || !Sanitizer::cssValue($resolved) || preg_match(self::CUSTOM_URL, $resolved) === 1) {
+        if ($resolved === null || preg_match(self::CUSTOM_URL, $resolved) === 1) {
             return null;
         }
 
-        return $resolved;
+        return CustomRules::compileValue($property, $resolved, $this->media);
     }
 
     /**

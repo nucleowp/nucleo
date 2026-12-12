@@ -30,5 +30,22 @@
     "embed": { "urlFrom": "settings.url", "titleFrom": "content.title" }
   },
   "renderer": "Nucleo\\Blocks\\Core\\EmbedRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "play": { "selector": " .nc-embed__play", "element": "button", "states": ["focus-visible"] },
+    "notice": { "selector": " .nc-embed__notice", "element": "span" }
+  },
+  "events": [
+    { "name": "nc-embed:beforeplay", "when": "Before the player replaces the poster, by click or play(). Cancel it to keep the poster.", "detail": {}, "cancelable": true },
+    { "name": "nc-embed:play", "when": "After the player has replaced the poster.", "detail": {}, "cancelable": false },
+    { "name": "nc-embed:blocked", "when": "A click or play() is refused because the cookie consent for the category is not given.", "detail": {}, "cancelable": false },
+    { "name": "nc-embed:ready", "when": "Once per block, when the script has linked the block and root.ncEmbed exists.", "detail": {}, "cancelable": false }
+  ],
+  "api": [
+    { "method": "play", "args": [], "returns": "boolean", "effect": "Replaces the poster with the player, as a click does. False if the consent blocks it or beforeplay is cancelled." }
+  ],
+  "messages": {
+    "load": { "default": "Load: %s", "placeholders": { "title": "text" }, "where": "Accessible name of the button that loads the embed; {title} is the embed title." },
+    "notice": { "default": "The content loads after cookie consent.", "placeholders": {}, "where": "Note under the poster when a consent plugin blocks the embed." }
+  }
 }

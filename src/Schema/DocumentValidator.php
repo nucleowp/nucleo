@@ -7,7 +7,9 @@ namespace Nucleo\Schema;
 defined('ABSPATH') || exit;
 
 use Nucleo\Bindings\BindSlot;
+use Nucleo\Blocks\AncestorValidator;
 use Nucleo\Blocks\Core\IconRenderer;
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Manifest;
 use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Registry;
@@ -19,9 +21,12 @@ use Nucleo\Css\KeyedParts;
 use Nucleo\Css\Motion;
 use Nucleo\Css\CustomRules;
 use Nucleo\Css\PropertyMap;
+use Nucleo\Css\RoleStyles;
+use Nucleo\Css\Sheet\Limits;
 use Nucleo\Expr\Wp\Destination;
 use Nucleo\Expr\Wp\Expr;
 use Nucleo\Expr\Wp\ScopeContext;
+use Nucleo\Messages\BlockMessages;
 use Nucleo\Site\SiteIcons;
 use Nucleo\Tokens\TokenResolver;
 use RuntimeException;
@@ -32,7 +37,15 @@ final class DocumentValidator
     /** Impostazioni ammesse su ogni blocco. lang: lingua del contenuto del nodo (attributo lang del suo primo elemento). */
     public const COMMON_SETTINGS = [
         'lang' => ['type' => 'string', 'pattern' => '^[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$'],
+        // Script del sito (scripts/<nome>.js) collegato al nodo: docs/contracts/behaviors-e-script.md.
+        'script' => ['type' => 'string', 'pattern' => '^[a-z][a-z0-9-]{0,40}$'],
+        'className' => ['type' => 'string'],
+        // Slot icon dei ruoli dell'anatomia (piano 3.4): ruolo → {name, position, only}; lo controlla checkIconSlots.
+        'icons' => ['type' => 'object'],
     ];
+
+    /** Frecce che nc/menu disegna da sé (mobileArrowIcon, settings.icons.link.name). */
+    private const MENU_ARROWS = ['chevron', 'arrow'];
 
     private const SCHEMA_FILE = __DIR__ . '/../../schema/document.schema.json';
 
@@ -64,6 +77,8 @@ final class DocumentValidator
 
     /** @var array<string,mixed>|null */
     private ?array $schema = null;
+    /** @var list<array{type:string,id:string}> antenati del nodo in visita, dalla radice al genitore */
+    private array $ancestors = [];
 
     private readonly JsonSchemaValidator $validator;
 
@@ -83,6 +98,7 @@ final class DocumentValidator
     public function validate(array $doc): array
     {
         $errors = $this->validator->validate($doc, $this->documentSchema());
+        $this->ancestors = [];
 
         $ids = [];
         $walked = [];
@@ -90,14 +106,14 @@ final class DocumentValidator
             $this->walk($doc['root'], '/root', null, $ids, $walked, ExprScopes::root($doc));
         }
 
-        // Un id che la regola rifiuta lo segnala walk() con la regola e la proposta: l'errore dello schema sullo stesso campo si toglie.
+        // Un id o un className che la regola rifiuta lo segnala walk() con la regola e la proposta: l'errore dello schema sullo stesso campo si toglie.
         $idPaths = [];
         foreach ($walked as $e) {
-            if (str_ends_with($e->path, '/id')) {
+            if (str_ends_with($e->path, '/id') || str_ends_with($e->path, '/settings/className')) {
                 $idPaths[] = $e->path;
             }
         }
-        $errors = array_values(array_filter($errors, static fn (ValidationError $e): bool => !(str_ends_with($e->path, '/id') && in_array($e->path, $idPaths, true))));
+        $errors = array_values(array_filter($errors, static fn (ValidationError $e): bool => !(str_ends_with($e->path, '/id') || str_ends_with($e->path, '/settings/className')) || !in_array($e->path, $idPaths, true)));
 
         return $this->unique([...$errors, ...$walked]);
     }
@@ -157,14 +173,19 @@ final class DocumentValidator
             $this->checkParent($manifest, $parent, $path, $errors);
             $this->checkProps($node, 'content', $manifest->content, $path, $errors);
             $this->checkProps($node, 'settings', $manifest->settings + self::COMMON_SETTINGS, $path, $errors);
+            $this->checkClassName($node, $path, $errors);
+            $this->checkMessages($node, $manifest, $path, $errors);
             $this->checkStyle($node, $manifest, $parent, $path, $errors);
             $this->checkBind($node, $manifest, $path, $scope, $errors);
             $this->checkNode($node, $manifest, $path, $errors);
+            $this->checkAncestor($manifest, $path, $errors);
+            $this->checkAncestors($node, $manifest, $path, $errors);
             if ($manifest->name === 'nc/icon') {
                 $this->checkIcon($node, $path, $errors);
             } elseif ($manifest->name === 'nc/menu') {
-                $this->checkIcon($node, $path, $errors, 'mobileArrowIcon', ['chevron', 'arrow']);
+                $this->checkIcon($node, $path, $errors, 'mobileArrowIcon', self::MENU_ARROWS);
             }
+            $this->checkIconSlots($node, $manifest, $path, $errors);
         }
 
         $this->checkUrls($node, $path, $errors);
@@ -180,11 +201,13 @@ final class DocumentValidator
         }
 
         $childScope = ExprScopes::child(is_string($type) ? $type : '', is_array($node['settings'] ?? null) ? $node['settings'] : [], $scope);
+        $this->ancestors[] = ['type' => is_string($type) ? $type : '', 'id' => is_string($id) ? $id : ''];
         foreach ($children as $i => $child) {
             if (is_array($child)) {
                 $this->walk($child, "$path/children/$i", is_string($type) ? $type : null, $ids, $errors, $childScope);
             }
         }
+        array_pop($this->ancestors);
     }
 
     /**
@@ -411,7 +434,7 @@ final class DocumentValidator
             return; // Il nome mancante o di tipo sbagliato lo segnala lo schema.
         }
 
-        $allowed = [...$extra, ...IconRenderer::names(), ...array_map('strval', array_keys(SiteIcons::all()))];
+        $allowed = $this->iconNames($extra);
         if (in_array($name, $allowed, true)) {
             return;
         }
@@ -423,6 +446,152 @@ final class DocumentValidator
             $allowed,
             __('use a built-in icon or add a site icon with nucleo-icons-set', 'nucleo'),
         );
+    }
+
+    /**
+     * Nomi che lo slot accetta oltre alle icone: quelli che il blocco disegna da sé e che il suo preset già accetta
+     * (enum e default dell'impostazione nominata da preset.name; chevron e arrow di nc/menu, come mobileArrowIcon).
+     * @param array{preset:array{name?:string}} $spec
+     * @return list<string>
+     */
+    private static function iconKeywords(\Nucleo\Blocks\Manifest $manifest, array $spec): array
+    {
+        $setting = $manifest->settings[$spec['preset']['name'] ?? ''] ?? [];
+        $keywords = is_array($setting['enum'] ?? null) ? $setting['enum'] : [];
+        $keywords[] = $setting['default'] ?? null;
+        if ($manifest->name === 'nc/menu') {
+            $keywords = [...$keywords, ...self::MENU_ARROWS];
+        }
+
+        $out = [];
+        foreach ($keywords as $keyword) {
+            if (is_string($keyword) && $keyword !== '' && !in_array($keyword, $out, true)) {
+                $out[] = $keyword;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<string> $extra
+     * @return list<string>
+     */
+    private function iconNames(array $extra = []): array
+    {
+        return [...$extra, ...IconRenderer::names(), ...array_map('strval', array_keys(SiteIcons::all()))];
+    }
+
+    /**
+     * settings.icons.<ruolo> (slot di IconSlot): il ruolo deve avere uno slot nel manifest; i campi sono name, position, only.
+     * @param array<string,mixed> $node
+     * @param list<ValidationError> $errors
+     */
+    private function checkIconSlots(array $node, Manifest $manifest, string $path, array &$errors): void
+    {
+        $settings = $node['settings'] ?? null;
+        $icons = is_array($settings) ? ($settings['icons'] ?? null) : null;
+        if (!is_array($icons)) {
+            return;
+        }
+
+        $slots = array_keys($manifest->icons);
+        foreach ($icons as $key => $slot) {
+            $role = (string) $key;
+            $at = "$path/settings/icons/$role";
+            if (!array_key_exists($role, $manifest->anatomy)) {
+                $errors[] = new ValidationError(
+                    $at,
+                    sprintf(/* translators: %s: anatomy role */ __('unknown icon role: %s', 'nucleo'), $role),
+                    $role,
+                    $slots,
+                    __('use one of the roles that have an icon slot', 'nucleo'),
+                    'icon_role_unknown',
+                );
+                continue;
+            }
+            if (!isset($manifest->icons[$role])) {
+                $errors[] = new ValidationError(
+                    $at,
+                    sprintf(/* translators: %s: anatomy role */ __('role has no icon slot: %s', 'nucleo'), $role),
+                    $role,
+                    $slots,
+                    __('use one of the roles that have an icon slot', 'nucleo'),
+                    'icon_role_no_slot',
+                );
+                continue;
+            }
+            if (!is_array($slot) || array_diff(array_keys($slot), IconSlot::FIELDS) !== []) {
+                $errors[] = new ValidationError(
+                    $at,
+                    sprintf(/* translators: %s: anatomy role */ __('icon slot of role %s must be an object with name, position or only', 'nucleo'), $role),
+                    $slot,
+                    IconSlot::FIELDS,
+                    __('use an object with the keys name, position and only', 'nucleo'),
+                    'icon_slot_shape',
+                );
+                continue;
+            }
+
+            $spec = $manifest->icons[$role];
+            if (array_key_exists('name', $slot)) {
+                $name = $slot['name'];
+                $allowed = $this->iconNames(self::iconKeywords($manifest, $spec));
+                if (!is_string($name) || ($name !== '' && !in_array($name, $allowed, true))) {
+                    $errors[] = new ValidationError(
+                        "$at/name",
+                        sprintf(/* translators: %s: icon name */ __('unknown icon: %s', 'nucleo'), is_string($name) ? $name : gettype($name)),
+                        $name,
+                        $allowed,
+                        __('use a built-in icon or add a site icon with nucleo-icons-set', 'nucleo'),
+                        'icon_unknown',
+                    );
+                }
+            }
+            if (array_key_exists('position', $slot)) {
+                $position = $slot['position'];
+                if (!is_string($position) || !in_array($position, $spec['positions'], true)) {
+                    $errors[] = new ValidationError(
+                        "$at/position",
+                        sprintf(/* translators: %s: icon position */ __('icon position not accepted: %s', 'nucleo'), is_string($position) ? $position : gettype($position)),
+                        $position,
+                        $spec['positions'],
+                        $spec['positions'] === [] ? __('remove position', 'nucleo') : __('use one of the positions allowed for this role', 'nucleo'),
+                        'icon_position',
+                    );
+                }
+            }
+            if (array_key_exists('only', $slot)) {
+                $only = $slot['only'];
+                if (!is_bool($only) || ($only === true && !$spec['only'])) {
+                    $errors[] = new ValidationError(
+                        "$at/only",
+                        __('icon only not accepted for this role', 'nucleo'),
+                        $only,
+                        [],
+                        __('use false, or true only on a role that allows only', 'nucleo'),
+                        'icon_only',
+                    );
+                }
+            }
+        }
+    }
+
+    /**
+     * Controlli sugli antenati, se il renderer implementa AncestorValidator (ADR-017).
+     * @param array<string,mixed> $node
+     * @param list<ValidationError> $errors
+     */
+    private function checkAncestors(array $node, Manifest $manifest, string $path, array &$errors): void
+    {
+        try {
+            $renderer = $this->r->renderer($manifest->name);
+        } catch (\Throwable) {
+            return;
+        }
+        if ($renderer instanceof AncestorValidator) {
+            array_push($errors, ...$renderer->validateAncestors($node, $path, $this->ancestors));
+        }
     }
 
     /**
@@ -494,6 +663,27 @@ final class DocumentValidator
     }
 
     /**
+     * ancestor del manifest: uno dei tipi deve stare tra gli antenati, a qualunque profondità.
+     * @param list<ValidationError> $errors
+     */
+    private function checkAncestor(Manifest $manifest, string $path, array &$errors): void
+    {
+        $ancestors = array_column($this->ancestors, 'type');
+        if ($manifest->ancestor === null || array_intersect($manifest->ancestor, $ancestors) !== []) {
+            return;
+        }
+
+        $errors[] = new ValidationError(
+            "$path/type",
+            sprintf(/* translators: 1: block name, 2: allowed ancestor types */ __('%1$s must be inside %2$s', 'nucleo'), $manifest->name, implode(', ', $manifest->ancestor)),
+            $ancestors === [] ? null : $ancestors[count($ancestors) - 1],
+            $manifest->ancestor,
+            __('move it inside one of the allowed blocks, at any depth', 'nucleo'),
+            code: 'bad_ancestor',
+        );
+    }
+
+    /**
      * @param array<string,mixed> $node
      * @param array<string,array<string,mixed>> $decl
      * @param list<ValidationError> $errors
@@ -508,6 +698,55 @@ final class DocumentValidator
         // Una proprietà legata da bind (content.X, settings.X) non è obbligatoria nel documento: il valore arriva dal binding.
         $bound = is_array($node['bind'] ?? null) ? array_keys($node['bind']) : [];
         $this->checkValues($values, "$path/$key", $decl, $key, $errors, $bound);
+    }
+
+    /**
+     * content.messages: chiavi dichiarate dal blocco e testi che compilano (docs/contracts/messages.md).
+     * @param array<string,mixed> $node
+     * @param list<ValidationError> $errors
+     */
+    private function checkMessages(array $node, Manifest $manifest, string $path, array &$errors): void
+    {
+        $content = $node['content'] ?? null;
+        if ($manifest->messages === [] || !is_array($content) || !array_key_exists('messages', $content)) {
+            return;
+        }
+        foreach (BlockMessages::errors($manifest, $content['messages']) as $e) {
+            $errors[] = new ValidationError(
+                "$path/content/messages" . ($e['key'] !== '' ? '/' . $e['key'] : ''),
+                $e['code'] . ': ' . $e['message'],
+                null,
+                $e['allowed'],
+                $e['fix'],
+            );
+        }
+    }
+
+    /**
+     * settings.className: su ogni blocco, nomi di classe separati da uno spazio, senza ripetizioni. Un valore non stringa
+     * lo segnala checkValues.
+     * @param array<string,mixed> $node
+     * @param list<ValidationError> $errors
+     */
+    private function checkClassName(array $node, string $path, array &$errors): void
+    {
+        $settings = $node['settings'] ?? null;
+        $value = is_array($settings) ? ($settings['className'] ?? null) : null;
+        if (!is_string($value)) {
+            return;
+        }
+        $names = explode(' ', $value);
+        if (preg_match(Limits::CLASS_NAME, $value) === 1 && count($names) === count(array_unique($names))) {
+            return;
+        }
+
+        $errors[] = new ValidationError(
+            "$path/settings/className",
+            __('className must be lowercase class names separated by one space, no repeats, at most 8 names of 41 characters', 'nucleo'),
+            $value,
+            [],
+            __('use names like "hero dark"', 'nucleo'),
+        );
     }
 
     /**
@@ -577,18 +816,23 @@ final class DocumentValidator
             return;
         }
 
-        // Chiavi riservate: style.parts e style.custom si validano qui, non come gruppi di stile.
+        // Chiavi riservate: style.parts, style.custom e style.roles si validano qui, non come gruppi di stile.
         if (array_key_exists('parts', $style)) {
             $this->checkParts($style['parts'], $manifest, $path, $errors);
         }
         if (array_key_exists('custom', $style)) {
             $this->checkCustom($style['custom'], $path, $errors);
         }
+        if (array_key_exists('roles', $style)) {
+            $roles = $this->r->roleSelectors()[$manifest->name] ?? [];
+            $unknown = fn (string $v): ?string => $this->unknownToken($v);
+            array_push($errors, ...RoleStyles::errors($style['roles'], $roles, "$path/style", $unknown));
+        }
 
         $groups = is_array($supports['style'] ?? null) ? array_values($supports['style']) : [];
         foreach ($style as $key => $value) {
             $key = (string) $key;
-            if ($key === 'parts' || $key === 'custom') {
+            if ($key === 'parts' || $key === 'custom' || $key === 'roles') {
                 continue;
             }
             $at = "$path/style/$key";
@@ -774,15 +1018,31 @@ final class DocumentValidator
                         );
                         continue;
                     }
-                    $text = (string) $value;
-                    if (!Sanitizer::cssValue($text)) {
-                        $errors[] = new ValidationError(
-                            $at,
-                            sprintf(/* translators: %s: custom property name */ __('custom CSS value not allowed for %s', 'nucleo'), $property),
-                            $value,
-                            [],
-                            __('remove ; { } < > \\ /* */ url( image-set( image( cross-fade( element( src( expression( @import and control characters; close every parenthesis and quote', 'nucleo'),
-                        );
+                    $code = CustomRules::valueError($property, $value);
+                    if ($code !== null) {
+                        $errors[] = match ($code) {
+                            'media-property' => new ValidationError(
+                                $at,
+                                sprintf(/* translators: %s: custom property name */ __('media: reference not allowed for %s', 'nucleo'), $property),
+                                $value,
+                                [],
+                                __('use media: only in background-image or other URL properties', 'nucleo'),
+                            ),
+                            'media-count' => new ValidationError(
+                                $at,
+                                sprintf(/* translators: %d: maximum number of media: references in one value */ __('too many media: references in one value (maximum %d)', 'nucleo'), CustomRules::MAX_MEDIA_REFS),
+                                $value,
+                                [],
+                                sprintf(/* translators: %d: maximum number of media: references in one value */ __('use at most %d media: references in one value', 'nucleo'), CustomRules::MAX_MEDIA_REFS),
+                            ),
+                            default => new ValidationError(
+                                $at,
+                                sprintf(/* translators: %s: custom property name */ __('custom CSS value not allowed for %s', 'nucleo'), $property),
+                                $value,
+                                [],
+                                __('remove ; { } < > \\ /* */ url( image-set( image( cross-fade( element( src( expression( @import and control characters; close every parenthesis and quote', 'nucleo'),
+                            ),
+                        };
                         continue;
                     }
                     $unknown = is_string($value) ? $this->unknownToken($value) : null;

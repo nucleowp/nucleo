@@ -16,6 +16,7 @@ final class Node
      * @param array<string,mixed> $visibility
      * @param array<string,mixed> $bind
      * @param list<Node> $children
+     * @param list<array<string,mixed>> $behaviors comportamenti dichiarati (docs/contracts/behaviors-e-script.md)
      */
     public function __construct(
         public readonly string $id,
@@ -27,6 +28,7 @@ final class Node
         public readonly array $bind = [],
         public readonly array $children = [],
         public readonly ?string $ref = null,
+        public readonly array $behaviors = [],
     ) {
     }
 }

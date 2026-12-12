@@ -1,0 +1,55 @@
+{
+  "name": "nc/collection-filter",
+  "version": 1,
+  "title": "Collection filter",
+  "category": "dynamic",
+  "description": "One filter of a nc/collection, chosen by settings.key: its label and its options (pills, checkboxes, select, dropdown, text or range). Inside nc/collection it may sit in any container; outside it needs settings.target.",
+  "aiHints": "Use it to place one filter of a nc/collection where the layout needs it. settings.key is required: the key of one entry of settings.filters of the collection; the filter is defined there, this block only draws it. Each key at most once. Inside nc/collection it may sit in any container, with any order; outside it needs settings.target set to the id of the collection. Texts come from the messages of the collection; the hideLabel of the filter applies.",
+  "content": {},
+  "settings": {
+    "key": { "type": "string", "minLength": 1, "required": true, "description": "Key of one entry of settings.filters of the nc/collection." },
+    "target": { "type": "string", "pattern": "^[a-z0-9]{1,12}$", "description": "Id of the nc/collection when the part is outside it; empty inside it." }
+  },
+  "supports": {
+    "style": ["typography", "color", "spacing"]
+  },
+  "children": false,
+  "parents": null,
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "messages": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer",
+  "anatomy": {
+    "filter": { "selector": " .nc-collection__filter", "element": "fieldset" },
+    "filterSearch": { "selector": " .nc-collection__filter--search", "element": "fieldset" },
+    "filterIcon": { "selector": " .nc-collection__filter--icon", "element": "fieldset" },
+    "search": { "selector": " .nc-collection__search", "element": "input", "icon": { "positions": [] } },
+    "searchField": { "selector": " .nc-collection__search-field", "element": "span" },
+    "searchIcon": { "selector": " .nc-collection__search-icon", "element": "span" },
+    "range": { "selector": " .nc-collection__range", "element": "fieldset" },
+    "dropdown": { "selector": " .nc-collection__dropdown", "element": "details" },
+    "summaryLabel": { "selector": " .nc-collection__summary-label", "element": "span" },
+    "menu": { "selector": " .nc-collection__menu", "element": "div" },
+    "menuSearch": { "selector": " .nc-collection__menu-search", "element": "input" },
+    "menuList": { "selector": " .nc-collection__menu-list", "element": "div" },
+    "menuCount": { "selector": " .nc-collection__menu-count", "element": "p" },
+    "menuActions": { "selector": " .nc-collection__menu-actions", "element": "div" },
+    "menuReset": { "selector": " .nc-collection__menu-reset", "element": "button" },
+    "menuApply": { "selector": " .nc-collection__menu-apply", "element": "button" },
+    "option": { "selector": " .nc-collection__option", "element": "label" },
+    "optionText": { "selector": " .nc-collection__option-text", "element": "span" },
+    "optionDetail": { "selector": " .nc-collection__option-detail", "element": "span" },
+    "moreOptions": { "selector": " .nc-collection__more-options", "element": "button" },
+    "pill": { "selector": " .nc-collection__pill", "element": "label" },
+    "badge": { "selector": " .nc-collection__badge", "element": "span" },
+    "count": { "selector": " .nc-collection__count", "element": "span" },
+    "chosen": { "selector": " .nc-collection__chosen", "element": "div" },
+    "chosenLabel": { "selector": " .nc-collection__chosen-label", "element": "span" },
+    "facet": { "selector": " .nc-collection__facet", "element": "div" },
+    "index": { "selector": " .nc-collection__index", "element": "div" }
+  }
+}

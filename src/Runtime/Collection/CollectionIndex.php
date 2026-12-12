@@ -15,12 +15,19 @@ final class CollectionIndex
     /** @var array<string,array{doc:int,data:array<string,mixed>}> */
     private static array $slots = [];
 
+    /** @var array<string,list<array{doc:int,data:array<string,mixed>}>> Per id del nodo: le parti (ADR-017) lo cercano così. */
+    private static array $nodes = [];
+
     /** @param array<int,array{block:string,data:array<string,mixed>}> $slots */
     public static function add(int $doc, array $slots): void
     {
         foreach ($slots as $slot) {
             if ($slot['block'] !== 'nc/collection') {
                 continue;
+            }
+            $node = $slot['data']['node'] ?? null;
+            if (is_string($node) && $node !== '') {
+                self::$nodes[$node][] = ['doc' => $doc, 'data' => $slot['data']];
             }
             $config = $slot['data']['config'] ?? null;
             $prefix = is_array($config) ? ($config['prefix'] ?? null) : null;
@@ -67,8 +74,25 @@ final class CollectionIndex
         return $aliases;
     }
 
+    /**
+     * Nc/collection con quell'id di nodo: quello del documento richiesto, altrimenti il primo; null se non c'è.
+     * @return array{doc:int,data:array<string,mixed>}|null
+     */
+    public static function entry(int $doc, string $node): ?array
+    {
+        $entries = self::$nodes[$node] ?? [];
+        foreach ($entries as $entry) {
+            if ($entry['doc'] === $doc) {
+                return $entry;
+            }
+        }
+
+        return $entries[0] ?? null;
+    }
+
     public static function reset(): void
     {
         self::$slots = [];
+        self::$nodes = [];
     }
 }

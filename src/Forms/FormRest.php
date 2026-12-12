@@ -7,6 +7,7 @@ namespace Nucleo\Forms;
 defined('ABSPATH') || exit;
 
 use Nucleo\Abilities\RateLimiter;
+use Nucleo\Policy\Policies;
 use Nucleo\Bindings\BindingResolver;
 use Nucleo\Compiler\ContentLocale;
 use Nucleo\Compiler\LinkRefs;
@@ -19,12 +20,8 @@ final class FormRest
 {
     private const REST_NAMESPACE = 'nucleo/v1';
     private const ROUTE = '/form/(?P<doc>\d+)/(?P<node>[a-z0-9]+)';
-    private const SUBMIT_LIMIT = 5;
     private const SUBMIT_WINDOW = 60;
-    private const OTP_LIMIT = 3;
     private const OTP_WINDOW = 900;
-    /** Verifiche del codice a metà modulo: limite proprio, oltre ai 5 tentativi per ticket. */
-    private const VERIFY_LIMIT = 10;
     /** Durata del cookie del ticket a passo: copre ttl massimo (30 minuti) e prova verificata (30 minuti). */
     private const STEP_COOKIE_TTL = 3600;
     /** Nome di una variabile del passo OTP, come nella condizione (@cfg-var). */
@@ -162,7 +159,7 @@ final class FormRest
         // La verifica del codice a metà modulo ha un contatore suo: send, verify e invio finale non si sommano.
         $verifying = $step !== null && $otpMode === 'verify';
         $limitKey = ($verifying ? 'form-verify|' : 'form|') . $doc . '|' . $node . '|' . $ip;
-        if (!RateLimiter::hit($limitKey, $verifying ? self::VERIFY_LIMIT : self::SUBMIT_LIMIT, self::SUBMIT_WINDOW)) {
+        if (!RateLimiter::hit($limitKey, Policies::get($verifying ? 'forms.verifyLimit' : 'forms.submitLimit'), self::SUBMIT_WINDOW)) {
             return self::answer($request, $params, $node, 429, [
                 'ok' => false,
                 'code' => 'rate_limited',
@@ -318,7 +315,7 @@ final class FormRest
                 return self::answer($request, $params, $node, 429, [
                     'ok' => false,
                     'code' => 'resend_wait',
-                    'message' => str_replace('{seconds}', (string) $wait, $config->labels['resendWait']),
+                    'message' => FormConfig::fill($config->labels['resendWait'], ['seconds' => $wait]),
                 ]);
             }
         }
@@ -881,18 +878,20 @@ final class FormRest
     }
 
     /**
-     * Un nuovo codice per questo indirizzo supera un limite: quello fisso (OTP_LIMIT in OTP_WINDOW, per tutti i moduli)
-     * o il tetto giornaliero del modulo (settings.otpDailyLimit, per giorno di calendario UTC). Conta la richiesta.
+     * Un nuovo codice per questo indirizzo supera un limite: quello del sito (policy otp.sendLimit in OTP_WINDOW, per tutti i moduli)
+     * o il tetto giornaliero del modulo (settings.otpDailyLimit, altrimenti policy otp.dailyLimit; per giorno di calendario UTC). Conta la richiesta.
      */
     private static function otpLimited(FormConfig $config, int $doc, string $node, string $address): bool
     {
         $key = self::otpAddress($address);
-        if (!RateLimiter::hit('otp|' . $key, self::OTP_LIMIT, self::OTP_WINDOW)) {
+        if (!RateLimiter::hit('otp|' . $key, Policies::get('otp.sendLimit'), self::OTP_WINDOW)) {
             return true;
         }
 
-        return $config->otpDailyLimit > 0
-            && !RateLimiter::hit('otpday|' . $doc . '|' . $node . '|' . $key, $config->otpDailyLimit, DAY_IN_SECONDS);
+        $daily = $config->otpDailyLimit > 0 ? $config->otpDailyLimit : Policies::get('otp.dailyLimit');
+
+        return $daily > 0
+            && !RateLimiter::hit('otpday|' . $doc . '|' . $node . '|' . $key, $daily, DAY_IN_SECONDS);
     }
 
     /** Indirizzo per il limite OTP: minuscole, senza spazi e senza +tag nella parte locale (a+x@B.it = a@b.it). */

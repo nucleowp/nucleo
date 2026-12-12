@@ -11,6 +11,7 @@ use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Integrations\Consent;
+use Nucleo\Messages\BlockMessages;
 use Nucleo\Schema\ValidationError;
 
 /** Facade: pulsante con il titolo e miniatura opzionale, l'iframe viene caricato da view.js al click. */
@@ -31,7 +32,9 @@ final class EmbedRenderer implements Renderer, NodeValidator
 
         $title = $node->content['title'] ?? '';
         $title = is_string($title) && trim($title) !== '' ? trim($title) : 'embed';
-        $label = sprintf(/* translators: %s: embed title */ __('Load: %s', 'nucleo'), $title);
+        $messages = BlockMessages::forNode($node);
+        $label = BlockMessages::pick($messages, 'load', ['title' => $title])
+            ?? sprintf(/* translators: %s: embed title */ __('Load: %s', 'nucleo'), $title);
 
         $ratio = $node->settings['aspectRatio'] ?? null;
         $ratio = is_string($ratio) && in_array($ratio, self::RATIOS, true) ? $ratio : '16:9';
@@ -46,7 +49,7 @@ final class EmbedRenderer implements Renderer, NodeValidator
             : '<img ' . ($deferred ? 'data-nc-src' : 'src') . '="' . self::esc($poster) . '" alt="" loading="lazy" width="480" height="270">';
         $notice = $consent === []
             ? ''
-            : '<span class="nc-embed__notice">' . self::esc(__('The content loads after cookie consent.', 'nucleo')) . '</span>';
+            : '<span class="nc-embed__notice">' . self::esc(BlockMessages::pick($messages, 'notice') ?? __('The content loads after cookie consent.', 'nucleo')) . '</span>';
 
         $classes = trim($ctx->classes($node));
         if (isset($consent['class'])) {

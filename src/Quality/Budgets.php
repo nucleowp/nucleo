@@ -6,16 +6,9 @@ namespace Nucleo\Quality;
 
 defined('ABSPATH') || exit;
 
-/** Budget di performance delle regole perf: valore predefinito e filtro per sito. */
+/** Budget di performance delle regole perf: valore del sito (policy budget.css, budget.js, budget.dom) e filtro. */
 final class Budgets
 {
-    /** Byte di CSS servito da Nucleo. */
-    public const CSS = 76800;
-    /** Byte di JS servito da Nucleo. */
-    public const JS = 102400;
-    /** Nodi DOM stimati. */
-    public const DOM = 1500;
-
     /** @return array{css:int,js:int,dom:int} */
     public static function all(): array
     {
@@ -25,11 +18,7 @@ final class Budgets
     /** @param 'css'|'js'|'dom' $name */
     public static function get(string $name): int
     {
-        $default = match ($name) {
-            'css' => self::CSS,
-            'js' => self::JS,
-            'dom' => self::DOM,
-        };
+        $default = \Nucleo\Policy\Policies::get('budget.' . $name);
 
         return function_exists('apply_filters') ? (int) apply_filters('nucleo/quality/' . $name . '_budget', $default) : $default;
     }

@@ -36,5 +36,22 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\TabsRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "list": { "selector": " .nc-tabs__list", "element": "div" },
+    "tab": { "selector": " .nc-tabs__tab", "element": "button", "states": ["hover", "focus-visible"] },
+    "tabActive": { "selector": " .nc-tabs__tab[aria-selected=\"true\"]", "element": "button", "states": ["hover", "focus-visible"] },
+    "panel": { "selector": " .nc-tabs__panel", "element": "div" }
+  },
+  "events": [
+    {"name": "nc-tabs:ready", "when": "After the tabs are set up and root.ncTabs is available", "detail": {}, "cancelable": false},
+    {"name": "nc-tabs:beforechange", "when": "Before the active tab changes, by click, arrow keys or a method; preventDefault keeps the current tab", "detail": {"index": "Index of the tab to activate", "previous": "Index of the tab active until now"}, "cancelable": true},
+    {"name": "nc-tabs:change", "when": "After the active tab has changed", "detail": {"index": "Index of the active tab", "previous": "Index of the previous tab"}, "cancelable": false}
+  ],
+  "api": [
+    {"method": "goTo", "args": ["index: number"], "returns": "boolean", "effect": "Activates the tab at index, as a click does, without moving focus; false if out of range or already active"},
+    {"method": "next", "args": [], "returns": "boolean", "effect": "Activates the next tab, wrapping to the first, and moves focus to it as the right arrow does"},
+    {"method": "prev", "args": [], "returns": "boolean", "effect": "Activates the previous tab, wrapping to the last, and moves focus to it as the left arrow does"},
+    {"method": "current", "args": [], "returns": "number", "effect": "Index of the active tab; changes nothing"}
+  ]
 }

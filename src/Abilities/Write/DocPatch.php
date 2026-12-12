@@ -95,8 +95,10 @@ final class DocPatch implements AbilityDefinition
             acknowledge: $acknowledge,
             baseRevision: $baseRevision,
         ));
-        $summary = $result->ok ? ($dryRun ? 'dry-run' : ($publish ? 'patch-publish' : 'patch')) : ($result->error['code'] ?? 'error');
-        AuditLog::record('doc-patch', $postId, $result->ok, $summary);
+        // Il dry-run non lascia tracce: nessuna riga di audit, come nessuna scrittura.
+        if (!$dryRun) {
+            AuditLog::record('doc-patch', $postId, $result->ok, $result->ok ? ($publish ? 'patch-publish' : 'patch') : ($result->error['code'] ?? 'error'));
+        }
 
         return $result->toArray();
     }

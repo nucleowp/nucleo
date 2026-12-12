@@ -30,5 +30,22 @@
     "embed": { "providerFrom": "content.provider", "titleFrom": "content.title" }
   },
   "renderer": "Nucleo\\Blocks\\Core\\VideoRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "play": { "selector": " .nc-video__play", "element": "button", "states": ["hover", "focus-visible"] },
+    "notice": { "selector": " .nc-video__notice", "element": "span" }
+  },
+  "events": [
+    { "name": "nc-video:beforeplay", "when": "Before the player replaces the thumbnail, by click or play(). Cancel it to keep the thumbnail.", "detail": {}, "cancelable": true },
+    { "name": "nc-video:play", "when": "After the player has replaced the thumbnail.", "detail": {}, "cancelable": false },
+    { "name": "nc-video:blocked", "when": "A click or play() is refused because the cookie consent for the category is not given.", "detail": {}, "cancelable": false },
+    { "name": "nc-video:ready", "when": "Once per block, when the script has linked the block and root.ncVideo exists.", "detail": {}, "cancelable": false }
+  ],
+  "api": [
+    { "method": "play", "args": [], "returns": "boolean", "effect": "Replaces the thumbnail with the player, as a click does. False if the consent blocks it or beforeplay is cancelled." }
+  ],
+  "messages": {
+    "play": { "default": "Play: %s", "placeholders": { "title": "text" }, "where": "Accessible name of the play button; {title} is the video title." },
+    "notice": { "default": "The video loads after cookie consent.", "placeholders": {}, "where": "Note under the thumbnail when a consent plugin blocks the player." }
+  }
 }

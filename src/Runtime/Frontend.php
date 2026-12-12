@@ -34,6 +34,9 @@ final class Frontend
     /** Preload dei font già inviato in questa richiesta (documento o layout). */
     private static bool $fontPreloaded = false;
 
+    /** URL del foglio di stile del sito, letto con i token: lo accoda AssetRuntime::apply, dopo gli altri stili. */
+    private static ?string $siteSheet = null;
+
     /** Ricompilazione già accodata in questa richiesta. */
     private static bool $queued = false;
 
@@ -60,6 +63,7 @@ final class Frontend
         }
         self::$postId = 0;
         self::$slots = [];
+        self::$siteSheet = null;
 
         // Modalità di emergenza: nessun asset Nucleo, wpautop e wptexturize restano al loro posto.
         if (self::safeMode()) {
@@ -114,7 +118,7 @@ final class Frontend
         self::sendLcpPreload($postId);
 
         $plan = (new AssetPlan())->plan([[
-            'styles' => self::strings($rt['styles'] ?? null),
+            'styles' => array_map([self::class, 'styleUrl'], self::strings($rt['styles'] ?? null)),
             'scripts' => [
                 ...array_map(
                     static fn (string $src): array => ['type' => '', 'src' => $src, 'strategy' => 'eager'],
@@ -139,6 +143,19 @@ final class Frontend
             wp_enqueue_script($handle, $url, [], NUCLEO_VERSION, ['strategy' => 'defer', 'in_footer' => true]);
         }
         self::queueLazy($plan['lazy']);
+        if (self::wantsBehaviors($rt)) {
+            \Nucleo\Behaviors\PageAssets::enqueue($rt);
+        }
+    }
+
+    /**
+     * Vero se il runtime meta chiede comportamenti o script del sito. Senza, PageAssets non si carica e non registra
+     * filtri: una pagina che non li usa non paga nulla.
+     * @param array<string,mixed> $rt
+     */
+    public static function wantsBehaviors(array $rt): bool
+    {
+        return ($rt['behaviors'] ?? null) === true || (is_array($rt['siteScripts'] ?? null) && $rt['siteScripts'] !== []);
     }
 
     /** True se la richiesta corrente mostra questo post come documento Nucleo. Per il tema: niente titolo né main propri. */
@@ -151,8 +168,16 @@ final class Frontend
     public static function ensureTokens(): void
     {
         $tokens = self::store()->get('tokens') ?? [];
+        // Il foglio del sito viaggia nell'artefatto dei token: nessuna lettura né callback in più.
+        self::$siteSheet = is_string($tokens['site'] ?? null) ? $tokens['site'] : null;
         self::enqueueTokens($tokens);
         self::sendFontPreload($tokens);
+    }
+
+    /** URL del foglio di stile del sito per la pagina: solo se Nucleo ha reso un documento o un layout. */
+    public static function siteSheet(): ?string
+    {
+        return self::$siteSheet;
     }
 
     public static function filterContent(string $content): string
@@ -338,6 +363,36 @@ final class Frontend
     public static function renderSlot(string $block, array $data): string
     {
         return Slots::render($block, $data);
+    }
+
+    /**
+     * Interruttore unico dei layer CSS (ADR-015): il CSS base dei blocchi sta in @layer nc-base solo se il tema attivo
+     * lo dichiara con add_theme_support('nucleo-layers'). Il filtro nucleo_css_layers può cambiare la risposta.
+     * Sta qui e non in una classe a parte: Frontend è già caricato su ogni richiesta, quindi nessun file in più (P1).
+     */
+    public static function cssLayers(): bool
+    {
+        return (bool) apply_filters('nucleo_css_layers', current_theme_supports('nucleo-layers'));
+    }
+
+    /**
+     * L'URL del bundle dei blocchi nella variante dell'interruttore: blocks.<hash>.css con i layer,
+     * blocks.<hash>.flat.css senza (BlockBundle scrive le due). Ogni altro URL resta com'è. Se la variante piatta
+     * non è ancora su disco (bundle scritto prima di questa versione) resta quello stratificato: nessun foglio mancante.
+     */
+    public static function styleUrl(string $url): string
+    {
+        if (preg_match('~^(.*/nucleo/css/blocks\.[0-9a-f]{8})(\.flat)?\.css$~', $url, $m) !== 1) {
+            return $url;
+        }
+        if (self::cssLayers()) {
+            return $m[1] . '.css';
+        }
+        $flat = $m[1] . '.flat.css';
+        $uploads = wp_upload_dir(null, false);
+        $path = (string) $uploads['basedir'] . substr($flat, strlen((string) $uploads['baseurl']));
+
+        return str_starts_with($flat, (string) $uploads['baseurl']) && is_file($path) ? $flat : $m[1] . '.css';
     }
 
     private static function store(): ArtifactStore

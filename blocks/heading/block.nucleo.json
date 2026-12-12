@@ -26,5 +26,6 @@
   "semantics": {
     "heading": { "levelFrom": "settings.level", "textFrom": "content.text" }
   },
-  "renderer": "Nucleo\\Blocks\\Core\\HeadingRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\HeadingRenderer",
+  "anatomy": {}
 }

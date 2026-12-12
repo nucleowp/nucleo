@@ -10,6 +10,7 @@ use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Integrations\Consent;
+use Nucleo\Messages\BlockMessages;
 
 /** Facade: miniatura statica, l'iframe del provider viene caricato da view.js al click. */
 final class VideoRenderer implements Renderer
@@ -28,7 +29,9 @@ final class VideoRenderer implements Renderer
 
         $title = $node->content['title'] ?? '';
         $title = is_string($title) && trim($title) !== '' ? trim($title) : 'video';
-        $label = sprintf(/* translators: %s: video title */ __('Play: %s', 'nucleo'), $title);
+        $messages = BlockMessages::forNode($node);
+        $label = BlockMessages::pick($messages, 'play', ['title' => $title])
+            ?? sprintf(/* translators: %s: video title */ __('Play: %s', 'nucleo'), $title);
 
         $consent = $this->consentAttributes($node->settings['consent'] ?? 'marketing');
         $own = $this->poster($node->content['poster'] ?? null);
@@ -41,7 +44,7 @@ final class VideoRenderer implements Renderer
             : '<img ' . ($deferred ? 'data-nc-src' : 'src') . '="' . self::esc($poster) . '" alt="" loading="lazy" width="480" height="360">';
         $notice = $consent === []
             ? ''
-            : '<span class="nc-video__notice">' . self::esc(__('The video loads after cookie consent.', 'nucleo')) . '</span>';
+            : '<span class="nc-video__notice">' . self::esc(BlockMessages::pick($messages, 'notice') ?? __('The video loads after cookie consent.', 'nucleo')) . '</span>';
 
         $classes = trim($ctx->classes($node));
         if (isset($consent['class'])) {

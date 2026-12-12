@@ -16,9 +16,6 @@ final class ParamTypes
     /** @var list<string> */
     public const FIELD_TYPES = ['text', 'html', 'link', 'color', 'boolean', 'image'];
 
-    /** Numero massimo di voci di un parametro list. */
-    public const MAX_LIST = 30;
-
     public static function known(mixed $type): bool
     {
         return is_string($type) && in_array($type, self::TYPES, true);
@@ -59,7 +56,7 @@ final class ParamTypes
             'image' => self::isImage($value),
             'list' => is_array($value)
                 && array_values($value) === $value
-                && count($value) <= self::MAX_LIST
+                && count($value) <= \Nucleo\Policy\Policies::get('sections.maxList')
                 && self::itemsMatch($value, $fields),
             default => false,
         };

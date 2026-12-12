@@ -436,6 +436,9 @@ final class SectionExpander
         if (array_key_exists('visibility', $node)) {
             $expanded['visibility'] = $node['visibility'];
         }
+        if (array_key_exists('behaviors', $node)) {
+            $expanded['behaviors'] = $node['behaviors'];
+        }
         // La lingua dell'istanza va sulla radice della sezione: vale per tutti i testi, parametri compresi.
         if (is_string($settings['lang'] ?? null) && $settings['lang'] !== '') {
             $expanded['settings'] = ['lang' => $settings['lang']] + (is_array($expanded['settings'] ?? null) ? $expanded['settings'] : []);

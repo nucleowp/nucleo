@@ -130,8 +130,14 @@ final class JsonSchemaValidator
         if (isset($schema['minimum']) && $value < $schema['minimum']) {
             $errors[] = new ValidationError($path, sprintf(/* translators: %s: minimum value */ __('minimum value: %s', 'nucleo'), $schema['minimum']), $this->got($value));
         }
-        if (isset($schema['maximum']) && $value > $schema['maximum']) {
-            $errors[] = new ValidationError($path, sprintf(/* translators: %s: maximum value */ __('maximum value: %s', 'nucleo'), $schema['maximum']), $this->got($value));
+        // x-policy: il massimo è il valore corrente della politica, mai oltre maximum (docs/contracts/policy.md).
+        $maximum = $schema['maximum'] ?? null;
+        if (isset($schema['x-policy']) && is_string($schema['x-policy'])) {
+            $policy = \Nucleo\Policy\Policies::get($schema['x-policy']);
+            $maximum = is_numeric($maximum) ? min($maximum, $policy) : $policy;
+        }
+        if ($maximum !== null && $value > $maximum) {
+            $errors[] = new ValidationError($path, sprintf(/* translators: %s: maximum value */ __('maximum value: %s', 'nucleo'), $maximum), $this->got($value));
         }
 
         return $errors;

@@ -6,15 +6,20 @@ namespace Nucleo\Css;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Schema\Sanitizer;
 use Nucleo\Schema\ValidationError;
 
 /**
- * Regole di style.custom in forma strutturata: {when, target, child, nth, state, pseudo, css}.
- * Il selettore si compone solo da liste chiuse; i valori delle dichiarazioni non si controllano qui.
+ * Regole di style.custom in forma strutturata: {when, target, within, child, nth, state, attr, next, siblings, pseudo, media, css}.
+ * Il selettore si compone solo da liste chiuse; i valori delle dichiarazioni si controllano con valueError() e compileValue().
  */
 final class CustomRules
 {
-    public const MAX_RULES = 20;
+    public const MAX_RULES = 200;
+    public const MAX_TARGETS = 6;
+    public const MAX_STATES = 3;
+    public const MAX_ATTRS = 3;
+    public const MAX_MEDIA_REFS = 4;
 
     /** Stato → suffisso CSS. "when" va sul nodo, "state" sul target. */
     public const STATES = [
@@ -33,6 +38,24 @@ final class CustomRules
         'opened' => '.is-open',
         'empty' => ':empty',
         'current' => '.is-current',
+        'selected' => '[aria-selected="true"]',
+        'pressed' => '[aria-pressed="true"]',
+        'invalid' => ':is(:user-invalid,[aria-invalid="true"])',
+        'required' => ':required',
+        'placeholder-shown' => ':placeholder-shown',
+        'target' => ':target',
+    ];
+
+    /** Media ammessi nella regola: nome → media query. */
+    public const MEDIA = [
+        'hover' => '(hover:hover)',
+        'reduced-motion' => '(prefers-reduced-motion:reduce)',
+        'print' => 'print',
+    ];
+
+    /** Proprietà che accettano un riferimento media:<file>, reso come url("..."). */
+    public const URL_PROPERTIES = [
+        'background', 'background-image', 'mask', 'mask-image', 'list-style', 'list-style-image',
     ];
 
     public const PSEUDOS = [
@@ -121,13 +144,25 @@ final class CustomRules
         'will-change', 'word-break', 'word-spacing', 'word-wrap', 'writing-mode', 'z-index',
     ];
 
-    private const KEYS = ['when', 'target', 'child', 'nth', 'state', 'pseudo', 'css'];
+    /** Tetto dei rules di fromLegacy: le regole vecchie oltre il ventesimo si scartano. */
+    private const LEGACY_MAX = 20;
 
-    private const CLASS_BODY = '\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?';
+    public const KEYS = ['when', 'target', 'child', 'nth', 'state', 'pseudo', 'css', 'attr', 'within', 'next', 'siblings', 'media'];
+
+    public const CLASS_BODY = '\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?';
     private const CLASS_NAME = '/^' . self::CLASS_BODY . '$/D';
-    private const CUSTOM_PROPERTY = '/^--[a-z][a-z0-9-]{0,60}$/D';
-    private const INTEGER = '/^-?\d+$/D';
-    private const AN_PLUS_B = '/^-?\d*n(?:[+-]\d+)?$/D';
+    public const U_CLASS = '/^\.u-[a-z][a-z0-9-]{0,40}$/D';
+    public const CUSTOM_PROPERTY = '/^--[a-z][a-z0-9-]{0,60}$/D';
+    public const INTEGER = '/^-?\d+$/D';
+    public const AN_PLUS_B = '/^-?\d*n(?:[+-]\d+)?$/D';
+    public const ATTR_NAME = '/^(?:data|aria)-[a-z][a-z0-9-]{0,40}$/D';
+    /** Stato proprio is:<nome>, scritto dai comportamenti come classe is-<nome>. */
+    public const IS_STATE = '/^is:([a-z][a-z0-9-]{0,30})$/D';
+    public const ATTR_VALUE = '/^[a-z0-9_-]{1,60}$/D';
+    /** Riferimento media:<file> come parola intera nel valore. */
+    private const MEDIA_REF = '#(?<![^\s,])media:([A-Za-z0-9][A-Za-z0-9._-]{0,200})(?![^\s,])#';
+    /** URL ammesso per un riferimento media: assoluto http(s) o relativo che inizia con "/". */
+    private const MEDIA_URL = '#^(?:https?://|/)[^\s"\'()\\\\<>;{}]*$#D';
 
     /** Vero per una proprietà standard o una custom property (--nome). */
     public static function isProperty(string $name): bool
@@ -136,7 +171,7 @@ final class CustomRules
     }
 
     /**
-     * Controlla solo la struttura di style.custom; i valori delle dichiarazioni non si controllano.
+     * Controlla solo la struttura di style.custom; i valori delle dichiarazioni non si controllano qui (vedi valueError()).
      * @return list<ValidationError>
      */
     public static function errors(mixed $custom, string $base): array
@@ -175,17 +210,31 @@ final class CustomRules
                 }
             }
 
-            if (array_key_exists('when', $rule) && !self::isState($rule['when'])) {
-                $errors[] = self::invalid($at . '/when', 'unknown state', $rule['when'], array_keys(self::STATES));
+            if (array_key_exists('when', $rule)) {
+                $error = self::stateError($at . '/when', $rule['when']);
+                if ($error !== null) {
+                    $errors[] = $error;
+                }
             }
 
-            if (array_key_exists('target', $rule) && !self::isTarget($rule['target'])) {
-                $errors[] = self::invalid(
-                    $at . '/target',
-                    'unknown target',
-                    $rule['target'],
-                    [...self::ELEMENTS, '.nc-<name>'],
-                );
+            if (array_key_exists('target', $rule)) {
+                $error = self::targetError($at . '/target', $rule['target']);
+                if ($error !== null) {
+                    $errors[] = $error;
+                }
+            }
+
+            if (array_key_exists('within', $rule)) {
+                if (!self::isClass($rule['within'])) {
+                    $errors[] = self::invalid($at . '/within', 'unknown within', $rule['within'], self::classNames());
+                }
+                if (!array_key_exists('target', $rule)) {
+                    $errors[] = new ValidationError(
+                        path: $at . '/within',
+                        message: 'within needs a target',
+                        fix: 'add a target, or drop within',
+                    );
+                }
             }
 
             if (array_key_exists('child', $rule) && !is_bool($rule['child'])) {
@@ -207,8 +256,9 @@ final class CustomRules
             }
 
             if (array_key_exists('state', $rule)) {
-                if (!self::isState($rule['state'])) {
-                    $errors[] = self::invalid($at . '/state', 'unknown state', $rule['state'], array_keys(self::STATES));
+                $error = self::stateError($at . '/state', $rule['state']);
+                if ($error !== null) {
+                    $errors[] = $error;
                 }
                 if (!array_key_exists('target', $rule)) {
                     $errors[] = new ValidationError(
@@ -217,6 +267,45 @@ final class CustomRules
                         fix: 'add a target, or use when for the node itself',
                     );
                 }
+            }
+
+            if (array_key_exists('attr', $rule) && !self::isAttr($rule['attr'])) {
+                $errors[] = new ValidationError(
+                    path: $at . '/attr',
+                    message: 'attr must be 1 to ' . self::MAX_ATTRS . ' pairs with a data-* or aria-* name',
+                    got: $rule['attr'],
+                    fix: 'use {"data-x": "value"} or {"aria-hidden": true}; values use only a-z, 0-9, _ and -',
+                );
+            }
+
+            foreach (['next', 'siblings'] as $key) {
+                if (!array_key_exists($key, $rule)) {
+                    continue;
+                }
+                if (!self::isTarget($rule[$key])) {
+                    $errors[] = self::invalid($at . '/' . $key, 'unknown target', $rule[$key], self::targetNames());
+                }
+                if (!array_key_exists('target', $rule)) {
+                    $errors[] = new ValidationError(
+                        path: $at . '/' . $key,
+                        message: $key . ' needs a target',
+                        fix: 'add a target: the ' . $key . ' element is taken from it',
+                    );
+                }
+            }
+            if (array_key_exists('next', $rule) && array_key_exists('siblings', $rule)) {
+                $errors[] = new ValidationError(
+                    path: $at . '/siblings',
+                    message: 'next and siblings are exclusive',
+                    fix: 'use next (adjacent, +) or siblings (any following, ~), not both',
+                );
+            }
+
+            if (
+                array_key_exists('media', $rule)
+                && !(is_string($rule['media']) && array_key_exists($rule['media'], self::MEDIA))
+            ) {
+                $errors[] = self::invalid($at . '/media', 'unknown media', $rule['media'], array_keys(self::MEDIA));
             }
 
             if (array_key_exists('pseudo', $rule) && !in_array($rule['pseudo'], self::PSEUDOS, true)) {
@@ -249,28 +338,157 @@ final class CustomRules
 
     /**
      * Selettore CSS di una regola già validata da errors(); $self è la classe del nodo (es. ".nc-x1").
+     * Con più target (lista) restituisce un selettore per target, separati da virgola.
      * @param array<string,mixed> $rule
      */
     public static function selector(array $rule, string $self): string
     {
-        $css = $self;
-        if (isset($rule['when'])) {
-            $css .= self::STATES[$rule['when']];
-        }
-        if (isset($rule['target'])) {
-            $css .= (($rule['child'] ?? false) === true ? '>' : ' ') . $rule['target'];
-        }
-        if (isset($rule['nth'])) {
-            $css .= self::nthSuffix((string) $rule['nth']);
-        }
-        if (isset($rule['state'])) {
-            $css .= self::STATES[$rule['state']];
-        }
-        if (isset($rule['pseudo'])) {
-            $css .= '::' . $rule['pseudo'];
+        $when = isset($rule['when']) ? self::stateCss($rule['when']) : '';
+        $nth = isset($rule['nth']) ? self::nthSuffix((string) $rule['nth']) : '';
+        $attr = isset($rule['attr']) ? self::attrCss($rule['attr']) : '';
+        $pseudo = isset($rule['pseudo']) ? '::' . $rule['pseudo'] : '';
+
+        if (!isset($rule['target'])) {
+            return $self . $when . $nth . $attr . $pseudo;
         }
 
-        return $css;
+        $targets = is_array($rule['target']) ? $rule['target'] : [$rule['target']];
+        $within = isset($rule['within']) ? ' ' . $rule['within'] : '';
+        $child = ($rule['child'] ?? false) === true ? '>' : ' ';
+        $state = isset($rule['state']) ? self::stateCss($rule['state']) : '';
+        $sibling = match (true) {
+            isset($rule['next']) => '+' . $rule['next'],
+            isset($rule['siblings']) => '~' . $rule['siblings'],
+            default => '',
+        };
+
+        $selectors = [];
+        foreach ($targets as $target) {
+            $selectors[] = $self . $when . $within . $child . $target . $nth . $state . $attr . $sibling . $pseudo;
+        }
+
+        return implode(',', $selectors);
+    }
+
+    /**
+     * Query del media della regola, null se la regola non ha media.
+     * @param array<string,mixed> $rule
+     */
+    public static function mediaQuery(array $rule): ?string
+    {
+        $media = $rule['media'] ?? null;
+
+        return is_string($media) ? (self::MEDIA[$media] ?? null) : null;
+    }
+
+    /**
+     * Suffisso CSS di uno stato fisso o parametrico (is:, has:, not:); null se fuori dalla grammatica.
+     * not: accetta uno stato fisso, is: o has:, mai un altro not:.
+     */
+    public static function stateSuffix(mixed $state): ?string
+    {
+        if (!is_string($state)) {
+            return null;
+        }
+        if (array_key_exists($state, self::STATES)) {
+            return self::STATES[$state];
+        }
+        if (preg_match(self::IS_STATE, $state, $m) === 1) {
+            return '.is-' . $m[1];
+        }
+        if (preg_match('/^has:(.+)$/D', $state, $m) === 1) {
+            return self::isTarget($m[1]) ? ':has(' . $m[1] . ')' : null;
+        }
+        if (preg_match('/^not:(.+)$/D', $state, $m) === 1 && !str_starts_with($m[1], 'not:')) {
+            $inner = self::stateSuffix($m[1]);
+
+            return $inner === null ? null : ':not(' . $inner . ')';
+        }
+
+        return null;
+    }
+
+    /**
+     * Codice dell'errore di un valore di dichiarazione, null se è ammesso.
+     * Un riferimento media:<file> vale solo per le proprietà in URL_PROPERTIES.
+     */
+    public static function valueError(string $property, string|int|float $value): ?string
+    {
+        if (is_float($value) && !is_finite($value)) {
+            return 'unsafe';
+        }
+
+        $text = (string) $value;
+        $refs = count(self::mediaRefs($text));
+        if ($refs > 0 && !in_array($property, self::URL_PROPERTIES, true)) {
+            return 'media-property';
+        }
+        if ($refs > self::MAX_MEDIA_REFS) {
+            return 'media-count';
+        }
+
+        $plain = (string) preg_replace(self::MEDIA_REF, 'none', $text);
+
+        return Sanitizer::cssValue($plain) ? null : 'unsafe';
+    }
+
+    /**
+     * Valore di dichiarazione pronto per il CSS: ogni media:<file> diventa url("...") con l'URL dato dal callback.
+     * Restituisce null se il valore non è ammesso o se un URL non esiste o non è sicuro.
+     */
+    public static function compileValue(string $property, string $value, ?\Closure $media): ?string
+    {
+        if (self::valueError($property, $value) !== null) {
+            return null;
+        }
+
+        $files = self::mediaRefs($value);
+        if ($files === []) {
+            return $value;
+        }
+        if ($media === null) {
+            return null;
+        }
+
+        $urls = [];
+        foreach ($files as $file) {
+            $url = $media($file);
+            if (!is_string($url) || preg_match(self::MEDIA_URL, $url) !== 1) {
+                return null;
+            }
+            $urls[$file] = $url;
+        }
+
+        return (string) preg_replace_callback(
+            self::MEDIA_REF,
+            static fn (array $m): string => 'url("' . $urls[$m[1]] . '")',
+            $value,
+        );
+    }
+
+    /**
+     * Peso di style.custom (byte stimati del CSS prodotto); 0 se la struttura non è valida.
+     */
+    public static function weight(mixed $custom): int
+    {
+        if (self::errors($custom, 'style.custom') !== []) {
+            return 0;
+        }
+
+        $weight = 0;
+        /** @var list<array<string,mixed>> $custom */
+        foreach ($custom as $rule) {
+            $weight += strlen(self::selector($rule, '.nc-xxxxxx')) + 2;
+            foreach ($rule['css'] as $prop => $value) {
+                $weight += strlen((string) $prop) + strlen((string) $value) + 2;
+            }
+            $media = self::mediaQuery($rule);
+            if ($media !== null) {
+                $weight += strlen($media) + 8;
+            }
+        }
+
+        return $weight;
     }
 
     /**
@@ -282,7 +500,7 @@ final class CustomRules
     {
         $rules = [];
         foreach ($legacy as $selector => $declarations) {
-            if (count($rules) === self::MAX_RULES) {
+            if (count($rules) === self::LEGACY_MAX) {
                 break;
             }
             $rule = self::parseLegacy((string) $selector, $declarations);
@@ -387,15 +605,134 @@ final class CustomRules
         };
     }
 
-    private static function isState(mixed $state): bool
+    /** Suffisso di una lista di stati (when, state): stringa singola o lista di 1-3, in AND. */
+    private static function stateCss(mixed $states): string
     {
-        return is_string($state) && array_key_exists($state, self::STATES);
+        $list = is_array($states) && array_is_list($states) ? $states : [$states];
+        $css = '';
+        foreach ($list as $state) {
+            $css .= (string) self::stateSuffix($state);
+        }
+
+        return $css;
     }
 
+    /** @param array<string,mixed> $attr */
+    private static function attrCss(array $attr): string
+    {
+        $css = '';
+        foreach ($attr as $name => $value) {
+            $css .= $value === true ? '[' . $name . ']' : '[' . $name . '="' . $value . '"]';
+        }
+
+        return $css;
+    }
+
+    /** Errore di when/state: una stringa o una lista di 1-3 stati validi. */
+    private static function stateError(string $path, mixed $value): ?ValidationError
+    {
+        $states = is_array($value) && array_is_list($value) ? $value : [$value];
+        if ($states === [] || count($states) > self::MAX_STATES) {
+            return new ValidationError(
+                path: $path,
+                message: 'state list must have 1 to ' . self::MAX_STATES . ' states',
+                got: count($states),
+                fix: 'use one to ' . self::MAX_STATES . ' states, applied together',
+            );
+        }
+        foreach ($states as $state) {
+            if (self::stateSuffix($state) === null) {
+                return self::invalid($path, 'unknown state', $state, self::stateNames());
+            }
+        }
+
+        return null;
+    }
+
+    /** Errore di target: un elemento o una lista di 1-6 target distinti. */
+    private static function targetError(string $path, mixed $value): ?ValidationError
+    {
+        $targets = is_array($value) && array_is_list($value) ? $value : [$value];
+        if ($targets === [] || count($targets) > self::MAX_TARGETS) {
+            return new ValidationError(
+                path: $path,
+                message: 'target list must have 1 to ' . self::MAX_TARGETS . ' targets',
+                got: count($targets),
+                fix: 'use at most ' . self::MAX_TARGETS . ' targets, or split the rule',
+            );
+        }
+        foreach ($targets as $target) {
+            if (!self::isTarget($target)) {
+                return self::invalid($path, 'unknown target', $target, self::targetNames());
+            }
+        }
+        if (count(array_unique($targets)) !== count($targets)) {
+            return new ValidationError(
+                path: $path,
+                message: 'duplicate target',
+                got: $value,
+                fix: 'list each target once',
+            );
+        }
+
+        return null;
+    }
+
+    /** @return list<string> */
+    private static function stateNames(): array
+    {
+        return [...array_keys(self::STATES), 'is:<name>', 'has:<target>', 'not:<state>'];
+    }
+
+    /** @return list<string> */
+    private static function targetNames(): array
+    {
+        return [...self::ELEMENTS, '.nc-<name>', '.u-<name>'];
+    }
+
+    /** @return list<string> */
+    private static function classNames(): array
+    {
+        return ['.nc-<name>', '.u-<name>'];
+    }
+
+    /** @return list<string> */
+    private static function mediaRefs(string $value): array
+    {
+        preg_match_all(self::MEDIA_REF, $value, $m);
+
+        return $m[1];
+    }
+
+    /** Vero per un elemento (ELEMENTS) o una classe di progetto (.nc-) o di utilità (.u-). */
     private static function isTarget(mixed $target): bool
     {
-        return is_string($target)
-            && (in_array($target, self::ELEMENTS, true) || preg_match(self::CLASS_NAME, $target) === 1);
+        return is_string($target) && (in_array($target, self::ELEMENTS, true) || self::isClass($target));
+    }
+
+    /** Vero per una classe .nc-<name> o .u-<name>. */
+    private static function isClass(mixed $class): bool
+    {
+        return is_string($class)
+            && (preg_match(self::CLASS_NAME, $class) === 1 || preg_match(self::U_CLASS, $class) === 1);
+    }
+
+    /** Vero per un oggetto di 1-3 coppie data- o aria- con valore stringa oppure true. */
+    private static function isAttr(mixed $attr): bool
+    {
+        if (!is_array($attr) || array_is_list($attr) || count($attr) > self::MAX_ATTRS) {
+            return false;
+        }
+        foreach ($attr as $name => $value) {
+            if (!is_string($name) || preg_match(self::ATTR_NAME, $name) !== 1) {
+                return false;
+            }
+            if ($value !== true && (!is_string($value) || preg_match(self::ATTR_VALUE, $value) !== 1)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static function isNth(mixed $nth): bool

@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-breadcrumbs ol {
   display: flex;
   flex-wrap: wrap;
@@ -18,4 +22,5 @@
   .nc-breadcrumbs li + li::before {
     content: var(--nc-breadcrumbs-separator, "\203A") / "";
   }
+}
 }

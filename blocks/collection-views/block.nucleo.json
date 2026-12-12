@@ -1,0 +1,29 @@
+{
+  "name": "nc/collection-views",
+  "version": 1,
+  "title": "Collection views",
+  "category": "dynamic",
+  "description": "Switch between grid and rows of a nc/collection (its settings.views). Inside nc/collection it may sit in any container; outside it needs settings.target.",
+  "aiHints": "Use it to place the grid and rows switch of a nc/collection where the layout needs it. It shows the views listed in settings.views of the collection and has no settings of its own apart from target. Inside nc/collection it may sit in any container, with any order; outside it needs settings.target set to the id of the collection. The labels come from the grid and rows messages of the collection.",
+  "content": {},
+  "settings": {
+    "target": { "type": "string", "pattern": "^[a-z0-9]{1,12}$", "description": "Id of the nc/collection when the part is outside it; empty inside it." }
+  },
+  "supports": {
+    "style": ["typography", "color", "spacing"]
+  },
+  "children": false,
+  "parents": null,
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "messages": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer",
+  "anatomy": {
+    "views": { "selector": " .nc-collection__views", "element": "div" },
+    "view": { "selector": " .nc-collection__view", "element": "button" }
+  }
+}

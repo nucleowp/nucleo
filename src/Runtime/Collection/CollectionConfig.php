@@ -6,6 +6,7 @@ namespace Nucleo\Runtime\Collection;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Content\FieldValues;
 
 /**
@@ -21,10 +22,6 @@ use Nucleo\Content\FieldValues;
  */
 final class CollectionConfig
 {
-    /** Schede per pagina al massimo con paginazione (pages, more) e senza (none). */
-    private const MAX_PAGE = 48;
-    private const MAX_ALL = 200;
-
     private const MAX_FILTERS = 12;
     private const MAX_SORTS = 8;
     private const KEY_RE = '/\A[a-z][a-z0-9_]{0,23}\z/';
@@ -111,6 +108,10 @@ final class CollectionConfig
         public readonly string $closeIcon = '',
         /** Dropdown del cassetto mobile: same (come sono) o expanded (aperti, con titolo). */
         public readonly string $drawerFilters = 'same',
+        /** Posizione dell'icona del pulsante Applica: start o end. */
+        public readonly string $applyIconPosition = 'start',
+        /** Icona del pulsante Applica solo per i lettori di schermo (l'etichetta resta nascosta a vista). */
+        public readonly bool $applyIconOnly = false,
     ) {
     }
 
@@ -135,14 +136,19 @@ final class CollectionConfig
         $orderby = self::validOrderby($settings['orderby'] ?? null, $fieldTypes, $source)
             ? (string) $settings['orderby']
             : ($terms ? 'name' : 'date');
-        // Senza paginazione l'elenco intero sta in una pagina: il tetto sale da 48 a 200; oltre il tetto vale il tetto.
+        // Senza paginazione l'elenco intero sta in una pagina: il tetto è collection.perPageAll (di serie 200) invece di
+        // collection.perPage (di serie 48); oltre il tetto vale il tetto.
         $paging = self::enum($settings['paging'] ?? null, ['pages', 'more', 'none'], 'pages');
-        $perPage = min(self::intIn($settings['perPage'] ?? null, 1, self::MAX_ALL, 12), $paging === 'none' ? self::MAX_ALL : self::MAX_PAGE);
+        $maxAll = \Nucleo\Policy\Policies::get('collection.perPageAll');
+        $perPage = min(self::intIn($settings['perPage'] ?? null, 1, max($maxAll, \Nucleo\Policy\Policies::get('collection.perPage')), 12), $paging === 'none' ? $maxAll : \Nucleo\Policy\Policies::get('collection.perPage'));
 
         $prefix = self::matching($settings['prefix'] ?? null, self::PREFIX_RE);
         if ($prefix === '') {
             $prefix = 'f';
         }
+
+        $apply = IconSlot::resolve('nc/collection', $settings, 'apply');
+        $close = IconSlot::resolve('nc/collection', $settings, 'close');
 
         return new self(
             node: $node,
@@ -177,8 +183,10 @@ final class CollectionConfig
             toolbar: self::parseToolbar($settings['toolbar'] ?? null),
             applyMode: self::enum($settings['applyMode'] ?? null, ['instant', 'deferred'], 'instant'),
             drawerSide: self::enum($settings['drawerSide'] ?? null, ['full', 'bottom', 'left', 'right'], 'full'),
-            applyIcon: self::matching($settings['applyIcon'] ?? null, self::ICON_RE),
-            closeIcon: self::matching($settings['closeIcon'] ?? null, self::ICON_RE),
+            applyIcon: self::matching($apply['name'], self::ICON_RE),
+            closeIcon: self::matching($close['name'], self::ICON_RE),
+            applyIconPosition: $apply['position'] === 'end' ? 'end' : 'start',
+            applyIconOnly: $apply['only'],
             drawerFilters: self::enum($settings['drawerFilters'] ?? null, self::DRAWER_FILTERS, 'same'),
         );
     }
@@ -189,7 +197,7 @@ final class CollectionConfig
      */
     public static function fromArray(array $data): ?self
     {
-        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => [], 'sortLabelPosition' => 'outside', 'toolbar' => null, 'applyMode' => 'instant', 'drawerSide' => 'full', 'applyIcon' => '', 'closeIcon' => '', 'drawerFilters' => 'same'];
+        $data += ['taxonomy' => '', 'parent' => '', 'hideEmpty' => true, 'cardSize' => 'auto', 'where' => [], 'archive' => false, 'then' => '', 'thenOrder' => 'asc', 'params' => [], 'whereExpr' => '', 'orderBy' => [], 'sortLabelPosition' => 'outside', 'toolbar' => null, 'applyMode' => 'instant', 'drawerSide' => 'full', 'applyIcon' => '', 'closeIcon' => '', 'drawerFilters' => 'same', 'applyIconPosition' => 'start', 'applyIconOnly' => false];
         if (
             !self::hasTypes($data, [
             'node' => 'string', 'source' => 'string', 'component' => 'string', 'postType' => 'string',
@@ -200,7 +208,7 @@ final class CollectionConfig
             'where' => 'list', 'archive' => 'bool', 'then' => 'string', 'thenOrder' => 'string',
             'whereExpr' => 'string', 'orderBy' => 'list', 'sortLabelPosition' => 'string',
             'applyMode' => 'string', 'drawerSide' => 'string', 'applyIcon' => 'string', 'closeIcon' => 'string',
-            'drawerFilters' => 'string',
+            'drawerFilters' => 'string', 'applyIconPosition' => 'string', 'applyIconOnly' => 'bool',
             ])
         ) {
             return null;
@@ -315,13 +323,15 @@ final class CollectionConfig
             applyIcon: $data['applyIcon'],
             closeIcon: $data['closeIcon'],
             drawerFilters: $data['drawerFilters'],
+            applyIconPosition: $data['applyIconPosition'],
+            applyIconOnly: $data['applyIconOnly'],
         );
     }
 
     /** @return array<string,mixed> */
     public function toArray(): array
     {
-        return [
+        $data = [
             'node' => $this->node,
             'source' => $this->source,
             'component' => $this->component,
@@ -356,6 +366,15 @@ final class CollectionConfig
             'closeIcon' => $this->closeIcon,
             'drawerFilters' => $this->drawerFilters,
         ];
+        // Le chiavi dell'icona nuova si scrivono solo quando cambiano il default: i dati salvati restano uguali.
+        if ($this->applyIconPosition !== 'start') {
+            $data['applyIconPosition'] = $this->applyIconPosition;
+        }
+        if ($this->applyIconOnly) {
+            $data['applyIconOnly'] = true;
+        }
+
+        return $data;
     }
 
     /**

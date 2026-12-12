@@ -195,7 +195,7 @@ final class AgentsPage
                         <div>
                             <span class="nc-page__kicker">Nucleo</span>
                             <h1 class="nc-page__title"><?php esc_html_e('AI Agents', 'nucleo'); ?></h1>
-                            <p class="nc-page__subtitle"><?php esc_html_e('Connect agents such as Claude Desktop or Claude Code to this site.', 'nucleo'); ?></p>
+                            <p class="nc-page__subtitle"><?php esc_html_e('Connect AI agents to this site through MCP.', 'nucleo'); ?></p>
                         </div>
                     </div>
                 </header>
@@ -305,7 +305,7 @@ final class AgentsPage
                                 </div>
                             </div>
                             <ol>
-                                <li><?php esc_html_e("In the MCP client (for example Claude Desktop), enter the MCP server URL.", 'nucleo'); ?></li>
+                                <li><?php esc_html_e('In the MCP client, enter the MCP server URL.', 'nucleo'); ?></li>
                                 <li><?php esc_html_e("The client opens the WordPress authorization page: sign in and approve. From there it gets its tokens on its own.", 'nucleo'); ?></li>
                                 <li><?php esc_html_e("If the client asks for an already registered client_id, use the one of an agent added on this page.", 'nucleo'); ?></li>
                             </ol>

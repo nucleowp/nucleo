@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-calendar {
   display: flex;
   flex-wrap: wrap;
@@ -39,4 +43,5 @@
 .nc-calendar__icon svg {
   width: 100%;
   height: 100%;
+}
 }

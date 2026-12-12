@@ -12,7 +12,7 @@ use Nucleo\Blocks\RenderContext;
 
 final class SectionRenderer implements Renderer
 {
-    private const TAGS = ['section', 'header', 'footer', 'main', 'div', 'aside', 'nav'];
+    public const TAGS = ['section', 'header', 'footer', 'main', 'div', 'aside', 'nav'];
 
     public function render(Node $node, RenderContext $ctx): string
     {

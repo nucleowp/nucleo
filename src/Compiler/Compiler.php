@@ -43,7 +43,18 @@ final class Compiler
         $scope = ($doc['kind'] ?? 'page') === 'page'
             ? ''
             : substr(sha1((string) wp_json_encode([$doc['kind'] ?? '', $doc['meta'] ?? [], $rawRoot])), 0, 4) . '-';
-        $css = (new StyleCompiler($this->tokens, $this->breakpoints, $this->registry->partSelectors()))->compile($root, $scope);
+        // media:<file> diventa l'URL dell'allegato; un file sconosciuto fa scartare la dichiarazione.
+        // L'allegato entra nelle dipendenze: la pagina si ricompila quando cambia.
+        $mediaDeps = [];
+        $media = static function (string $file) use (&$mediaDeps): ?string {
+            $hit = LinkTargets::lookup(['kind' => 'media', 'type' => 'attachment', 'slug' => $file, 'fragment' => '']);
+            if ($hit !== null && $hit['dep'] !== null) {
+                $mediaDeps[] = $hit['dep'];
+            }
+
+            return $hit['url'] ?? null;
+        };
+        $css = (new StyleCompiler($this->tokens, $this->breakpoints, $this->registry->partSelectors(), $this->registry->roleSelectors(), $media))->compile($root, $scope);
 
         // Chiave dei marcatori live: dipende solo dal documento, quindi la pagina riletta dal JS ha le stesse chiavi.
         $liveKey = substr(sha1((string) wp_json_encode([$doc['kind'] ?? '', $doc['meta'] ?? [], $rawRoot])), 0, 8);
@@ -70,9 +81,9 @@ final class Compiler
             $css->css,
             $types,
             $ctx->slots(),
-            ['styles' => $styles, 'scripts' => $scripts],
+            ['styles' => $styles, 'scripts' => $scripts, 'behaviors' => $ctx->usesBehaviors(), 'siteScripts' => $ctx->siteScripts()],
             $ctx->lcpNodeId(),
-            $ctx->deps(),
+            array_values(array_unique(array_merge($ctx->deps(), $mediaDeps))),
         );
     }
 
@@ -96,6 +107,7 @@ final class Compiler
             bind: self::arrayOf($raw, 'bind'),
             children: $children,
             ref: is_string($raw['ref'] ?? null) ? $raw['ref'] : null,
+            behaviors: array_values(array_filter(self::arrayOf($raw, 'behaviors'), 'is_array')),
         );
     }
 

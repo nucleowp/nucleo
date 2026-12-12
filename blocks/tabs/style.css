@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-tabs__list {
   display: flex;
   flex-wrap: wrap;
@@ -36,4 +40,5 @@
 
 .nc-tabs.is-ready .nc-tabs__panel.is-active {
   display: block;
+}
 }

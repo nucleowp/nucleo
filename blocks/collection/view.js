@@ -8,6 +8,11 @@
 	const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 	const TOOL_SELECTOR = '.nc-collection__menu-search, .nc-collection__facet, .nc-collection__index, .nc-collection__chosen, .nc-collection__menu-count, .nc-collection__more-options';
 
+	// Evento del blocco: false se un ascoltatore ha annullato un evento cancellabile.
+	function emit(root, name, detail, cancelable) {
+		return root.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable: !!cancelable, detail: detail || {} }));
+	}
+
 	// Coppie [nome, valore] di FormData in URLSearchParams, senza valori vuoti.
 	function paramsFromEntries(entries) {
 		const out = new URLSearchParams();
@@ -68,12 +73,95 @@
 		return current.pathname + (qs ? '?' + qs : '') + current.hash;
 	}
 
+	// Forma compilata di un messaggio (docs/contracts/messages.md): JSON di segmenti, da un testo che inizia con "[".
+	// Restituisce la lista, o null se il testo è di un altro tipo o il JSON non è valido.
+	function compiledSegments(text) {
+		if (typeof text !== 'string' || text.charAt(0) !== '[') return null;
+		try {
+			return JSON.parse(text);
+		} catch (err) {
+			return null;
+		}
+	}
+
+	// Testo di un argomento letterale; assente = ''.
+	function literalArg(value) {
+		return value === undefined || value === null ? '' : String(value);
+	}
+
+	// Numero del soggetto: numero o stringa numerica (come is_numeric); altrimenti null.
+	function numberOf(value) {
+		if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+		if (typeof value === 'string' && /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/.test(value)) return Number(value);
+		return null;
+	}
+
+	// Un filtro di un messaggio, come Builtins. Soggetto vuoto: il risultato è vuoto, tranne che per default.
+	function messageFilter(name, subject, args) {
+		if (name === 'default') {
+			const blank = subject === null || subject === undefined || /^\s*$/.test(String(subject));
+			return blank ? literalArg(args[0]) : String(subject);
+		}
+		if (subject === null || subject === undefined || subject === '') return '';
+		if (name === 'plural') {
+			const n = numberOf(subject);
+			if (n === null) return '';
+			let form = args[1];
+			if (n === 0) form = args[2] === undefined || args[2] === null ? args[1] : args[2];
+			else if (Math.abs(n) === 1) form = args[0];
+			return literalArg(form).split('{value}').join(String(n));
+		}
+		const text = String(subject);
+		switch (name) {
+			case 'upper': return text.toUpperCase();
+			case 'lower': return text.toLowerCase();
+			case 'capitalize': {
+				const chars = Array.from(text);
+				return chars.length ? chars[0].toUpperCase() + chars.slice(1).join('') : '';
+			}
+			case 'truncate': {
+				const n = parseInt(literalArg(args[0]), 10) || 0;
+				const chars = Array.from(text);
+				if (chars.length <= n) return text;
+				return chars.slice(0, n - 1).join('').replace(/\s+$/, '') + '…';
+			}
+			case 'template': return literalArg(args[0]).split('{value}').join(text);
+			default: return text;
+		}
+	}
+
+	// Testo di un messaggio dalla forma compilata: segmenti stringa o {v, f} (f: [filtro, ...argomenti]).
+	// Valore assente = ''. I segmenti {x}, solo lato server, non danno testo.
+	function messageText(segments, vars) {
+		const map = vars || {};
+		let out = '';
+		for (const seg of Array.isArray(segments) ? segments : []) {
+			if (typeof seg === 'string') {
+				out += seg;
+				continue;
+			}
+			if (!seg || typeof seg !== 'object' || typeof seg.v !== 'string') continue;
+			let value = Object.prototype.hasOwnProperty.call(map, seg.v) ? map[seg.v] : '';
+			if (value === null || value === undefined || typeof value === 'object') value = '';
+			for (const f of Array.isArray(seg.f) ? seg.f : []) {
+				if (!Array.isArray(f) || typeof f[0] !== 'string') continue;
+				value = messageFilter(f[0], value, f.slice(1));
+			}
+			out += String(value);
+		}
+		return out;
+	}
+
 	function statusText(template, count) {
+		const segments = compiledSegments(template);
+		if (segments) return messageText(segments, { count });
 		return String(template).split('{count}').join(String(count));
 	}
 
-	// Sostituisce {nome} con vars.nome; i token senza valore restano come sono.
+	// Sostituisce {nome} con vars.nome; i token senza valore restano come sono. Forma compilata: messageText.
 	function fillTemplate(tpl, vars) {
+		const segments = compiledSegments(tpl);
+		if (segments) return messageText(segments, vars);
 		return String(tpl).replace(/\{(\w+)\}/g, (token, name) => (vars && Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : token));
 	}
 
@@ -85,9 +173,10 @@
 	}
 
 	// Valori scelti nel modulo: opzioni spuntate dei filtri (il valore vuoto "tutti" no) e testo della ricerca.
-	function chosenValues(form) {
+	// fields: campi del modulo e dei pezzi fuori (ADR-017 6); senza pezzi, solo quelli del modulo.
+	function chosenValues(form, fields) {
 		const out = [];
-		for (const input of form.querySelectorAll('input')) {
+		for (const input of fields ? fields('input') : form.querySelectorAll('input')) {
 			if (input.type === 'search') {
 				const value = String(input.value || '').trim();
 				if (value !== '') out.push({ filter: filterOf(input), value, label: value });
@@ -273,7 +362,7 @@
 		liveTimer = setTimeout(refreshLive, LIVE_DELAY);
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -281,15 +370,38 @@
 		const doc = root.getAttribute('data-doc');
 		const node = root.getAttribute('data-nc-collection');
 		const ownParams = (root.getAttribute('data-params') || '').split(' ').filter(Boolean);
-		const form = root.querySelector('.nc-collection__form');
-		const results = root.querySelector('.nc-collection__results');
-		const countEl = root.querySelector('.nc-collection-count');
-		const statusEl = root.querySelector('.nc-collection__status');
-		const openBtn = root.querySelector('.nc-collection__open');
-		const panel = root.querySelector('.nc-collection__panel');
-		const views = root.querySelector('.nc-collection__views');
-		const chipsEl = root.querySelector('[data-active]');
+		// Pezzi fuori dalla radice: [data-nc-for="<nodo>"] nel documento (ADR-017 6). Quelli dentro la radice li trova la radice.
+		const parts = node ? Array.from(document.querySelectorAll('[data-nc-for]')).filter((el) => el.getAttribute('data-nc-for') === node && !root.contains(el)) : [];
+		// Ricerca nella radice e nei pezzi fuori.
+		const within = (selector) => {
+			const list = Array.from(root.querySelectorAll(selector));
+			for (const part of parts) list.push(...part.querySelectorAll(selector));
+			return list;
+		};
+		const one = (selector) => within(selector)[0] || null;
+		const inScope = (el) => root.contains(el) || parts.some((part) => part.contains(el));
+		const form = one('.nc-collection__form');
+		const results = one('.nc-collection__results');
+		const countEl = one('.nc-collection-count');
+		const statusEl = one('.nc-collection__status');
+		const openBtn = one('.nc-collection__open');
+		const panel = one('.nc-collection__panel');
+		const views = one('.nc-collection__views');
+		const chipsEl = one('[data-active]');
 		if (!endpoint || !form || !results) return;
+		// Campi dei pezzi fuori: il modulo li riceve con l'attributo form, assegnato qui (ADR-017 6).
+		const fields = (selector) => [...form.querySelectorAll(selector), ...parts.flatMap((part) => Array.from(part.querySelectorAll(selector)))];
+		if (parts.length) {
+			if (!form.id) form.id = 'nc-' + node + '-form';
+			for (const part of parts) {
+				for (const field of part.querySelectorAll('input, select, button')) field.setAttribute('form', form.id);
+			}
+		}
+		// Clic, tasti, cambi e input della radice e dei pezzi fuori.
+		const listen = (type, handler) => {
+			root.addEventListener(type, handler);
+			for (const part of parts) part.addEventListener(type, handler);
+		};
 
 		root.classList.add('is-enhanced');
 		let seq = 0;
@@ -299,11 +411,11 @@
 		const deferred = root.getAttribute('data-apply') === 'deferred';
 		const mobile = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
 		// Contenitori con strumenti per le opzioni (ricerca, facet, indice, scelte, conteggio, altre).
-		const toolScopes = new Set(Array.from(root.querySelectorAll(TOOL_SELECTOR), toolScope));
+		const toolScopes = new Set(within(TOOL_SELECTOR).map((el) => toolScope(el)));
 
 		const hit = (target, selector) => {
 			const el = target && target.closest ? target.closest(selector) : null;
-			return el && root.contains(el) ? el : null;
+			return el && inScope(el) ? el : null;
 		};
 		const isDrawerOpen = () => !!panel && panel.classList.contains('is-open');
 		const currentParams = () => paramsFromEntries(new FormData(form));
@@ -329,13 +441,13 @@
 			// Totale dei risultati: l'endpoint lo chiama count (found resta per i componenti che lo passano).
 			const found = typeof data.count === 'number' ? data.count : data.found;
 			if (typeof found === 'number') {
-				for (const el of root.querySelectorAll('[data-hide-zero]')) el.hidden = found === 0;
+				for (const el of within('[data-hide-zero]')) el.hidden = found === 0;
 				// Solo i testi con {count} dei risultati: +N e il conteggio del menu hanno i loro valori.
-				for (const el of root.querySelectorAll('[data-template]:not(.nc-collection__more-options):not(.nc-collection__menu-count)')) {
+				for (const el of within('[data-template]:not(.nc-collection__more-options):not(.nc-collection__menu-count)')) {
 					el.textContent = api.fillTemplate(el.getAttribute('data-template'), { count: found });
 				}
 			}
-			for (const fieldset of root.querySelectorAll('[data-filter]')) {
+			for (const fieldset of within('[data-filter]')) {
 				const filter = fieldset.getAttribute('data-filter');
 				if (!api.hasCountsFor(data.counts, filter)) continue;
 				// data-count sul wrapper: paren (predefinito), plain, none. data-empty="hide" nasconde le opzioni a zero.
@@ -358,15 +470,15 @@
 
 		// Aggiunge gli <li> e i gruppi (section) della risposta e sostituisce il pager. Restituisce i nodi nuovi da mettere a fuoco.
 		function appendItems(html) {
-			const items = root.querySelector('.nc-collection__items');
-			const groups = root.querySelector('.nc-collection__groups');
+			const items = one('.nc-collection__items');
+			const groups = one('.nc-collection__groups');
 			const wrap = document.createElement('div');
 			wrap.innerHTML = html;
 			const added = Array.from(wrap.children).filter((el) => el.tagName === 'LI');
 			if (items) for (const li of added) items.appendChild(li);
 			const sections = Array.from(wrap.querySelectorAll('.nc-collection__group'));
 			if (groups) for (const section of sections) groups.appendChild(section);
-			const oldPager = root.querySelector('.nc-collection__pager');
+			const oldPager = one('.nc-collection__pager');
 			const newPager = wrap.querySelector('.nc-collection__pager');
 			if (oldPager && newPager) oldPager.replaceWith(newPager);
 			else if (oldPager) oldPager.remove();
@@ -388,7 +500,7 @@
 
 		// Imposta il controllo del filtro (select, radio o checkbox) sul valore indicato.
 		function setFilterValue(filter, value) {
-			const fieldset = Array.from(form.querySelectorAll('[data-filter]')).find((el) => el.getAttribute('data-filter') === filter);
+			const fieldset = fields('[data-filter]').find((el) => el.getAttribute('data-filter') === filter);
 			if (!fieldset) return;
 			const select = fieldset.tagName === 'SELECT' ? fieldset : fieldset.querySelector('select');
 			if (select) {
@@ -403,7 +515,7 @@
 		// Imposta i valori di un filtro (array per opzioni, testo per la ricerca) senza inviare nulla.
 		function setValues(key, values) {
 			const list = Array.isArray(values) ? values.map(String) : null;
-			for (const input of form.querySelectorAll('input')) {
+			for (const input of fields('input')) {
 				if (!key || filterOf(input) !== key) continue;
 				if (input.type === 'search') {
 					input.value = list ? list.join(' ') : String(values);
@@ -422,7 +534,7 @@
 		function clearChip(chip) {
 			const filter = chip.getAttribute('data-filter');
 			const value = chip.getAttribute('data-value');
-			for (const input of form.querySelectorAll('input')) {
+			for (const input of fields('input')) {
 				if (input.type === 'search') {
 					if (filterOf(input) === filter) input.value = '';
 					continue;
@@ -459,7 +571,7 @@
 		// Chip dei valori scelti, ricostruiti dal modulo; il contenitore si nasconde se non ce ne sono.
 		function rebuildChips() {
 			if (!chipsEl) return;
-			const chips = api.chosenValues(form);
+			const chips = api.chosenValues(form, fields);
 			chipsEl.textContent = '';
 			for (const chip of chips) chipsEl.appendChild(chipButton(chip));
 			chipsEl.hidden = chips.length === 0;
@@ -470,25 +582,25 @@
 			const key = row.getAttribute('data-chosen') || '';
 			const values = new Set(Array.from(scope.querySelectorAll('[data-option]'), (el) => el.getAttribute('data-option')));
 			for (const old of Array.from(row.querySelectorAll('.nc-collection__chip'))) old.remove();
-			const chips = api.chosenValues(form).filter((chip) => chip.filter === key && values.has(chip.value));
+			const chips = api.chosenValues(form, fields).filter((chip) => chip.filter === key && values.has(chip.value));
 			for (const chip of chips) row.appendChild(chipButton(chip));
 			row.hidden = chips.length === 0;
 		}
 
 		// Svuota il modulo a mano: form.reset() riporterebbe i valori del markup iniziale, cioè dell'URL di partenza.
 		function clearForm() {
-			for (const input of form.querySelectorAll('input')) {
+			for (const input of fields('input')) {
 				const type = input.type;
 				if (type === 'checkbox') input.checked = false;
 				else if (type === 'radio') input.checked = input.value === '';
 				else if (['text', 'number', 'date', 'search'].includes(type)) input.value = '';
 			}
-			for (const select of form.querySelectorAll('select')) select.selectedIndex = 0;
+			for (const select of fields('select')) select.selectedIndex = 0;
 		}
 
 		// Badge dei menu a tendina: numero di opzioni spuntate, nascosto a zero.
 		function refreshBadges() {
-			for (const badge of root.querySelectorAll('[data-badge]')) {
+			for (const badge of within('[data-badge]')) {
 				const details = badge.closest('.nc-collection__dropdown');
 				if (!details) continue;
 				const count = api.badgeCount(details);
@@ -562,7 +674,7 @@
 
 		// Wrapper con data-empty="hide" nascosti quando non resta nessuna opzione.
 		function refreshEmptyFilters() {
-			for (const wrapper of root.querySelectorAll('[data-filter][data-empty="hide"]')) {
+			for (const wrapper of within('[data-filter][data-empty="hide"]')) {
 				wrapper.hidden = api.filterEmpty(wrapper);
 			}
 		}
@@ -596,6 +708,7 @@
 		// Ricarica i risultati con lo stato del modulo. Errore: invio GET senza script.
 		async function refresh() {
 			const params = currentParams();
+			if (!emit(root, 'nc-collection:beforeupdate', { params }, true)) return;
 			const mine = ++seq;
 			let data;
 			try {
@@ -663,7 +776,7 @@
 
 		function setView(name) {
 			root.setAttribute('data-view', name);
-			for (const btn of root.querySelectorAll('.nc-collection__views [data-view]')) {
+			for (const btn of within('.nc-collection__views [data-view]')) {
 				btn.setAttribute('aria-pressed', String(btn.getAttribute('data-view') === name));
 			}
 			try {
@@ -727,15 +840,21 @@
 			}
 		}
 
-		form.addEventListener('submit', (event) => {
+		const onSubmit = (event) => {
 			event.preventDefault();
 			clearTimeout(timer);
+			// Composta: l'invio da un pezzo dentro un offcanvas aperto della radice chiude quell'offcanvas (ADR-017 5).
+			if (root.classList.contains('nc-collection--composed')) {
+				const source = event.submitter || document.activeElement;
+				const oc = source && source.closest ? source.closest('.nc-offcanvas') : null;
+				if (oc && root.contains(oc) && oc.classList.contains('is-open') && oc.ncOffcanvas) oc.ncOffcanvas.close();
+			}
 			// Con il drawer aperto, l'invio chiude il drawer dopo l'aggiornamento.
 			refresh().then(() => {
 				if (isDrawerOpen()) closeDrawer(true);
 			});
-		});
-		form.addEventListener('change', (event) => {
+		};
+		const onChange = (event) => {
 			clearTimeout(timer);
 			refreshBadges();
 			refreshAllTools();
@@ -743,22 +862,30 @@
 			const sorting = event && event.target && event.target.closest && event.target.closest('.nc-collection__sort');
 			if (deferred && !sorting) preview();
 			else refresh();
-		});
-		form.addEventListener('input', (event) => {
+		};
+		const onInput = (event) => {
 			if (event.target.type !== 'search') return;
 			clearTimeout(timer);
 			timer = setTimeout(deferred ? preview : refresh, SEARCH_DELAY);
-		});
+		};
+		form.addEventListener('submit', onSubmit);
+		form.addEventListener('change', onChange);
+		form.addEventListener('input', onInput);
+		// I pezzi fuori dal modulo non sono nel form: il cambio e l'input arrivano a loro.
+		for (const part of parts) {
+			part.addEventListener('change', onChange);
+			part.addEventListener('input', onInput);
+		}
 
 		// La ricerca nel menu filtra le opzioni già presenti: non invia il form.
-		for (const search of root.querySelectorAll('.nc-collection__menu-search')) {
+		for (const search of within('.nc-collection__menu-search')) {
 			search.addEventListener('input', (event) => {
 				event.stopPropagation();
 				filterMenu(search);
 			});
 		}
 
-		root.addEventListener('click', (event) => {
+		const onClick = (event) => {
 			// Con il menu forzato aperto (drawer espanso) il riepilogo non chiude il menu.
 			if (hit(event.target, 'details[data-forced-open] > summary')) {
 				event.preventDefault();
@@ -844,15 +971,14 @@
 				return;
 			}
 			if (hit(event.target, '.nc-collection__close')) closeDrawer(true);
-		});
-
-		root.addEventListener('keydown', (event) => {
+		};
+		const onKeydown = (event) => {
 			if (event.key === 'Tab' && isDrawerOpen()) {
 				trapFocus(event);
 				return;
 			}
 			if (event.key !== 'Escape') return;
-			const dropdown = root.querySelector('details.nc-collection__dropdown[open]:not([data-forced-open])');
+			const dropdown = one('details.nc-collection__dropdown[open]:not([data-forced-open])');
 			if (dropdown) {
 				dropdown.open = false;
 				const summary = dropdown.querySelector('summary');
@@ -860,10 +986,12 @@
 				return;
 			}
 			if (isDrawerOpen()) closeDrawer(true);
-		});
+		};
+		listen('click', onClick);
+		listen('keydown', onKeydown);
 
 		// Form nc/search della pagina con data-nc-target: l'invio copia il valore nel campo della collezione.
-		const searchInputs = Array.from(root.querySelectorAll('input[type="search"]'));
+		const searchInputs = within('input[type="search"]');
 		const searchNames = searchInputs.map((input) => input.name);
 		// Il campo di ricerca che il form esterno pilota non si mostra nella collezione.
 		const externalTargets = Array.from(document.querySelectorAll('form[data-nc-target]'), (el) => el.getAttribute('data-nc-target'));
@@ -887,7 +1015,7 @@
 		}
 
 		// Chiudi nasce con hidden (senza script non serve): con lo script lo mostra il CSS del drawer aperto.
-		for (const close of root.querySelectorAll('.nc-collection__close')) close.hidden = false;
+		for (const close of within('.nc-collection__close')) close.hidden = false;
 
 		if (openBtn) {
 			const sync = () => {
@@ -917,6 +1045,7 @@
 			apply: () => refresh(),
 			preview: () => preview(),
 		};
+		emit(root, 'nc-collection:ready', {}, false);
 
 		refreshBadges();
 		refreshAllTools();

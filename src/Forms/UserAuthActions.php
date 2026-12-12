@@ -24,14 +24,11 @@ final class UserAuthActions
         'invalid_username', 'invalid_email', 'incorrect_password', 'empty_username', 'empty_password', 'spammer_account',
     ];
 
-    /** Tentativi di accesso per login (riusciti o no) in LOGIN_WINDOW secondi. */
-    public const LOGIN_LIMIT = 10;
+    /** Finestra dei tentativi di accesso per login (riusciti o no); il numero è la policy users.loginLimit. */
     public const LOGIN_WINDOW = 900;
-    /** Richieste di recupero per indirizzo o login. */
-    public const LOST_LIMIT = 3;
+    /** Finestra delle richieste di recupero per indirizzo o login; il numero è la policy users.lostPasswordLimit. */
     public const LOST_WINDOW = 900;
-    /** Registrazioni per IP. */
-    public const REGISTER_LIMIT = 5;
+    /** Finestra delle registrazioni per IP; il numero è la policy users.registerLimit. */
     public const REGISTER_WINDOW = 3600;
     /** Intervallo minimo tra due link di attivazione per lo stesso account. */
     public const ACTIVATION_RESEND = 600;
@@ -54,7 +51,7 @@ final class UserAuthActions
             $account = get_user_by('email', $login);
         }
         $key = $account instanceof WP_User ? 'login|' . $account->ID : 'login|' . UserActions::identity($login);
-        if (!UserActions::allow($key, self::LOGIN_LIMIT, self::LOGIN_WINDOW)) {
+        if (!UserActions::allow($key, \Nucleo\Policy\Policies::get('users.loginLimit'), self::LOGIN_WINDOW)) {
             return UserActions::fail($labels['rateLimit']);
         }
 
@@ -112,7 +109,7 @@ final class UserAuthActions
         if (!Registration::open()) {
             return UserActions::fail($labels['registerClosed']);
         }
-        if (!UserActions::allow('register|' . $submission->ip, self::REGISTER_LIMIT, self::REGISTER_WINDOW)) {
+        if (!UserActions::allow('register|' . $submission->ip, \Nucleo\Policy\Policies::get('users.registerLimit'), self::REGISTER_WINDOW)) {
             return UserActions::fail($labels['rateLimit']);
         }
 
@@ -214,7 +211,7 @@ final class UserAuthActions
         if ($login === '') {
             return null;
         }
-        if (!UserActions::allow('lost|' . UserActions::identity($login), self::LOST_LIMIT, self::LOST_WINDOW)) {
+        if (!UserActions::allow('lost|' . UserActions::identity($login), \Nucleo\Policy\Policies::get('users.lostPasswordLimit'), self::LOST_WINDOW)) {
             return null;
         }
         $user = get_user_by('email', $login) ?: get_user_by('login', $login);
@@ -235,7 +232,7 @@ final class UserAuthActions
     {
         $labels = $submission->config->labels;
         $messages = FormMessages::all();
-        if (!UserActions::allow('reset|' . $submission->ip, self::LOST_LIMIT, self::LOST_WINDOW)) {
+        if (!UserActions::allow('reset|' . $submission->ip, \Nucleo\Policy\Policies::get('users.lostPasswordLimit'), self::LOST_WINDOW)) {
             return UserActions::fail($labels['rateLimit']);
         }
 

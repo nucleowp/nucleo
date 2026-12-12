@@ -120,6 +120,11 @@ final class GuideRules
                     __('A section whose direct children include a section is a transparent wrapper: all its direct children reach the edges, also containers and headings. Bands with their own background are sibling sections, or the only children of one wrapper.', 'nucleo'),
                     ['nucleo/catalog-get'],
                 ),
+                self::rule(
+                    'R1.8',
+                    __('When site-describe gives cssLayers: false, the active theme does not declare CSS layers: the blocks\' base CSS competes by specificity with the document style, so style.roles and style.custom can need a more specific selector. nucleo check --visual is the check.', 'nucleo'),
+                    ['nucleo/site-describe', 'nucleo check --visual'],
+                ),
             ],
             'exit' => [
                 __('Every repeated element has a section.', 'nucleo'),
@@ -224,7 +229,7 @@ final class GuideRules
                 ),
                 self::rule(
                     'R4.2',
-                    __('Then PHP components, only when native blocks, style keys and site options are not enough: nucleo component new data-source, action or block, then nucleo component check. They live in the site plugin nucleo-components, the only place for PHP of the site. A component block renders once, when the document is saved, and does not see the current post; per-post data comes from binds, the blocks of R3.6 or a data source with nc/collection.', 'nucleo'),
+                    __('Then PHP components, the last level of R4.6, only for data or actions on the server that no block and no site option gives: nucleo component new data-source, action or block, then nucleo component check. They live in the site plugin nucleo-components, the only place for PHP of the site. A component block renders once, when the document is saved, and does not see the current post; per-post data comes from binds, the blocks of R3.6 or a data source with nc/collection.', 'nucleo'),
                     ['nucleo component new', 'nucleo component check'],
                 ),
                 self::rule(
@@ -242,7 +247,12 @@ final class GuideRules
                 ),
                 self::rule(
                     'R4.6',
-                    __('No mu-plugins, no code in functions.php or in the theme, no snippets, no CSS or scripts printed in wp_head or wp_footer: they escape push, pull and the quality checks, and theme updates overwrite them. When Nucleo cannot do something: first style.parts and the style keys; then style.custom on the node for the CSS left; report every gap with nucleo-gap-report, also when style.custom covers it. For PHP behavior write a component (R4.2) only with the user\'s consent.', 'nucleo'),
+                    __('No mu-plugins, no code in functions.php or in the theme, no snippets, no CSS or scripts printed in wp_head or wp_footer: they escape push, pull and the quality checks, and theme updates overwrite them. When the design asks for more than the presets of the blocks, climb these levels in order and stop at the first that covers the case: 1) block settings and style keys (catalog-get lists them); 2) design tokens, for a value used in more than one place; 3) style.roles, and style.parts, for CSS properties on an inner element of the block; 4) style.custom on the node, for states, attributes, siblings and pseudo-elements; 5) settings.className with the site stylesheet (styles/*.css, site-css-set), for real CSS: free selectors, at-rules, rules shared by many nodes; 6) composition: the child blocks of nc/collection and nc/native-form, settings.icons, nc/element; 7) behaviors on the node (toggle, inview, scrolled, dialog) and the events and api of the blocks, for interactions in the browser.', 'nucleo')
+                        . ' ' . __('Last, a component (R4.2), for data or actions on the server that no block gives, only with the user\'s consent. Every level before the component is a normal way, not a gap. Report with nucleo-gap-report only what no level covers, or a bug. A fallback that worked can be counted with kind pattern: it stays on this site.', 'nucleo'),
+                    [
+                        'nucleo/catalog-get', 'nucleo/site-css-set',
+                        'nucleo/gap-report',
+                    ],
                 ),
             ],
             'exit' => [

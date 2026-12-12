@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-logo {
   display: inline-block;
   text-decoration: none;
@@ -7,4 +11,5 @@
   display: block;
   max-width: 100%;
   height: auto;
+}
 }

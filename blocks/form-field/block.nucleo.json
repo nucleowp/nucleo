@@ -1,0 +1,33 @@
+{
+  "name": "nc/form-field",
+  "version": 1,
+  "title": "Form field",
+  "category": "dynamic",
+  "description": "One field of nc/native-form, printed where the block stands. The field is declared in settings.fields of the form; this block names it. Inside nc/native-form at any depth, also in containers, for example two fields side by side in a grid.",
+  "aiHints": "Use it to arrange the fields yourself: once the form has a nc/form-field, nc/form-step or nc/form-actions, every field of settings.fields except context goes in exactly one nc/form-field. Consecutive nc/form-field with the same group share the group fieldset. Style a field with the roles field:<name> of the form or with the style of this block.",
+  "content": {},
+  "settings": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,31}$",
+      "required": true,
+      "description": "Name of a field declared in settings.fields of the form."
+    }
+  },
+  "supports": {},
+  "children": false,
+  "ancestor": [
+    "nc/native-form"
+  ],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "renderer": "Nucleo\\Blocks\\Core\\FormPieceRenderer",
+  "anatomy": {
+    "control": { "selector": " :is(input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"hidden\"]), select, textarea)", "element": "input|select|textarea", "icon": { "positions": [] } }
+  },
+  "messages": {}
+}

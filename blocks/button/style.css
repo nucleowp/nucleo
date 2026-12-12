@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-button {
   display: inline-flex;
   align-items: center;
@@ -40,4 +44,5 @@
 .nc-button:focus-visible {
   outline: 2px solid var(--nc-color-accent);
   outline-offset: 2px;
+}
 }

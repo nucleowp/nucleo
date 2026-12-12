@@ -27,5 +27,8 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\PostTitleRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\PostTitleRenderer",
+  "anatomy": {
+    "link": { "selector": " a", "element": "a" }
+  }
 }

@@ -20,9 +20,9 @@
     "termIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
-      "description": "Icon (nc/icon name, e.g. arrow-right) shown next to every term of tax:<taxonomy>. Empty: no icon. Style it with style.parts.termIcon."
+      "description": "Icon (nc/icon name, e.g. arrow-right) shown next to every term of tax:<taxonomy>. Empty: no icon. Style it with style.parts.termIcon. Preset of settings.icons.term.name."
     },
-    "termIconPosition": { "type": "string", "enum": ["before", "after"], "default": "after" }
+    "termIconPosition": { "type": "string", "enum": ["before", "after"], "default": "after", "description": "Preset of settings.icons.term.position." }
   },
   "supports": {
     "style": ["typography", "color", "spacing", "motion"],
@@ -44,5 +44,11 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\PostMetaRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\PostMetaRenderer",
+  "anatomy": {
+    "item": { "selector": " .nc-post-meta__item", "element": "span" },
+    "term": { "selector": " .nc-post-meta__term", "element": "a", "icon": { "positions": ["start", "end"], "default": { "position": "end" }, "preset": { "name": "termIcon", "position": "termIconPosition" } } },
+    "termIcon": { "selector": " .nc-post-meta__term-icon", "element": "span" },
+    "link": { "selector": " a", "element": "a" }
+  }
 }

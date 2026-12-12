@@ -21,5 +21,6 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\MenuExtraRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {}
 }

@@ -3,22 +3,25 @@
   "version": 1,
   "title": "Collection reset",
   "category": "dynamic",
-  "description": "Link that clears the filters of a nc/collection. Only inside nc/collection.",
-  "aiHints": "Optional. content.text is the link text, for example \"Clear filters\".",
+  "description": "Link that clears the filters of a nc/collection. Inside nc/collection it may sit in any container; outside it needs settings.target.",
+  "aiHints": "Optional. content.text is the link text, for example \"Clear filters\". settings.target is the id of the nc/collection when the link is outside it; empty inside it.",
   "content": {
     "text": { "type": "string", "translatable": true }
   },
-  "settings": {},
+  "settings": {
+    "target": { "type": "string", "pattern": "^[a-z0-9]{1,12}$", "description": "Id of the nc/collection when the part is outside it; empty inside it." }
+  },
   "supports": {
     "style": ["typography", "color", "spacing", "border"]
   },
   "children": false,
-  "parents": ["nc/collection"],
+  "parents": null,
   "assets": {
     "style": null,
     "script": null
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer",
+  "anatomy": {}
 }

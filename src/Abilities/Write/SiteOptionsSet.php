@@ -22,7 +22,7 @@ final class SiteOptionsSet implements AbilityDefinition
     {
         return [
             'label' => __('Save site options', 'nucleo'),
-            'description' => 'Saves the site title, tagline, homepage, posts page, date and time formats, the business shown in the structured data, the site icons, the logo and the modern image formats (avif, webp). Pages are given by slug and must be published. Every value is checked before anything is written. These are WordPress options, not Nucleo settings: the plugin settings (editor, performance, quality rules, captcha) go through nucleo/settings-set, the design tokens through nucleo/tokens-set.',
+            'description' => 'Saves the site title, tagline, homepage, posts page, date and time formats, the business shown in the structured data, the site icons, the logo, the modern image formats (avif, webp), the site limits (policy) and the texts of the block messages. Pages are given by slug and must be published. Every value is checked before anything is written. These are WordPress options, not Nucleo settings: the plugin settings (editor, performance, quality rules, captcha) go through nucleo/settings-set, the design tokens through nucleo/tokens-set.',
             'input_schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -55,6 +55,16 @@ final class SiteOptionsSet implements AbilityDefinition
                         'uniqueItems' => true,
                         'description' => 'Modern image formats generated next to the uploaded images: "avif", "webp" or both, in order of preference. Empty list turns them off. Optional: the original stays the fallback of <picture>. Files are generated on upload; existing images need nucleo-media-formats.',
                     ],
+                    'policy' => [
+                        'type' => 'object',
+                        'description' => 'Site limits (policy key → whole number), e.g. {"forms.maxFiles": 10}. The whole map is replaced: a missing key returns to its default, {} resets all. Each value must stay between min and max of the key; security limits are read-only. Keys, current values and limits: nucleo-site-describe "policy".',
+                        'additionalProperties' => ['type' => 'integer'],
+                    ],
+                    'messages' => [
+                        'type' => 'object',
+                        'description' => 'Texts the blocks write by themselves, for the whole site: block → message key → text, e.g. {"nc/collection": {"apply": "Show {count} products"}}. Keys, defaults and placeholders are in nucleo/catalog-get, under messages. The whole set is replaced; an empty text falls back to the default. A text on the node (content.messages.<key>) wins over this one. Documents are recompiled in the background.',
+                        'additionalProperties' => ['type' => 'object', 'additionalProperties' => ['type' => 'string']],
+                    ],
                     'loginBrand' => [
                         'type' => 'boolean',
                         'description' => 'true shows the site logo (or icon) and the primary color of the tokens on the WordPress login page; false restores the WordPress login page. Login and fields are not changed.',
@@ -69,7 +79,7 @@ final class SiteOptionsSet implements AbilityDefinition
                     'ok' => ['type' => 'boolean'],
                     'site' => [
                         'type' => 'object',
-                        'description' => 'title, tagline, homepage (slug or null), postsPage (slug or null), language, dateFormat, timeFormat, business (or null), icons, imageFormats.',
+                        'description' => 'title, tagline, homepage (slug or null), postsPage (slug or null), language, dateFormat, timeFormat, business (or null), icons, imageFormats, policy, messages.',
                     ],
                     'error' => [
                         'type' => 'object',

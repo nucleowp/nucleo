@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 /* nc/search: la classe del blocco sta sul <form>. Le variabili --nc-control-* vengono dai gruppi controls e buttons. */
 
 /* Azzera le variabili ereditate da un blocco esterno; :where lascia vincere la classe del nodo. */
@@ -161,4 +165,5 @@
 .nc-search__clear svg {
   width: 1em;
   height: 1em;
+}
 }

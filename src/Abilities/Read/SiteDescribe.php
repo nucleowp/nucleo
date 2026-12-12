@@ -6,6 +6,7 @@ namespace Nucleo\Abilities\Read;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Policy\Policies;
 use Nucleo\Quality\Budgets;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Content\ContentTypes;
@@ -31,7 +32,7 @@ final class SiteDescribe implements AbilityDefinition
             'input_schema' => ['type' => 'object', 'additionalProperties' => false],
             'output_schema' => [
                 'type' => 'object',
-                'required' => ['ok', 'name', 'url', 'language', 'environment', 'nucleoVersion', 'breakpoints', 'tokens', 'blocks', 'documentCount', 'content', 'cache', 'layouts', 'plugins'],
+                'required' => ['ok', 'name', 'url', 'language', 'environment', 'nucleoVersion', 'cssLayers', 'breakpoints', 'tokens', 'blocks', 'documentCount', 'content', 'cache', 'layouts', 'plugins'],
                 'properties' => [
                     'ok' => ['type' => 'boolean', 'const' => true],
                     'name' => ['type' => 'string'],
@@ -42,6 +43,8 @@ final class SiteDescribe implements AbilityDefinition
                     'warnings' => ['type' => 'array', 'items' => ['type' => 'string']],
                     'environment' => ['type' => 'string', 'enum' => ['local', 'development', 'staging', 'production']],
                     'nucleoVersion' => ['type' => 'string'],
+                    // ADR-015: con false il CSS base dei blocchi non sta in @layer nc-base e compete per specificità.
+                    'cssLayers' => ['type' => 'boolean'],
                     'breakpoints' => [
                         'type' => 'object',
                         'additionalProperties' => ['type' => 'integer', 'minimum' => 0],
@@ -100,12 +103,35 @@ final class SiteDescribe implements AbilityDefinition
                     ],
                     'budgets' => [
                         'type' => 'object',
-                        'description' => 'Performance budgets of the quality rules: css and js in bytes served by Nucleo, dom in estimated nodes. Filters nucleo/quality/{css,js,dom}_budget.',
+                        'description' => 'Performance budgets of the quality rules: css and js in bytes served by Nucleo, dom in estimated nodes. Site value from policy budget.css, budget.js, budget.dom; filters nucleo/quality/{css,js,dom}_budget.',
                         'required' => ['css', 'js', 'dom'],
                         'properties' => [
                             'css' => ['type' => 'integer', 'minimum' => 0],
                             'js' => ['type' => 'integer', 'minimum' => 0],
                             'dom' => ['type' => 'integer', 'minimum' => 0],
+                        ],
+                    ],
+                    'policy' => [
+                        'type' => 'array',
+                        'description' => 'Site limits: one entry per key with the current value, default, min and max (the ceiling fixed in the code), unit, window in seconds for rate limits, class (security, budget, preference), readonly, set (changed by the site), node and nodeSetting (how a block setting takes part). Change a value with nucleo-site-options-set "policy", between min and max; a security limit is read-only. Asking for more than max is not a gap to report: it is a boundary.',
+                        'items' => [
+                            'type' => 'object',
+                            'required' => ['key', 'value', 'default', 'min', 'max', 'unit', 'class', 'readonly', 'set'],
+                            'properties' => [
+                                'key' => ['type' => 'string'],
+                                'value' => ['type' => 'integer'],
+                                'default' => ['type' => 'integer'],
+                                'min' => ['type' => 'integer'],
+                                'max' => ['type' => 'integer'],
+                                'unit' => ['type' => 'string'],
+                                'window' => ['type' => ['integer', 'null']],
+                                'class' => ['type' => 'string', 'enum' => ['security', 'budget', 'preference']],
+                                'readonly' => ['type' => 'boolean'],
+                                'set' => ['type' => 'boolean'],
+                                'node' => ['type' => ['string', 'null']],
+                                'nodeSetting' => ['type' => ['string', 'null']],
+                                'description' => ['type' => 'string'],
+                            ],
                         ],
                     ],
                 ],
@@ -149,6 +175,7 @@ final class SiteDescribe implements AbilityDefinition
             // wp_get_environment_type(): la CLI copia i componenti solo in local e development (R4.3).
             'environment' => wp_get_environment_type(),
             'nucleoVersion' => NUCLEO_VERSION,
+            'cssLayers' => \Nucleo\Runtime\Frontend::cssLayers(),
             'breakpoints' => Services::breakpoints()->minWidths,
             'tokens' => Services::tokens()->toArray(),
             'blocks' => $blocks,
@@ -159,6 +186,7 @@ final class SiteDescribe implements AbilityDefinition
             'plugins' => self::integrations(),
             'quality' => Services::quality()->ruleIds(),
             'budgets' => Budgets::all(),
+            'policy' => Policies::describe(),
         ];
     }
 

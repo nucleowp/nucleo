@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-accordion__item {
   border-bottom: 1px solid currentColor;
 }
@@ -51,6 +55,17 @@
 .nc-accordion__item > summary:focus-visible {
   outline: 3px solid currentColor;
   outline-offset: 2px;
+}
+
+/* Icona scelta da settings.icons.summary: sostituisce il marcatore disegnato da summary::after. */
+.nc-accordion--icon > .nc-accordion__item > summary::after {
+  display: none;
+}
+
+.nc-accordion__icon {
+  display: inline-flex;
+  flex: none;
+  margin-inline-start: var(--nc-space-4);
 }
 
 .nc-accordion__panel {
@@ -109,4 +124,5 @@
     content-visibility: visible;
     block-size: auto;
   }
+}
 }

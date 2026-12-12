@@ -23,5 +23,6 @@
     "script": null
   },
   "semantics": {},
-  "renderer": "Nucleo\\Blocks\\Core\\IconRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\IconRenderer",
+  "anatomy": {}
 }

@@ -7,7 +7,6 @@ namespace Nucleo\Quality\Rules;
 defined('ABSPATH') || exit;
 
 use Nucleo\Expr\ExprException;
-use Nucleo\Expr\Limits;
 use Nucleo\Expr\Wp\Destination;
 use Nucleo\Expr\Wp\ExprService;
 use Nucleo\Expr\Wp\Expr;
@@ -29,7 +28,7 @@ final class ExprCost implements Rule
     {
         // null: Expr::service() al momento del controllo, così i test possono sostituirlo con Expr::use().
         $this->service = $service;
-        $this->warn = $warn ?? Limits::PAGE_COST_WARN;
+        $this->warn = $warn ?? \Nucleo\Policy\Policies::get('expr.pageCost');
     }
 
     public function id(): string

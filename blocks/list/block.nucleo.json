@@ -9,7 +9,7 @@
     "items": { "type": "array", "translatable": true, "items": { "type": "string" }, "required": true }
   },
   "settings": {
-    "icon": { "type": "string" },
+    "icon": { "type": "string", "description": "Preset of settings.icons.item.name." },
     "marker": { "type": "string", "enum": ["default", "dot"], "default": "default", "description": "Marcatore delle voci senza icona: default quello del browser, dot un pallino decorativo stilabile con la part dot (width, height, background, borderRadius, top, left)." }
   },
   "supports": {
@@ -35,5 +35,14 @@
   "semantics": {
     "text": { "from": "content.items" }
   },
-  "renderer": "Nucleo\\Blocks\\Core\\ListRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\ListRenderer",
+  "anatomy": {
+    "item": { "selector": " li", "element": "li", "icon": { "positions": [], "preset": { "name": "icon" } } },
+    "dot": { "selector": " li::before", "element": "li" },
+    "strong": { "selector": " strong", "element": "strong" },
+    "em": { "selector": " em", "element": "em" },
+    "link": { "selector": " a", "element": "a" },
+    "icon": { "selector": " li > svg", "element": "svg" },
+    "marker": { "selector": " li::marker", "element": "li" }
+  }
 }

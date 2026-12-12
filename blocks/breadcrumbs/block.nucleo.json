@@ -53,5 +53,16 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\BreadcrumbsRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\BreadcrumbsRenderer",
+  "anatomy": {
+    "list": { "selector": " ol", "element": "ol" },
+    "item": { "selector": " li", "element": "li" },
+    "link": { "selector": " a", "element": "a", "states": ["hover", "focus-visible"] },
+    "current": { "selector": " [aria-current=\"page\"]", "element": "span" },
+    "separator": { "selector": " li + li::before", "element": "li" }
+  },
+  "messages": {
+    "home": { "alias": "settings.homeLabel", "default": "Home", "placeholders": {}, "where": "Text of the first item of the trail, the home link." },
+    "label": { "default": "Breadcrumb", "placeholders": {}, "where": "Accessible name of the navigation landmark (aria-label)." }
+  }
 }

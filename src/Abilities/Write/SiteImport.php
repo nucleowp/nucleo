@@ -150,7 +150,9 @@ final class SiteImport implements AbilityDefinition
         $model = $input['model'] ?? null;
         $run = static fn (): array => SiteImporter::import($clean, $dryRun, $force, $acknowledge, array_values($pending));
         $report = $dryRun && is_array($model) ? ModelRepository::preview($model, $run) : $run();
-        AuditLog::record('site-import', 0, $report['errors'] === [], $dryRun ? 'dry-run' : 'import');
+        if (!$dryRun) {
+            AuditLog::record('site-import', 0, $report['errors'] === [], 'import');
+        }
 
         if ($prune !== null) {
             $plan = SitePrune::plan($clean);

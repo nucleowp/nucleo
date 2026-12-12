@@ -378,6 +378,12 @@ final class Preview
         wp_enqueue_style(self::STYLE_HANDLE);
         wp_add_inline_style(self::STYLE_HANDLE, str_replace('</', '<\/', $css));
         self::enqueueScripts($scripts);
+        // Comportamenti e script del sito come nella pagina salvata: li dicono i marcatori compilati.
+        preg_match_all('/\sdata-nc-script="([^"]+)"/', $html, $named);
+        $behaviorRt = ['behaviors' => str_contains($html, 'data-nc-behaviors'), 'siteScripts' => $named[1]];
+        if (\Nucleo\Runtime\Frontend::wantsBehaviors($behaviorRt)) {
+            \Nucleo\Behaviors\PageAssets::enqueue($behaviorRt);
+        }
         get_header();
         // L'anteprima non serve ai motori di ricerca: i dati strutturati (script ld+json) restano fuori.
         $html = (string) preg_replace('#<script type="application/ld\+json">.*?</script>#s', '', $html);

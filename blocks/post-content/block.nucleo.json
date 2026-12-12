@@ -35,5 +35,19 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\PostContentRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\PostContentRenderer",
+  "anatomy": {
+    "link": { "selector": " a", "element": "a" },
+    "h2": { "selector": " h2", "element": "h2" },
+    "h3": { "selector": " h3", "element": "h3" },
+    "h4": { "selector": " h4", "element": "h4" },
+    "paragraph": { "selector": " p", "element": "p" },
+    "list": { "selector": " :is(ul, ol)", "element": "ul|ol" },
+    "item": { "selector": " li", "element": "li" },
+    "marker": { "selector": " li::marker", "element": "li" },
+    "quote": { "selector": " blockquote", "element": "blockquote" },
+    "figure": { "selector": " figure", "element": "figure" },
+    "image": { "selector": " img", "element": "img" },
+    "caption": { "selector": " figcaption", "element": "figcaption" }
+  }
 }

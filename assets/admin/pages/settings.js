@@ -7,7 +7,7 @@
 	'use strict';
 
 	const root = typeof window !== 'undefined' ? window : {};
-	const TABS = [ 'editor', 'performance', 'service', 'captcha', 'integrations', 'agents' ];
+	const TABS = [ 'editor', 'performance', 'service', 'captcha', 'integrations', 'scripts', 'agents' ];
 	const CAPTCHA_PROVIDERS = [ '', 'recaptcha', 'recaptcha-v3', 'hcaptcha', 'turnstile', 'friendly' ];
 	const DEFAULT_THRESHOLD = 0.5;
 
@@ -320,6 +320,7 @@
 				} ) );
 		}
 
+
 		function AgentsPanel() {
 			return h( UI.Card, { title: __( 'AI agents', 'nucleo' ) },
 				h( 'p', null, __( 'Agents are registered on their own page.', 'nucleo' ) ),
@@ -327,7 +328,11 @@
 		}
 
 			function SettingsPage() {
-			const [ tab, setTab ] = useState( () => UI.tabFromSearch( root.location.search, TABS, 'editor' ) );
+			const scripts = root.nucleoAdmin && root.nucleoAdmin.scripts;
+				const [ tab, setTab ] = useState( () => {
+					const found = UI.tabFromSearch( root.location.search, TABS, 'editor' );
+					return found === 'scripts' && ! scripts ? 'editor' : found;
+				} );
 			const [ loaded, reload ] = UI.useLoad( () => UI.call( 'nucleo/settings-get', {} ), [] );
 			const [ draft, setDraft ] = useState( null );
 			const [ busy, setBusy ] = useState( false );
@@ -364,7 +369,7 @@
 			}
 
 			function body() {
-				if ( tab === 'agents' ) {
+					if ( tab === 'agents' ) {
 					return h( AgentsPanel );
 				}
 				if ( loaded.loading ) {
@@ -397,7 +402,7 @@
 				{ id: 'performance', label: __( 'Performance', 'nucleo' ) },
 				{ id: 'captcha', label: __( 'Captcha', 'nucleo' ) },
 				{ id: 'integrations', label: __( 'Integrations', 'nucleo' ) },
-				{ id: 'agents', label: __( 'AI agents', 'nucleo' ) },
+					{ id: 'agents', label: __( 'AI agents', 'nucleo' ) },
 			];
 
 			return h( UI.Page, { title: __( 'Settings', 'nucleo' ), subtitle: __( 'Nucleo options in one place.', 'nucleo' ) },

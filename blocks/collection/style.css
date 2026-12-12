@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 /* nc/collection: controlli, viste, menu a tendina, pannello mobile. Ogni valore legge una variabile --nc-control-* con riserva dai token. Senza .is-enhanced nessun controllo viene nascosto. */
 
 /* Non si ereditano le variabili di un blocco esterno: la classe del nodo le riscrive. */
@@ -953,4 +957,5 @@
 /* Gli elementi con hidden restano nascosti anche se una regola del blocco impone display. */
 .nc-collection [hidden] {
   display: none !important;
+}
 }

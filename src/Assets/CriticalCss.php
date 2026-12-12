@@ -9,11 +9,17 @@ defined('ABSPATH') || exit;
 use Nucleo\Services;
 
 /**
- * Critical CSS per template, nell'artefatto 'critical' ({template => css}).
+ * Critical CSS per template, nell'artefatto 'critical' ({template => css}) con i layer CSS e 'critical-flat' senza
+ * (Frontend::cssLayers): cambiando tema o filtro non si serve il critical misurato nell'altra modalità.
  */
 final class CriticalCss
 {
-    private const KEY = 'critical';
+    /** Chiave dell'artefatto per la modalità dei layer. AssetRuntime ripete i due valori per non caricare la classe. */
+    public static function key(): string
+    {
+        return \Nucleo\Runtime\Frontend::cssLayers() ? 'critical' : 'critical-flat';
+    }
+
     /** Limite per template: 50 KB. */
     public const MAX_BYTES = 51200;
 
@@ -35,7 +41,7 @@ final class CriticalCss
 
         $map = self::map();
         $map[$template] = $clean;
-        Services::store()->put(self::KEY, $map);
+        Services::store()->put(self::key(), $map);
     }
 
     public static function get(string $template): ?string
@@ -49,14 +55,14 @@ final class CriticalCss
     public static function clear(?string $template): void
     {
         if ($template === null) {
-            Services::store()->delete(self::KEY);
+            Services::store()->delete(self::key());
 
             return;
         }
 
         $map = self::map();
         unset($map[$template]);
-        Services::store()->put(self::KEY, $map);
+        Services::store()->put(self::key(), $map);
     }
 
     /**
@@ -67,7 +73,7 @@ final class CriticalCss
      */
     private static function map(): array
     {
-        $raw = Services::store()->get(self::KEY) ?? [];
+        $raw = Services::store()->get(self::key()) ?? [];
         $map = [];
         foreach ($raw as $template => $css) {
             $key = (string) $template;

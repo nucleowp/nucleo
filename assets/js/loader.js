@@ -163,6 +163,16 @@
     if (modes[entry.strategy]) modes[entry.strategy](entry);
   });
 
+  // nucleo.load(type, done): carica la voce pigra del tipo (nc/video) se non è ancora caricata, poi chiama done.
+  // Senza voce, o con la voce già caricata, done parte subito. Lo usa nucleo.api (api.js) per avere l'API di un blocco.
+  window.nucleo = window.nucleo || {};
+  window.nucleo.load = function (type, done) {
+    var entry = null;
+    list.forEach(function (e) { if (!entry && e.type === type) entry = e; });
+    if (entry) load(entry, done);
+    else if (done) done();
+  };
+
   // Script di Nucleo con data-nc-load="interaction" o "idle": tag type="text/plain" con data-nc-src (o testo inline).
   // Una catena li attiva uno alla volta, nell'ordine del documento: prima quelli senza defer e senza data-nc-module,
   // poi gli altri. Un esterno passa al successivo a load o error; un inline parte subito.

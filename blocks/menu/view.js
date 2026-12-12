@@ -22,12 +22,17 @@
     return width < BREAKPOINTS[bp];
   }
 
+  // Emette un evento del menu; restituisce false se un before* è stato annullato. Senza dispatchEvent (DOM minimi) non emette.
+  const emit = (root, name, detail, cancelable) => typeof root.dispatchEvent !== 'function'
+    || root.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable: !!cancelable, detail: detail || {} }));
+
   const isOpen = (el) => el.classList.contains('is-open');
+  const none = () => false;
 
   function setupOffcanvas(nav, doc, win) {
     const toggle = nav.querySelector('.nc-menu__toggle');
     const list = nav.querySelector('.nc-menu__list');
-    if (!toggle || !list) return;
+    if (!toggle || !list) return null;
 
     // Il pannello si abilita subito; l'animazione parte dal frame successivo, così non scorre al caricamento.
     nav.classList.add('is-ready');
@@ -46,22 +51,27 @@
     const focusables = () => [toggle, ...list.querySelectorAll('a[href], button')]
       .filter((el) => el.getClientRects().length > 0);
 
+    // Apre o chiude il pannello; false se è già nello stato richiesto o un before* è stato annullato.
     const setOpen = (open) => {
+      if (isOpen(nav) === open || !emit(nav, open ? 'nc-menu:beforeopen' : 'nc-menu:beforeclose', { submenu: null }, true)) return false;
       if (open && dropdownPanel) setTop();
       nav.classList.toggle('is-open', open);
       toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       const locked = doc.querySelector('.nc-menu--offcanvas.is-open') !== null;
       doc.documentElement.classList.toggle('nc-menu-locked', locked);
+      emit(nav, open ? 'nc-menu:open' : 'nc-menu:close', { submenu: null });
+      return true;
     };
 
-    toggle.addEventListener('click', () => {
-      const open = !isOpen(nav);
-      setOpen(open);
-      if (open) {
-        const first = list.querySelector('a[href]');
-        if (first) first.focus();
-      }
-    });
+    // Apertura del pannello: il focus va al primo link.
+    const openPanel = () => {
+      if (!setOpen(true)) return false;
+      const first = list.querySelector('a[href]');
+      if (first) first.focus();
+      return true;
+    };
+
+    toggle.addEventListener('click', () => (isOpen(nav) ? setOpen(false) : openPanel()));
 
     // Un link (anche ad ancora) dentro il pannello aperto lo chiude.
     list.addEventListener('click', (event) => {
@@ -92,12 +102,15 @@
       if (isOpen(nav) && !isOffcanvasActive(nav, win.innerWidth)) setOpen(false);
       if (isOpen(nav) && dropdownPanel) setTop();
     });
+
+    return { open: openPanel, close: () => setOpen(false), isOpen: () => isOpen(nav) };
   }
 
   // Sottomenu a tendina: aperta da hover, focus o clic (is-open). is-closed la tiene chiusa finché non si esce.
-  function setupDropdown(toggle, nav, doc) {
+  // i è l'indice del sottomenu tra quelli del menu.
+  function setupDropdown(toggle, nav, doc, i) {
     const item = toggle.closest('.nc-menu__item');
-    if (!item) return;
+    if (!item) return null;
 
     let hover = false;
     let within = false;
@@ -107,21 +120,17 @@
       toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     };
 
-    const shut = () => {
-      item.classList.remove('is-open');
-      item.classList.add('is-closed');
+    // Apre o chiude la tendina e ne dà notizia; closed segna la chiusura come is-closed. False se nulla cambia.
+    const setSub = (open, closed) => {
+      if (isOpen(item) === open || !emit(nav, open ? 'nc-menu:beforeopen' : 'nc-menu:beforeclose', { submenu: i }, true)) return false;
+      item.classList.toggle('is-open', open);
+      item.classList.toggle('is-closed', !open && closed);
       sync();
+      emit(nav, open ? 'nc-menu:open' : 'nc-menu:close', { submenu: i });
+      return true;
     };
 
-    toggle.addEventListener('click', () => {
-      if (isOpen(item)) {
-        shut();
-      } else {
-        item.classList.add('is-open');
-        item.classList.remove('is-closed');
-        sync();
-      }
-    });
+    toggle.addEventListener('click', () => setSub(!isOpen(item), true));
 
     item.addEventListener('mouseenter', () => {
       hover = true;
@@ -142,7 +151,8 @@
     item.addEventListener('focusout', (event) => {
       if (item.contains(event.relatedTarget)) return;
       within = false;
-      item.classList.remove('is-open', 'is-closed');
+      setSub(false, false);
+      item.classList.remove('is-closed');
       sync();
     });
 
@@ -153,22 +163,39 @@
       if (toggle.getAttribute('aria-expanded') !== 'true') return;
       if (!item.contains(doc.activeElement)) return;
       event.stopPropagation();
-      shut();
+      // Tendina aperta da clic o hover annullata da before*: resta aperta, senza is-closed.
+      if (!setSub(false, true) && isOpen(item)) return;
+      item.classList.add('is-closed');
+      sync();
       toggle.focus();
     });
 
     // Clic fuori dal menu: chiude le tendine aperte dal clic e marca chiuse quelle aperte dal focus.
     doc.addEventListener('click', (event) => {
       if (nav.contains(event.target)) return;
-      item.classList.remove('is-open');
+      // Se before* annulla la chiusura di una tendina aperta, non la tocca.
+      if (!setSub(false, within) && isOpen(item)) return;
       if (within) item.classList.add('is-closed');
       sync();
     });
+
+    return { open: () => setSub(true, false), close: () => setSub(false, true) };
   }
 
   function setup(nav, doc, win) {
-    if (nav.classList.contains('nc-menu--offcanvas')) setupOffcanvas(nav, doc, win);
-    for (const toggle of nav.querySelectorAll('.nc-menu__sub-toggle')) setupDropdown(toggle, nav, doc);
+    const panel = (nav.classList.contains('nc-menu--offcanvas') && setupOffcanvas(nav, doc, win))
+      || { open: none, close: none, isOpen: none };
+    const subs = [...nav.querySelectorAll('.nc-menu__sub-toggle')]
+      .map((toggle, i) => setupDropdown(toggle, nav, doc, i) || { open: none, close: none });
+    nav.ncMenu = {
+      open: panel.open,
+      close: panel.close,
+      toggle: () => (panel.isOpen() ? panel.close() : panel.open()),
+      isOpen: panel.isOpen,
+      openSubmenu: (i) => (Number.isInteger(i) && subs[i] ? subs[i].open() : false),
+      closeSubmenu: (i) => (Number.isInteger(i) && subs[i] ? subs[i].close() : false),
+    };
+    emit(nav, 'nc-menu:ready', {});
   }
 
   const api = { nextFocus, isOffcanvasActive, setup };

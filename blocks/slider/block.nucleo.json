@@ -49,5 +49,48 @@
     "ui": " .nc-slider__ui"
   },
   "renderer": "Nucleo\\Blocks\\Core\\SliderRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "track": { "selector": " .nc-slider__track", "element": "div" },
+    "slide": { "selector": " .nc-slider__slide", "element": "div" },
+    "controls": { "selector": " .nc-slider__controls", "element": "div" },
+    "dots": { "selector": " .nc-slider__dots", "element": "div" },
+    "dot": { "selector": " .nc-slider__dot", "element": "button", "states": ["current", "hover", "focus-visible"] },
+    "arrows": { "selector": " .nc-slider__arrows", "element": "div" },
+    "prev": { "selector": " .nc-slider__prev", "element": "button", "states": ["hover", "focus-visible", "disabled"] },
+    "next": { "selector": " .nc-slider__next", "element": "button", "states": ["hover", "focus-visible", "disabled"] },
+    "toggle": { "selector": " .nc-slider__toggle", "element": "button", "states": ["hover", "focus-visible"] },
+    "pause": { "selector": " .nc-slider__pause", "element": "button", "states": ["hover", "focus-visible"] },
+    "ui": { "selector": " .nc-slider__ui", "element": "div" },
+    "uiBelow": { "selector": " .nc-slider__ui--below", "element": "div" },
+    "uiBottomLeft": { "selector": " .nc-slider__ui--bottom-left", "element": "div" },
+    "uiBottomRight": { "selector": " .nc-slider__ui--bottom-right", "element": "div" },
+    "uiBottomCenter": { "selector": " .nc-slider__ui--bottom-center", "element": "div" }
+  },
+  "events": [
+    {"name": "nc-slider:ready", "when": "After the carousel is set up and root.ncSlider is available", "detail": {}, "cancelable": false},
+    {"name": "nc-slider:beforechange", "when": "Before the slide changes, by arrows, dots, autoplay or a method; preventDefault keeps the current slide", "detail": {"index": "Index of the slide to show", "previous": "Index of the slide shown until now"}, "cancelable": true},
+    {"name": "nc-slider:change", "when": "After the slide has changed, by arrows, dots, autoplay, swipe or a method", "detail": {"index": "Index of the current slide", "previous": "Index of the previous slide"}, "cancelable": false},
+    {"name": "nc-slider:play", "when": "After autoplay has started; only with autoplay above 0", "detail": {}, "cancelable": false},
+    {"name": "nc-slider:pause", "when": "After autoplay has stopped, by the pause button, a method or the end of a pass without loop; only with autoplay above 0", "detail": {}, "cancelable": false}
+  ],
+  "api": [
+    {"method": "goTo", "args": ["index: number"], "returns": "boolean", "effect": "Shows the slide at index; false if out of range or already shown"},
+    {"method": "next", "args": [], "returns": "boolean", "effect": "Shows the next slide, wrapping when loop is on; false at the end without loop"},
+    {"method": "prev", "args": [], "returns": "boolean", "effect": "Shows the previous slide, wrapping when loop is on; false at the start without loop"},
+    {"method": "play", "args": [], "returns": "boolean", "effect": "Starts autoplay; false without autoplay or if already playing"},
+    {"method": "pause", "args": [], "returns": "boolean", "effect": "Stops autoplay; false without autoplay or if already paused"},
+    {"method": "current", "args": [], "returns": "number", "effect": "Index of the current slide; changes nothing"}
+  ],
+  "messages": {
+    "label": { "alias": "label", "default": "Gallery", "placeholders": {}, "where": "Accessible name of the carousel, used when content.label is empty." },
+    "prev": { "alias": "prevLabel", "default": "Previous slide", "placeholders": {}, "where": "Accessible name of the previous button." },
+    "next": { "alias": "nextLabel", "default": "Next slide", "placeholders": {}, "where": "Accessible name of the next button." },
+    "pause": { "alias": "pauseLabel", "default": "Pause carousel", "placeholders": {}, "where": "Accessible name of the pause button; also data-label-pause for view.js." },
+    "play": { "alias": "playLabel", "default": "Play carousel", "placeholders": {}, "where": "Accessible name of the play button; also data-label-play for view.js." },
+    "goTo": { "default": "Go to slide %d", "placeholders": { "number": "number" }, "where": "Accessible name of each dot; number is the slide number starting from 1." },
+    "slide": { "default": "{index} / {total}", "placeholders": { "index": "number", "total": "number" }, "where": "Accessible label of each slide, for example 2 / 5." },
+    "roleCarousel": { "default": "carousel", "placeholders": {}, "where": "aria-roledescription of the carousel." },
+    "roleSlide": { "default": "slide", "placeholders": {}, "where": "aria-roledescription of each slide." }
+  }
 }

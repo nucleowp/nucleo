@@ -44,17 +44,29 @@ final class BlockTexts
                 'title' => __('Add to calendar', 'nucleo'),
                 'description' => __('Links that add an event to Google Calendar, Outlook or an .ics file.', 'nucleo'),
             ],
+            'nc/collection-active' => [
+                'title' => __('Collection active filters', 'nucleo'),
+                'description' => __('Chips of the chosen values of a nc/collection; a click on a chip removes that value. Inside nc/collection it may sit in any container; outside it needs settings.target.', 'nucleo'),
+            ],
+            'nc/collection-apply' => [
+                'title' => __('Collection apply', 'nucleo'),
+                'description' => __('Apply button of a nc/collection, which submits the chosen filters. Inside nc/collection it may sit in any container; outside it needs settings.target.', 'nucleo'),
+            ],
             'nc/collection-card' => [
                 'title' => __('Collection card', 'nucleo'),
                 'description' => __('Card of a nc/collection: its one child is repeated for each post. Only inside nc/collection.', 'nucleo'),
             ],
             'nc/collection-count' => [
                 'title' => __('Collection count', 'nucleo'),
-                'description' => __('Number of results of a nc/collection. Only inside nc/collection. The text takes {count}, {search} and {remaining}.', 'nucleo'),
+                'description' => __('Number of results of a nc/collection. Inside nc/collection it may sit in any container; outside it needs settings.target. The text takes {count}, {search} and {remaining}.', 'nucleo'),
             ],
             'nc/collection-empty' => [
                 'title' => __('Collection empty state', 'nucleo'),
                 'description' => __('Content shown when no post matches: child of nc/collection (without children it prints nothing) or of nc/query (rendered as <div class="nc-query__empty">; to frame it, put a styled nc/container inside). Only inside nc/collection or nc/query.', 'nucleo'),
+            ],
+            'nc/collection-filter' => [
+                'title' => __('Collection filter', 'nucleo'),
+                'description' => __('One filter of a nc/collection, chosen by settings.key: its label and its options (pills, checkboxes, select, dropdown, text or range). Inside nc/collection it may sit in any container; outside it needs settings.target.', 'nucleo'),
             ],
             'nc/collection-header' => [
                 'title' => __('Collection header', 'nucleo'),
@@ -62,7 +74,15 @@ final class BlockTexts
             ],
             'nc/collection-reset' => [
                 'title' => __('Collection reset', 'nucleo'),
-                'description' => __('Link that clears the filters of a nc/collection. Only inside nc/collection.', 'nucleo'),
+                'description' => __('Link that clears the filters of a nc/collection. Inside nc/collection it may sit in any container; outside it needs settings.target.', 'nucleo'),
+            ],
+            'nc/collection-sort' => [
+                'title' => __('Collection sort', 'nucleo'),
+                'description' => __('Sort menu of a nc/collection, with the sorts of its settings.sorts. Inside nc/collection it may sit in any container; outside it needs settings.target.', 'nucleo'),
+            ],
+            'nc/collection-views' => [
+                'title' => __('Collection views', 'nucleo'),
+                'description' => __('Switch between grid and rows of a nc/collection (its settings.views). Inside nc/collection it may sit in any container; outside it needs settings.target.', 'nucleo'),
             ],
             'nc/collection' => [
                 'title' => __('Collection', 'nucleo'),
@@ -76,13 +96,29 @@ final class BlockTexts
                 'title' => __('Divider', 'nucleo'),
                 'description' => __('Horizontal line separating two blocks.', 'nucleo'),
             ],
+            'nc/element' => [
+                'title' => __('Element', 'nucleo'),
+                'description' => __('Generic element: you choose the HTML tag and safe attributes from closed lists.', 'nucleo'),
+            ],
             'nc/embed' => [
                 'title' => __('Embed', 'nucleo'),
                 'description' => __('YouTube, Vimeo, Google Maps or another oEmbed provider known to WordPress, with a static facade; the iframe loads only on click.', 'nucleo'),
             ],
+            'nc/form-actions' => [
+                'title' => __('Form actions', 'nucleo'),
+                'description' => __('Buttons of nc/native-form (Back, Next, Submit), with the captcha before them when the form has one. Inside nc/native-form at any depth, outside nc/form-step. Without it the buttons follow the fields.', 'nucleo'),
+            ],
+            'nc/form-field' => [
+                'title' => __('Form field', 'nucleo'),
+                'description' => __('One field of nc/native-form, printed where the block stands. The field is declared in settings.fields of the form; this block names it. Inside nc/native-form at any depth, also in containers, for example two fields side by side in a grid.', 'nucleo'),
+            ],
             'nc/form-part' => [
                 'title' => __('Form part', 'nucleo'),
                 'description' => __('Content of a native form shown before the fields (place start) or after the buttons (place end), for example a title, an introduction or a link. Hidden after a successful submit, when nc/form-success or the outcome message take its place. Only inside nc/native-form.', 'nucleo'),
+            ],
+            'nc/form-step' => [
+                'title' => __('Form step', 'nucleo'),
+                'description' => __('One step of a multi-step nc/native-form: the fieldset with the title and the text of settings.steps[step], and the children in it. Inside nc/native-form at any depth.', 'nucleo'),
             ],
             'nc/form-success' => [
                 'title' => __('Form success', 'nucleo'),

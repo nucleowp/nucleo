@@ -19,7 +19,7 @@ final class KeyedParts
     private const KEY_PLACEHOLDER = '{key}';
 
     /** Chiave di una parte con chiave; lunghezza e caratteri come negli altri nomi del manifest. */
-    private const KEY_PATTERN = '/^[a-z0-9_-]{1,40}$/';
+    public const KEY_PATTERN = '/^[a-z0-9_-]{1,40}$/';
 
     /**
      * Selettore della parte per il nome dato, o null se il nome non è dichiarato.

@@ -7,12 +7,14 @@ namespace Nucleo\Compiler;
 defined('ABSPATH') || exit;
 
 use InvalidArgumentException;
+use Nucleo\Behaviors\Markup;
 use Nucleo\Bindings\BindingSource;
 use Nucleo\Bindings\BindTransform;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Registry;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Css\CssResult;
+use Nucleo\Css\Sheet\Limits;
 use Nucleo\Expr\ExprException;
 use Nucleo\Expr\Wp\CompiledExpr;
 use Nucleo\Expr\Wp\Destination;
@@ -23,7 +25,7 @@ use Nucleo\Schema\Sanitizer;
 use Nucleo\Tokens\TokenResolver;
 
 /** Context of one compilation: slots, LCP claim, block types in document order and renderer dispatch. */
-final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
+final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware, \Nucleo\Blocks\BindAware
 {
     /** @var array<int,array{block:string,data:array<string,mixed>}> */
     private array $slots = [];
@@ -51,6 +53,9 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
 
     /** true se un bind del nodo in corso è live: lo legge renderNode subito dopo applyBindings */
     private bool $bindLive = false;
+    private bool $behaviors = false;
+    /** @var array<string,true> */
+    private array $siteScripts = [];
 
     public function __construct(
         private readonly Registry $registry,
@@ -237,6 +242,13 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         if (is_string($lang) && preg_match('/\A[a-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}\z/', $lang) === 1) {
             $html = self::firstTagAttr($html, ' lang="' . $lang . '"');
         }
+        // Comportamenti dichiarati e script del sito: attributi data-nc-* sul primo tag.
+        $marked = Markup::apply($node, $html);
+        $html = $marked['html'];
+        $this->behaviors = $this->behaviors || $marked['behaviors'];
+        if ($marked['script'] !== null) {
+            $this->siteScripts[$marked['script']] = true;
+        }
         if ($this->markIds) {
             $html = $this->markNode($node, $html);
         }
@@ -263,6 +275,28 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         }
 
         return $html;
+    }
+
+    public function bound(Node $node): Node
+    {
+        // bindLive è del nodo in rendering: il figlio letto dal suo renderer non lo cambia.
+        $live = $this->bindLive;
+        [$bound] = $this->applyBindings(LegacyLift::node($node, $this->scope));
+        $this->bindLive = $live;
+
+        return $bound;
+    }
+
+    /** True se almeno un nodo compilato ha un comportamento o uno script del sito: la pagina carica il runtime. */
+    public function usesBehaviors(): bool
+    {
+        return $this->behaviors || $this->siteScripts !== [];
+    }
+
+    /** @return list<string> nomi degli script del sito chiesti da settings.script, in ordine di comparsa */
+    public function siteScripts(): array
+    {
+        return array_map('strval', array_keys($this->siteScripts));
     }
 
     /** Un bind del nodo appena risolto legge param() o la radice collection (@live). */
@@ -536,6 +570,7 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
             bind: $bind,
             children: $node->children,
             ref: $node->ref,
+            behaviors: $node->behaviors,
         ), $pending];
     }
 
@@ -664,9 +699,27 @@ final class CompileContext implements RenderContext, \Nucleo\Blocks\ColumnAware
         $slash = strrpos($node->type, '/');
         $slug = $slash === false ? $node->type : substr($node->type, $slash + 1);
 
-        $parts = ['nc-' . $slug, ...($this->css->classes[$node->id] ?? []), ...$extra];
+        $parts = ['nc-' . $slug, ...($this->css->classes[$node->id] ?? []), ...$extra, ...self::userClasses($node)];
 
         return trim(preg_replace('/\s+/', ' ', implode(' ', $parts)) ?? '');
+    }
+
+    /**
+     * Classi u- da settings.className: nomi validi e senza ripetizioni; un valore non valido non dà classi.
+     * @return list<string>
+     */
+    private static function userClasses(Node $node): array
+    {
+        $value = $node->settings['className'] ?? null;
+        if (!is_string($value) || preg_match(Limits::CLASS_NAME, $value) !== 1) {
+            return [];
+        }
+        $names = explode(' ', $value);
+        if (count($names) !== count(array_unique($names))) {
+            return [];
+        }
+
+        return array_map(static fn (string $name): string => Limits::CLASS_PREFIX . $name, $names);
     }
 
     public function slot(string $blockType, array $data, string $fallbackHtml): string

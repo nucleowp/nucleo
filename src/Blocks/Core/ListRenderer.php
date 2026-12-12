@@ -6,6 +6,7 @@ namespace Nucleo\Blocks\Core;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
@@ -14,8 +15,7 @@ final class ListRenderer implements Renderer
 {
     public function render(Node $node, RenderContext $ctx): string
     {
-        $icon = $node->settings['icon'] ?? null;
-        $icon = is_string($icon) ? $icon : '';
+        $icon = IconSlot::resolve('nc/list', $node->settings, 'item')['name'];
 
         $items = $node->content['items'] ?? [];
         // marker "dot": pallino decorativo (part dot) al posto del marcatore del browser.

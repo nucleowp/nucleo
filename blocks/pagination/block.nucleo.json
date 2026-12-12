@@ -25,5 +25,12 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\PaginationRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\PaginationRenderer",
+  "anatomy": {
+    "link": { "selector": " a", "element": "a", "states": ["hover", "focus-visible"] },
+    "current": { "selector": " [aria-current=\"page\"]", "element": "span" }
+  },
+  "messages": {
+    "label": { "default": "Pagination", "placeholders": {}, "where": "Accessible name of the navigation landmark that holds the page links." }
+  }
 }

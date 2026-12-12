@@ -60,6 +60,7 @@ final class LegacyLift
             bind: $bind,
             children: $node->children,
             ref: $node->ref,
+            behaviors: $node->behaviors,
         );
     }
 

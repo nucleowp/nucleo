@@ -1,0 +1,28 @@
+{
+  "name": "nc/form-actions",
+  "version": 1,
+  "title": "Form actions",
+  "category": "dynamic",
+  "description": "Buttons of nc/native-form (Back, Next, Submit), with the captcha before them when the form has one. Inside nc/native-form at any depth, outside nc/form-step. Without it the buttons follow the fields.",
+  "aiHints": "At most one per form. Put it outside every nc/form-step, for example beside the fields in a row container or after the last step. The button texts are the messages submit, next and back of the form.",
+  "content": {},
+  "settings": {},
+  "supports": {},
+  "children": false,
+  "ancestor": [
+    "nc/native-form"
+  ],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "renderer": "Nucleo\\Blocks\\Core\\FormPieceRenderer",
+  "anatomy": {
+    "submit": { "selector": " .nc-native-form__submit", "element": "button", "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" } } },
+    "back": { "selector": " .nc-native-form__back", "element": "button", "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" } } },
+    "next": { "selector": " .nc-native-form__next", "element": "button", "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" } } }
+  },
+  "messages": {}
+}

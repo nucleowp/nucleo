@@ -6,14 +6,16 @@ namespace Nucleo\Blocks\Core;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Messages\BlockMessages;
 
 /**
  * Markup (contratto tra renderer, style.css e view.js):
  *
- * <div class="nc-offcanvas … nc-offcanvas--{left|right|bottom}[ nc-offcanvas--from-{bp}-{side}]" style="--nc-offcanvas-width: {larghezza}; --nc-offcanvas-height: {altezza}">
+ * <div class="nc-offcanvas … nc-offcanvas--{left|right|bottom}[ nc-offcanvas--from-{bp}-{side}][ nc-offcanvas--inline-{bp}]" style="--nc-offcanvas-width: {larghezza}; --nc-offcanvas-height: {altezza}">
  *   <button type="button" class="nc-offcanvas__trigger" aria-expanded="false" aria-controls="{panelId}">
  *     [<span class="nc-offcanvas__trigger-icon" aria-hidden="true">svg</span>] {etichetta} (icona prima o dopo)
  *   </button>
@@ -26,6 +28,7 @@ use Nucleo\Blocks\RenderContext;
  * </div>
  *
  * Senza JavaScript il pannello resta nascosto; view.js lo apre dal pulsante e lo chiude da Esc, dal fondo o dal pulsante di chiusura.
+ * Con inlineFrom il pannello è sempre nel flusso della pagina dal punto di interruzione indicato, senza pulsante né fondo.
  */
 final class OffcanvasRenderer implements Renderer
 {
@@ -46,16 +49,20 @@ final class OffcanvasRenderer implements Renderer
         $width = $this->length($node->settings['width'] ?? null, false, self::DEFAULT_WIDTH);
         $height = $this->length($node->settings['height'] ?? null, true, self::DEFAULT_HEIGHT);
         $sideFrom = $this->sideFrom($node->settings['sideFrom'] ?? null);
+        $inlineFrom = $this->inlineFrom($node->settings['inlineFrom'] ?? null);
         $panelId = 'nc-offcanvas-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $node->id);
 
-        $extra = $sideFrom !== '' ? [$sideFrom] : [];
+        $extra = array_values(array_filter([$sideFrom, $inlineFrom]));
         $class = esc_attr($ctx->classes($node, 'nc-offcanvas--' . $side, ...$extra));
         $text = esc_html($label);
-        $iconName = $node->settings['triggerIcon'] ?? '';
-        $svg = is_string($iconName) && $iconName !== '' ? IconRenderer::svg($iconName) : '';
-        if ($svg !== '') {
-            $icon = '<span class="nc-offcanvas__trigger-icon" aria-hidden="true">' . $svg . '</span>';
-            $text = ($node->settings['triggerIconPosition'] ?? 'before') === 'after' ? $text . $icon : $icon . $text;
+        $trigger = IconSlot::resolve('nc/offcanvas', $node->settings, 'trigger');
+        $icon = IconSlot::span($trigger['name'], 'nc-offcanvas__trigger-icon');
+        if ($icon !== '') {
+            // Con only l'etichetta resta per i lettori di schermo; il pulsante ha sempre un nome accessibile.
+            if ($trigger['only']) {
+                $text = '<span class="screen-reader-text">' . $text . '</span>';
+            }
+            $text = $trigger['position'] === 'end' ? $text . $icon : $icon . $text;
         }
 
         return '<div class="' . $class . '" style="--nc-offcanvas-width: ' . esc_attr($width) . '; --nc-offcanvas-height: ' . esc_attr($height) . '">'
@@ -87,14 +94,18 @@ final class OffcanvasRenderer implements Renderer
             return '';
         }
 
-        $raw = $node->settings['closeLabel'] ?? null;
-        $label = is_string($raw) ? trim($raw) : '';
-        if ($label === '') {
-            $label = __('Close', 'nucleo');
+        $label = BlockMessages::pick(BlockMessages::forNode($node), 'close');
+        $label = $label === null ? null : trim($label);
+        if ($label === null) {
+            $raw = $node->settings['closeLabel'] ?? null;
+            $label = is_string($raw) ? trim($raw) : '';
+            if ($label === '') {
+                $label = __('Close', 'nucleo');
+            }
         }
 
-        $iconName = $node->settings['closeIcon'] ?? null;
-        if (!is_string($iconName) || preg_match('/^[a-z0-9-]{1,40}$/', $iconName) !== 1) {
+        $iconName = IconSlot::resolve('nc/offcanvas', $node->settings, 'close')['name'];
+        if (preg_match('/^[a-z0-9-]{1,40}$/', $iconName) !== 1) {
             $iconName = self::DEFAULT_CLOSE_ICON;
         }
 
@@ -117,6 +128,16 @@ final class OffcanvasRenderer implements Renderer
         }
 
         return 'nc-offcanvas--from-' . $breakpoint . '-' . $side;
+    }
+
+    /** Classe del pannello sempre nel flusso da un punto di interruzione in poi; vuota se assente o non valida. */
+    private function inlineFrom(mixed $raw): string
+    {
+        if (!in_array($raw, self::BREAKPOINTS, true)) {
+            return '';
+        }
+
+        return 'nc-offcanvas--inline-' . $raw;
     }
 
     /**

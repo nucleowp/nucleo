@@ -14,7 +14,6 @@ final class ImageSaver
 {
     /** Limite minimo e massimo: tra i due vale il limite di caricamento del sito (wp_max_upload_size). */
     private const MIN_BYTES = 10 * 1024 * 1024;
-    private const CEILING_BYTES = 64 * 1024 * 1024;
 
     /** MIME ammessi, con l'estensione del file da salvare. */
     public const TYPES = [
@@ -36,12 +35,12 @@ final class ImageSaver
         return in_array($ext, self::DOCUMENTS, true) ? $ext : null;
     }
 
-    /** Dimensione massima di un file: il limite di caricamento del sito, tra 10 e 64 MB. */
+    /** Dimensione massima di un file: il limite di caricamento del sito, tra 10 MB e la policy media.maxSize (di serie 64 MB). */
     public static function maxBytes(): int
     {
         $site = function_exists('wp_max_upload_size') ? (int) wp_max_upload_size() : 0;
 
-        return max(self::MIN_BYTES, min(self::CEILING_BYTES, $site));
+        return max(self::MIN_BYTES, min(\Nucleo\Policy\Policies::get('media.maxSize') * 1024 * 1024, $site));
     }
 
     /**
@@ -50,6 +49,56 @@ final class ImageSaver
      * @return array<string,mixed> ok, id, url, width e height (solo immagini) oppure error
      */
     public static function save(string $body, string $name, string $alt, ?string $title, ?string $documentExt = null): array
+    {
+        $prepared = self::prepare($body, $name, $documentExt);
+        if ($prepared['ok'] !== true) {
+            return $prepared;
+        }
+        ['tmp' => $tmp, 'fileName' => $fileName, 'info' => $info] = $prepared;
+        $postData = $title !== null && $title !== '' ? ['post_title' => sanitize_text_field($title)] : [];
+
+        $id = media_handle_sideload(['name' => $fileName, 'tmp_name' => $tmp], 0, null, $postData);
+        wp_delete_file($tmp);
+        if (is_wp_error($id)) {
+            return self::failure('download_failed', sprintf(/* translators: %s: error message from the media library */ __('Saving to the media library failed: %s', 'nucleo'), $id->get_error_message()));
+        }
+
+        if (!is_array($info)) {
+            return ['ok' => true, 'id' => $id, 'url' => (string) wp_get_attachment_url($id)];
+        }
+
+        update_post_meta($id, '_wp_attachment_image_alt', sanitize_text_field($alt));
+
+        return [
+            'ok' => true,
+            'id' => $id,
+            'url' => (string) wp_get_attachment_url($id),
+            'width' => (int) $info[0],
+            'height' => (int) $info[1],
+        ];
+    }
+
+    /**
+     * Gli stessi controlli di save() senza toccare la libreria: per il dry-run. Il file temporaneo si cancella subito.
+     * @return array{ok:true,fileName:string}|array{ok:false,error:array{code:string,message:string}}
+     */
+    public static function check(string $body, string $name, ?string $documentExt = null): array
+    {
+        $prepared = self::prepare($body, $name, $documentExt);
+        if ($prepared['ok'] !== true) {
+            return $prepared;
+        }
+        wp_delete_file($prepared['tmp']);
+
+        return ['ok' => true, 'fileName' => $prepared['fileName']];
+    }
+
+    /**
+     * Parte comune di save() e check(): dimensione, tipo reale, estensione ammessa dal sito. Senza errori il contenuto
+     * è in un file temporaneo che il chiamante cancella. info: dati di getimagesizefromstring, null per un documento.
+     * @return array{ok:true,tmp:string,fileName:string,info:?array<int|string,mixed>}|array{ok:false,error:array{code:string,message:string}}
+     */
+    private static function prepare(string $body, string $name, ?string $documentExt): array
     {
         // Il limite di WordPress tronca in silenzio: un corpo che arriva al limite è considerato troppo grande.
         $max = self::maxBytes();
@@ -84,27 +133,8 @@ final class ImageSaver
 
             return self::failure('unsupported_type', self::unsupportedMessage());
         }
-        $postData = $title !== null && $title !== '' ? ['post_title' => sanitize_text_field($title)] : [];
 
-        $id = media_handle_sideload(['name' => $fileName, 'tmp_name' => $tmp], 0, null, $postData);
-        wp_delete_file($tmp);
-        if (is_wp_error($id)) {
-            return self::failure('download_failed', sprintf(/* translators: %s: error message from the media library */ __('Saving to the media library failed: %s', 'nucleo'), $id->get_error_message()));
-        }
-
-        if (!$image || !is_array($info)) {
-            return ['ok' => true, 'id' => $id, 'url' => (string) wp_get_attachment_url($id)];
-        }
-
-        update_post_meta($id, '_wp_attachment_image_alt', sanitize_text_field($alt));
-
-        return [
-            'ok' => true,
-            'id' => $id,
-            'url' => (string) wp_get_attachment_url($id),
-            'width' => (int) $info[0],
-            'height' => (int) $info[1],
-        ];
+        return ['ok' => true, 'tmp' => $tmp, 'fileName' => $fileName, 'info' => $image && is_array($info) ? $info : null];
     }
 
     public static function unsupportedMessage(): string

@@ -20,5 +20,6 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\DividerRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {}
 }

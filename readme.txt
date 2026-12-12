@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.6.19
+Stable tag: 0.7.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,27 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.0 =
+
+* New: Every block declares its anatomy (roles, elements, states) and `style.roles.<role>` accepts the properties of `style.custom` on each role, per state and breakpoint. `catalog-get` returns the anatomy.
+* New: `style.custom` has a wider grammar: states `selected`, `pressed`, `invalid`, `required`, `placeholder-shown` and `target`, `is:`, `has:` and `not:`, `data-*` and `aria-*` attributes, `within`, `next`, `siblings`, `media` (hover, reduced-motion, print), up to 6 targets per rule and 200 rules per node.
+* New: `media:<file>` in the values of `background`, `mask` and `list-style`, and `motion.keyframes.<name>` tokens for your own animations, referenced as `$motion.<name>`.
+* New: Site stylesheet (`styles/<name>.css`, abilities `nucleo/site-css-set` and `nucleo/site-css-get`) and `settings.className` on every node, with `u-*` classes. The stylesheet goes through a parser that rejects `@import`, external `url()` and dangerous functions.
+* New: Events `nc-<block>:<event>` and API `root.nc<Block>` for menu, offcanvas, accordion, tabs, slider, search, toc, native-form, collection, embed and video, reachable with `window.nucleo.api(el)`.
+* New: `behaviors` on a node (`toggle`, `inview`, `scrolled`, `dialog`), loaded only on the pages that use them.
+* New: Site scripts (`scripts/<name>.js`), off by default and turned on in the settings. They are not in the WordPress.org package.
+* New: `nc/element` block, a generic container with tags and attributes from closed lists, and four accessibility rules in `quality-check`.
+* New: The parts of `nc/collection` are child blocks (`nc/collection-filter`, `-sort`, `-active`, `-apply`, `-views`), also outside the collection with `settings.target`. `nc/offcanvas` has `inlineFrom` for the filters in the mobile panel.
+* New: Composable form: `nc/form-field`, `nc/form-step` and `nc/form-actions` inside `nc/native-form`, at any depth.
+* New: `settings.icons.<role>` gives an icon to every button or field that declares the slot, with name, position and icon-only.
+* New: `content.messages` for the texts of collection, form, query, slider, search, breadcrumbs, calendar, menu, offcanvas, pagination, video, embed and WooCommerce blocks, on three levels: node, site, default.
+* New: Site policies `policy.<key>` for numeric limits (OTP, submission rates, `perPage`, uploaded files, budgets), each with a minimum and a cap. `site-describe` lists them.
+* Improved: The base CSS of the blocks sits in `@layer nc-base` when the theme declares `nucleo-layers`, so document styles win without raising specificity. Nucleo Canvas declares it.
+* Improved: The dry run of write abilities follows the same path as saving: same errors, no writes and no audit rows.
+* Improved: The agent guide (R4.6) and the MCP instructions list every route in order, from style keys to the component. A report of kind `pattern` stays on the site.
+* Fixed: `nc/collection-count` applies the bind on the texts `content.text`, `content.one` and `content.zero`.
+* Other: Documentation and guides rewritten around the new routes; the CLI carries `styles/` and `scripts/` with push and pull and no longer has the `nucleo mcp` command.
 
 = 0.6.19 =
 

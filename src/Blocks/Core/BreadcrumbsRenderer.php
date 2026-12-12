@@ -11,6 +11,7 @@ use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Compiler\LinkRefs;
+use Nucleo\Messages\BlockMessages;
 use WP_Post;
 use WP_Post_Type;
 use WP_Term;
@@ -23,12 +24,13 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
 
     public function render(Node $node, RenderContext $ctx): string
     {
-        $homeLabel = is_string($node->settings['homeLabel'] ?? null) ? $node->settings['homeLabel'] : 'Home';
         $parent = $node->settings['parent'] ?? null;
 
+        // homeLabel resta null se non è una stringa: il predefinito tradotto si sceglie in renderSlot.
         return $ctx->slot('nc/breadcrumbs', [
             'class' => trim($ctx->classes($node)),
-            'homeLabel' => $homeLabel,
+            'messages' => BlockMessages::forNode($node),
+            'homeLabel' => is_string($node->settings['homeLabel'] ?? null) ? $node->settings['homeLabel'] : null,
             'archive' => ($node->settings['archive'] ?? false) === true,
             'parent' => is_array($parent) ? [
                 'label' => is_string($parent['label'] ?? null) ? $parent['label'] : '',
@@ -53,7 +55,9 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
         $separator = is_string($data['separator'] ?? null) ? $data['separator'] : self::SEPARATOR;
         $style = $separator === self::SEPARATOR ? '' : ' style="' . esc_attr('--nc-breadcrumbs-separator:' . self::cssString($separator)) . '"';
 
-        return '<nav class="' . esc_attr($class) . '"' . $style . ' aria-label="Breadcrumb"><ol>' . $this->listItems($trail) . '</ol></nav>'
+        $navLabel = BlockMessages::pick($data['messages'] ?? null, 'label') ?? __('Breadcrumb', 'nucleo');
+
+        return '<nav class="' . esc_attr($class) . '"' . $style . ' aria-label="' . esc_attr($navLabel) . '"><ol>' . $this->listItems($trail) . '</ol></nav>'
             . $this->jsonLd($trail);
     }
 
@@ -162,7 +166,9 @@ final class BreadcrumbsRenderer implements Renderer, DynamicRenderer
     private function trail(array $data): array
     {
         $this->hasCurrent = false;
-        $homeLabel = is_string($data['homeLabel'] ?? null) ? $data['homeLabel'] : 'Home';
+        // Testo di home: messages, poi homeLabel del documento (anche vuoto), poi il predefinito.
+        $homeLabel = BlockMessages::pick($data['messages'] ?? null, 'home')
+            ?? (is_string($data['homeLabel'] ?? null) ? $data['homeLabel'] : __('Home', 'nucleo'));
         $items = [[$homeLabel, home_url('/')]];
         $current = '';
 

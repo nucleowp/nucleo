@@ -6,10 +6,12 @@ namespace Nucleo\Blocks\Core;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Compiler\Translated;
+use Nucleo\Messages\BlockMessages;
 
 /**
  * Markup (contratto tra renderer, style.css e view.js):
@@ -112,14 +114,15 @@ final class MenuRenderer implements Renderer
             $modifiers[] = 'nc-menu--link-arrows';
         }
         if ($mobileArrows || $linkArrows) {
-            $arrowIcon = $node->settings['mobileArrowIcon'] ?? 'chevron';
+            // Nome vuoto = chevron predefinito; le parole chiave chevron e arrow restano valide.
+            $arrowIcon = IconSlot::resolve('nc/menu', $node->settings, 'link')['name'];
             if ($arrowIcon === 'arrow') {
                 $modifiers[] = 'nc-menu--arrow-symbol';
-            } elseif (is_string($arrowIcon) && $arrowIcon !== 'chevron') {
-                $arrowSvg = IconRenderer::svg($arrowIcon);
-                if ($arrowSvg !== '') {
+            } elseif ($arrowIcon !== '' && $arrowIcon !== 'chevron') {
+                $arrowSpan = IconSlot::span($arrowIcon, 'nc-menu__arrow');
+                if ($arrowSpan !== '') {
                     $modifiers[] = 'nc-menu--arrow-icon';
-                    $arrow = '<span class="nc-menu__arrow" aria-hidden="true">' . $arrowSvg . '</span>';
+                    $arrow = $arrowSpan;
                 }
             }
         }
@@ -129,10 +132,11 @@ final class MenuRenderer implements Renderer
         }
         $class = trim($ctx->classes($node) . ' ' . implode(' ', $modifiers));
 
-        $toggle = $offcanvas ? $this->toggle($node, $listId) : '';
+        $messages = BlockMessages::forNode($node);
+        $toggle = $offcanvas ? $this->toggle($node, $listId, $messages) : '';
 
         return '<nav class="' . esc_attr($class) . '" aria-label="' . esc_attr($menu->name) . '">'
-            . $toggle . $this->list($children, 0, $panels, $ctx, $listId, $dropdown, $offcanvas, [], $extras, $arrow) . '</nav>';
+            . $toggle . $this->list($children, 0, $panels, $ctx, $listId, $dropdown, $offcanvas, [], $extras, $arrow, $messages) . '</nav>';
     }
 
     /** @param array<string,mixed> $row */
@@ -147,12 +151,17 @@ final class MenuRenderer implements Renderer
         };
     }
 
-    private function toggle(Node $node, string $listId): string
+    /** @param array<string,mixed> $messages */
+    private function toggle(Node $node, string $listId, array $messages = []): string
     {
-        $raw = $node->content['toggleLabel'] ?? '';
-        $label = is_string($raw) ? trim($raw) : '';
-        if ($label === '') {
-            $label = __('Menu', 'nucleo');
+        $label = BlockMessages::pick($messages, 'toggle');
+        $label = $label === null ? null : trim($label);
+        if ($label === null) {
+            $raw = $node->content['toggleLabel'] ?? '';
+            $label = is_string($raw) ? trim($raw) : '';
+            if ($label === '') {
+                $label = __('Menu', 'nucleo');
+            }
         }
 
         $controls = ' aria-expanded="false" aria-controls="' . esc_attr($listId) . '"';
@@ -170,6 +179,7 @@ final class MenuRenderer implements Renderer
      * @param list<int> $ancestors id delle voci antenate, dalla più vicina alla radice
      * @param string $extras li di nc/menu-extra, accodati alla lista radice
      * @param string $arrow span .nc-menu__arrow con lo svg di mobileArrowIcon, dentro i link di primo livello
+     * @param array<string,mixed> $messages messaggi del blocco (BlockMessages::forNode)
      */
     private function list(
         array $children,
@@ -182,6 +192,7 @@ final class MenuRenderer implements Renderer
         array $ancestors,
         string $extras = '',
         string $arrow = '',
+        array $messages = [],
     ): string {
         if (!isset($children[$parent]) && ($parent !== 0 || $extras === '')) {
             return '';
@@ -190,14 +201,14 @@ final class MenuRenderer implements Renderer
         $out = '';
         foreach ($children[$parent] ?? [] as $item) {
             $hasChildren = isset($children[$item['id']]);
-            $sub = $this->list($children, $item['id'], $panels, $ctx, $listId, $dropdown, $offcanvas, [...$ancestors, $item['id']]);
+            $sub = $this->list($children, $item['id'], $panels, $ctx, $listId, $dropdown, $offcanvas, [...$ancestors, $item['id']], '', '', $messages);
 
             $out .= '<li class="nc-menu__item' . ($hasChildren ? ' nc-menu__item--has-children' : '') . '">'
                 . '<a class="nc-menu__link" href="' . esc_url($item['url']) . '" data-nc-mi="' . $item['id'] . '"'
                 . ($item['mt'] === null ? '' : ' data-nc-mt="' . esc_attr($item['mt']) . '"')
                 . ($ancestors === [] ? '' : ' data-nc-ma="' . esc_attr(implode(' ', $ancestors)) . '"')
                 . '>' . esc_html($item['title']) . ($parent === 0 ? $arrow : '') . '</a>'
-                . ($dropdown && $hasChildren ? $this->subToggle($listId, $item) : '')
+                . ($dropdown && $hasChildren ? $this->subToggle($listId, $item, $messages) : '')
                 . $this->panel($panels, $item['id'], $ctx)
                 . $sub . '</li>';
         }
@@ -214,13 +225,16 @@ final class MenuRenderer implements Renderer
         return '<ul class="' . $class . '"' . $attr . '>' . $out . '</ul>';
     }
 
-    /** @param array{id:int,title:string,url:string,mt:?string} $item */
-    private function subToggle(string $listId, array $item): string
+    /**
+     * @param array{id:int,title:string,url:string,mt:?string} $item
+     * @param array<string,mixed> $messages
+     */
+    private function subToggle(string $listId, array $item, array $messages): string
     {
         return '<button type="button" class="nc-menu__sub-toggle" aria-expanded="false" aria-controls="'
             . esc_attr($listId . '-sub-' . $item['id']) . '">'
             // translators: %s: title of the menu item that opens the submenu.
-            . '<span class="nc-menu__sr">' . esc_html(sprintf(__('Submenu: %s', 'nucleo'), $item['title'])) . '</span>'
+            . '<span class="nc-menu__sr">' . esc_html(BlockMessages::pick($messages, 'submenu', ['title' => $item['title']]) ?? sprintf(__('Submenu: %s', 'nucleo'), $item['title'])) . '</span>'
             . self::CHEVRON . '</button>';
     }
 

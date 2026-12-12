@@ -25,5 +25,6 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\PostImageRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\PostImageRenderer",
+  "anatomy": {}
 }

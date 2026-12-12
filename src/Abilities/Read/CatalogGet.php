@@ -15,18 +15,12 @@ use Nucleo\Services;
 /**
  * nucleo/catalog-get: manifest completo di un blocco, senza percorsi assoluti del server, con chiavi di stile, HTML e CSS di base.
  * Con names restituisce più blocchi (al massimo 20) in forma compatta: chiavi di stile una sola volta, senza CSS di base,
- * entro NAMES_BUDGET caratteri; i nomi esclusi tornano in remaining.
+ * entro la policy catalog.namesBudget (di serie 30000 caratteri); i nomi esclusi tornano in remaining.
  * Con topic restituisce un argomento di riferimento (Docs\Reference): token, stili, bind, file del sito e altro.
  */
 final class CatalogGet implements AbilityDefinition
 {
     private const MAX_NAMES = 20;
-
-    /**
-     * Caratteri JSON massimi di una risposta con names. Un client MCP rifiuta i risultati oltre circa 25.000 token,
-     * e alcuni inviano il risultato due volte (testo e structuredContent): 28.000 caratteri restano lontani dal limite.
-     */
-    public const NAMES_BUDGET = 28000;
 
     /** Valore di "number" più frequente nelle chiavi di stile: con names si omette. */
     private const NUMBER_PX = 'a number gets px';
@@ -121,17 +115,23 @@ final class CatalogGet implements AbilityDefinition
                 'settings' => ['type' => 'object'],
                 'supports' => ['type' => 'object'],
                 'parts' => ['type' => 'object', 'description' => 'Inner parts styled with node.style.parts.<part>: part → CSS selector inside the node. Keys of the groups ' . 'size, spacing, typography, color, border, effects, layout, motion, with states and breakpoints.'],
+                'anatomy' => ['type' => 'object', 'description' => 'Roles of the inner elements, styled with node.style.roles.<role>: role → {selector inside the node, element, states}; with names only the list of roles, in roles. Every CSS property of style.custom, with breakpoints as in node.style and a state as a nested object {"<state>": {"<property>": value}}. Every part is also a role.'],
                 'styleKeys' => ['type' => 'object', 'description' => 'Style group → style keys accepted in node.style, with CSS property and allowed values.'],
+                'roles' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With names: roles of the anatomy, styled with node.style.roles.<role>; selectors with name.'],
                 'styleGroups' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'With names: style groups of the block; their keys are in the top-level styleKeys.'],
                 // anyOf: WordPress accetta uno scalare anche come lista, con oneOf true soddisfa entrambi i rami.
                 'children' => ['anyOf' => [['type' => 'boolean'], ['type' => 'array', 'items' => ['type' => 'string']]]],
                 'parents' => ['type' => ['array', 'null'], 'items' => ['type' => 'string']],
+                'ancestor' => ['type' => ['array', 'null'], 'items' => ['type' => 'string'], 'description' => 'Allowed ancestors at any depth (inside containers too); absent when free.'],
                 'assets' => ['type' => 'object'],
                 'semantics' => ['type' => 'object'],
                 'renderer' => ['type' => 'string'],
                 'markup' => ['type' => 'object'],
                 'css' => ['type' => 'string'],
                 'example' => ['type' => 'object', 'description' => 'Minimal valid node: block, and the required content and settings with their default or a placeholder value.'],
+                'events' => ['type' => 'array', 'description' => 'Public JS events of the block: CustomEvent "nc-<block>:<event>" fired on the block root, bubbling. before* events are cancelable with preventDefault. With names: event names only.'],
+                'api' => ['type' => 'array', 'description' => 'Methods of root.nc<Block> (also from window.nucleo.api(el) in site scripts). With names: signatures only.'],
+                'messages' => ['type' => ['object', 'array'], 'description' => 'Texts the block writes by itself: key → {default, placeholders (name → number|text), where, alias?, live?}. Override one in node.content.messages.<key> or for the whole site in site-options-set messages.<block>.<key>; {name} inserts a placeholder, with expr filters ({count | plural:\'one\',\'{value} more\'}). With names: keys only.'],
             ],
         ];
     }
@@ -168,7 +168,7 @@ final class CatalogGet implements AbilityDefinition
 
     /**
      * Risposta di una richiesta con names: blocchi compatti nell'ordine chiesto finché la risposta resta entro
-     * NAMES_BUDGET caratteri; il primo blocco entra sempre. Le chiavi di stile dei gruppi usati compaiono una volta.
+     * catalog.namesBudget caratteri; il primo blocco entra sempre. Le chiavi di stile dei gruppi usati compaiono una volta.
      * @param list<string> $names
      * @return array<string,mixed>
      */
@@ -191,7 +191,7 @@ final class CatalogGet implements AbilityDefinition
             // Reference::styleKeys([]) darebbe tutti i gruppi: senza gruppi nuovi il costo è zero.
             $cost = strlen((string) wp_json_encode($entry)) + ($added === [] ? 0 : strlen((string) wp_json_encode(self::compactStyleKeys($added))));
             // 1.000 caratteri restano a involucro e remaining (20 nomi al massimo).
-            if ($blocks !== [] && $size + $cost > self::NAMES_BUDGET - 1000) {
+            if ($blocks !== [] && $size + $cost > \Nucleo\Policy\Policies::get('catalog.namesBudget') - 1000) {
                 $remaining[] = $name;
                 continue;
             }
@@ -315,10 +315,11 @@ final class CatalogGet implements AbilityDefinition
             'description' => $manifest->description,
             'aiHints' => $manifest->aiHints,
             'content' => $manifest->content,
-            'settings' => $manifest->settings,
+            'settings' => self::settings($manifest),
             // supports.bind del manifest è parziale: qui le chiavi che il validatore accetta davvero.
             'supports' => ['bind' => DocumentValidator::bindKeys($manifest)] + $manifest->supports,
             'parts' => (object) $manifest->parts,
+            'anatomy' => (object) $manifest->anatomy,
             'children' => $manifest->children,
             'parents' => $manifest->parents,
             'assets' => $manifest->assets,
@@ -329,7 +330,51 @@ final class CatalogGet implements AbilityDefinition
             'markup' => (object) self::markup($manifest->name),
             'css' => self::blockCss($manifest),
             'example' => self::example($manifest->name, $manifest->content, $manifest->settings),
+            'events' => $manifest->events,
+            'api' => $manifest->api,
+            'messages' => (object) self::messages($manifest),
+        ] + ($manifest->ancestor === null ? [] : ['ancestor' => $manifest->ancestor]);
+    }
+
+    /**
+     * Impostazioni del blocco; con slot icona, settings.icons: ruolo → posizioni e only (IconSlot).
+     * @return array<string,mixed>
+     */
+    private static function settings(Manifest $manifest): array
+    {
+        if ($manifest->icons === []) {
+            return $manifest->settings;
+        }
+
+        $roles = [];
+        foreach ($manifest->icons as $role => $slot) {
+            $roles[$role] = ['positions' => $slot['positions']] + ($slot['only'] ? ['only' => true] : []);
+        }
+        $settings = $manifest->settings;
+        $settings['icons'] = [
+            'type' => 'object',
+            'roles' => $roles,
+            'description' => 'Icon of a button or field per anatomy role: {name, position, only}. Legacy *Icon settings are presets of it.',
         ];
+
+        return $settings;
+    }
+
+    /**
+     * Messaggi del blocco (docs/contracts/messages.md): default nella lingua della richiesta, segnaposto, dove compaiono.
+     * @return array<string,array<string,mixed>>
+     */
+    private static function messages(Manifest $manifest): array
+    {
+        $out = [];
+        foreach ($manifest->messages as $key => $spec) {
+            // phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralText -- i default sono anche letterali __() nei renderer.
+            $spec['default'] = $spec['default'] !== '' ? __($spec['default'], 'nucleo') : '';
+            $spec['placeholders'] = (object) $spec['placeholders'];
+            $out[$key] = $spec;
+        }
+
+        return $out;
     }
 
     /**
@@ -343,7 +388,29 @@ final class CatalogGet implements AbilityDefinition
         unset($block['styleKeys'], $block['css'], $block['renderer'], $block['assets']);
         // supports.bind ripete i nomi di content e settings, già presenti: si possono legare tutti.
         unset($block['supports']['bind']);
+        // La descrizione di settings.icons sta nel blocco completo; nei names bastano ruoli e posizioni.
+        unset($block['settings']['icons']['description']);
         $block['styleGroups'] = self::styleGroups($manifest);
+        // Anatomia compatta: solo i nomi dei ruoli, che bastano per style.roles; i selettori sono nella risposta con name.
+        // Le parti sono ruoli con lo stesso nome, quindi non si ripetono.
+        unset($block['anatomy']);
+        if ($manifest->anatomy !== []) {
+            $block['roles'] = array_keys($manifest->anatomy);
+            unset($block['parts']);
+        }
+        // Messaggi: solo le chiavi; default, segnaposto e where con name.
+        unset($block['messages']);
+        if ($manifest->messages !== []) {
+            $block['messages'] = array_keys($manifest->messages);
+        }
+        // Contratto JS (ADR-016) in breve: nomi degli eventi e firme dei metodi; il dettaglio con name.
+        if ($manifest->events === []) {
+            unset($block['events'], $block['api']);
+
+            return $block;
+        }
+        $block['events'] = array_map(static fn (array $e): mixed => $e['name'] ?? '', $manifest->events);
+        $block['api'] = array_map(static fn (array $m): string => (is_string($m['method'] ?? null) ? $m['method'] : '') . '(' . implode(', ', array_filter(is_array($m['args'] ?? null) ? $m['args'] : [], 'is_string')) . ')', $manifest->api);
 
         return $block;
     }
@@ -392,7 +459,7 @@ final class CatalogGet implements AbilityDefinition
         return is_array($entry) ? $entry : [];
     }
 
-    /** CSS di base del blocco (style.css del manifest), vuoto se il blocco non ne ha. */
+    /** CSS di base del blocco (style.css del manifest) come lo serve il sito, vuoto se il blocco non ne ha. */
     private static function blockCss(Manifest $manifest): string
     {
         $style = $manifest->assets['style'] ?? null;
@@ -401,8 +468,12 @@ final class CatalogGet implements AbilityDefinition
         }
         $file = $manifest->dir . '/' . $style;
         $css = is_readable($file) ? file_get_contents($file) : false;
+        if (!is_string($css)) {
+            return '';
+        }
 
-        return is_string($css) ? $css : '';
+        // Come lo serve il sito: senza layer se il tema attivo non li dichiara (ADR-015).
+        return \Nucleo\Runtime\Frontend::cssLayers() ? $css : \Nucleo\Css\Layers::flatten($css);
     }
 
     /** base.css del tema attivo se è nucleo-canvas; vuoto con un altro tema. */

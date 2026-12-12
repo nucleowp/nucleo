@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-text {
   overflow-wrap: break-word;
 }
@@ -9,4 +13,5 @@
 .nc-text ul,
 .nc-text ol {
   padding-left: var(--nc-space-6);
+}
 }

@@ -22,7 +22,9 @@ final class CriticalSubset
     public static function extract(string $submitted, array $sheets): array
     {
         $index = [];
+        $order = [];
         foreach ($sheets as $url => $css) {
+            $order = [...$order, ...self::layerOrder($css)];
             $rules = [];
             self::collect($css, 0, strlen($css), [], $rules);
             foreach ($rules as $rule) {
@@ -58,7 +60,16 @@ final class CriticalSubset
             }
         }
 
+        // L'ordine dei layer dei fogli (@layer nc-theme, nc-base;) resta in testa: senza, il primo blocco @layer del
+        // critical deciderebbe l'ordine, e nc-base potrebbe finire sotto il layer del tema.
+        if ($pieces !== [] && $order !== []) {
+            array_unshift($pieces, ...array_values(array_unique($order)));
+        }
         $css = (string) preg_replace('#</style#i', '', implode("\n", $pieces));
+        // Tema senza layer (ADR-015): le regole del CSS base arrivano come nei fogli serviti, fuori da nc-base.
+        if (!\Nucleo\Runtime\Frontend::cssLayers()) {
+            $css = \Nucleo\Css\Layers::flatten($css);
+        }
 
         return ['css' => $css, 'kept' => $kept, 'dropped' => $dropped];
     }
@@ -119,6 +130,20 @@ final class CriticalSubset
             }
             $i++;
         }
+    }
+
+    /**
+     * Istruzioni d'ordine dei layer del foglio ("@layer a, b;"), normalizzate, nell'ordine in cui compaiono.
+     * @return list<string>
+     */
+    private static function layerOrder(string $css): array
+    {
+        preg_match_all('/@layer\s+([a-z0-9_.\-]+(?:\s*,\s*[a-z0-9_.\-]+)*)\s*;/i', self::bare($css), $matches);
+
+        return array_map(
+            static fn (string $names): string => '@layer ' . implode(',', array_map('trim', explode(',', $names))) . ';',
+            $matches[1],
+        );
     }
 
     /** Indice della '}' che chiude il blocco aperto alla posizione $open, oppure -1 se manca. */
@@ -241,6 +266,11 @@ final class CriticalSubset
     {
         $parts = [];
         foreach ($chain as $prelude) {
+            // @layer non entra nella chiave: una regola inviata senza layer trova quella del foglio in nc-base,
+            // che esce comunque avvolta nel suo layer (il testo e la catena sono quelli del foglio).
+            if (preg_match('/^@layer\b/i', ltrim($prelude)) === 1) {
+                continue;
+            }
             $parts[] = self::normalize($prelude);
         }
         $parts[] = self::normalizeSelector($selector);

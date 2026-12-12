@@ -4,7 +4,7 @@
   "title": "Native form",
   "category": "dynamic",
   "description": "Native form with fields, steps and actions: email code check, save, email, webhook, create post, user login, registration, profile and password recovery.",
-  "aiHints": "Use it for sign-ups, requests and contact forms that save data, send emails or create posts. Field types: text, email, tel, url, textarea, number, date, select, radio, checkboxes, checkbox, consent, hidden, context. An otp action must be first and name an email field. With \"step\": N (N below the last step, email field in step N or before) the visitor gets the code when leaving step N and confirms it before the next steps; sendCodeLabel and verifyLabel name the two buttons. Without step the code is asked at the final submit. On local sites the emails of Nucleo forms are not sent: read them, with the code, through mail-log. Texts can use {field:name}, {post.title}, {post.url}, {site.name}, {fields}. Field width \"half\" puts two consecutive half fields side by side on wide screens (\"full\" is the default). Field group (a string) puts consecutive fields with the same group in a fieldset with that legend; groupNumbering (none, letters or numbers, default none) numbers those group legends with letters or digits. requiredMark (for example \"*\") is shown after the label of required fields and optionalMark (for example \"(optional)\") after the label of the others; both are empty by default; hidden and context fields never get a mark, while checkbox and consent fields get requiredMark only when they are required. Style group controls (controlBackground, controlColor, controlBorder, controlRadius, controlPadding, controlFocus, controlBorderHover) styles fields, select and textarea; group buttons (buttonBackground, buttonColor, buttonBorder, buttonRadius, buttonPadding) styles the buttons, submit included; group fields (labelColor, labelSize, labelWeight, helpColor, legendColor, legendSize, legendWeight, legendLine, markColor, optionalColor, optionalSize, optionalWeight, numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight, controlMinHeight, placeholderColor, checkSize, checkAccent, navJustify, fieldGap, fieldMinHeight, errorColor, textareaMinHeight) styles labels, help texts, group legends, marks, checkboxes and the spacing of fields; legendLine draws a line after the legend text, controlBorderHover is the whole border of the controls on hover, written like controlBorder (1px solid $color.text). With groupNumbering letters-box or numbers-box the number* keys style the square around the letter (numberSize the side of the square, numberBorder like controlBorder, numberFont a font family such as $font.mono, numberFontSize and numberWeight as fontSize and fontWeight). navJustify places the submit and step buttons: flex-start, center, flex-end (default) or space-between. When a captcha is configured for the site (settings-set, group captcha: reCAPTCHA v2 or v3, hCaptcha, Cloudflare Turnstile, Friendly Captcha), every native form shows it above the buttons; settings.captcha false removes it from one form, and captchaMessage is the text shown when the check fails. successTitle and errorTitle, if set, are shown in bold before the success and error message. The form is 36rem wide by default: maxWidth \"none\" or width \"100%\" makes it fill its container. A field with when is shown only while its condition holds: when is {\"expr\": \"...\"}, a boolean expression. form.<field> reads another field of the form (a list for checkboxes) and var.<name> a variable of the verified code step; these conditions run in the browser and again on the server, and may only use literals, ==, !=, in, not in, and, or, not, filled, empty, lower and upper (form.contact == 'phone', 'news' in form.topics, filled(form.company)). A condition on the page data (post.*, user, site.*) is checked when the page is rendered and the field is left out when false; one condition cannot mix form or var with page data. The old form {field, is, value} still works. A hidden field is not required and is not sent, also on the server. Steps take a description, shown under the step title; progress true shows the list of steps above the form, with the current one marked and the completed ones checked. Its parts for style.parts are field, label, legend, stepLegend, groupLegend, choiceLegend, number, legendLine, mark, optional, help, error, stepText, control, textarea, placeholder, check, progress, progressItem, nav, button and message, for example style.parts.label.fontWeight 600. Field type file uploads a document, for example a CV: accept lists the allowed extensions (pdf, doc, docx, odt, rtf, txt, jpg, jpeg, png, webp; default pdf), maxSize the megabytes per file (default 5, capped by the server upload limit), multiple true allows up to 5 files; the server checks the real file type, the size and the count, and keeps the files private: save and create-post attach them to the post they create, email actions attach them unless the recipient is field:<name> or attachFiles is false, and {file:<name>} in create-post fields is the attachment id. Field type note shows its label as plain text, never required and never sent; boxed true draws the field in a box; display segmented shows radio or checkboxes choices as a segmented control; icon names an nc/icon shown in a text, email, tel, url, number, date, password or select field. Child nc/form-success holds the message shown after a successful submit; without it successMessage is used. Children nc/form-part (place start or end) hold the content of the form before the fields or after the buttons, for example a title or a link: they are hidden after a successful submit. resendAfter (seconds, 0 to 600) sets the wait before the code can be sent again, with resendLabel and resendWaitLabel; validateOn submit (default) or blur checks each field when the visitor leaves it. progressCodeLabel and progressDoneLabel label the progress steps of the code check. stepCounterLabel (for example \"Step {current} of {total}\") shows a step counter; a step backLabel replaces backLabel on that step, and codeBackLabel (for example \"Change email\") names the back button while the code is asked mid-form. otpWrongMessage is shown when the code typed is wrong (errorMessage is no longer used for it). otpDailyLimit (0 to 50, default 0) caps the codes one address can request per day on this form, on top of the fixed limit of 3 every 15 minutes; otpLimitMessage is shown when either limit is reached. rateLimitMessage is shown when one visitor sends or checks too often in a minute (default: wait a minute and try again).",
+  "aiHints": "Use it for sign-ups, requests and contact forms that save data, send emails or create posts. Field types: text, email, tel, url, textarea, number, date, select, radio, checkboxes, checkbox, consent, hidden, context. An otp action must be first and name an email field. With \"step\": N (N below the last step, email field in step N or before) the visitor gets the code when leaving step N and confirms it before the next steps; sendCodeLabel and verifyLabel name the two buttons. Without step the code is asked at the final submit. On local sites the emails of Nucleo forms are not sent: read them, with the code, through mail-log. Texts can use {field:name}, {post.title}, {post.url}, {site.name}, {fields}. Field width \"half\" puts two consecutive half fields side by side on wide screens (\"full\" is the default). Field group (a string) puts consecutive fields with the same group in a fieldset with that legend; groupNumbering (none, letters or numbers, default none) numbers those group legends with letters or digits. requiredMark (for example \"*\") is shown after the label of required fields and optionalMark (for example \"(optional)\") after the label of the others; both are empty by default; hidden and context fields never get a mark, while checkbox and consent fields get requiredMark only when they are required. Style group controls (controlBackground, controlColor, controlBorder, controlRadius, controlPadding, controlFocus, controlBorderHover) styles fields, select and textarea; group buttons (buttonBackground, buttonColor, buttonBorder, buttonRadius, buttonPadding) styles the buttons, submit included; group fields (labelColor, labelSize, labelWeight, helpColor, legendColor, legendSize, legendWeight, legendLine, markColor, optionalColor, optionalSize, optionalWeight, numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight, controlMinHeight, placeholderColor, checkSize, checkAccent, navJustify, fieldGap, fieldMinHeight, errorColor, textareaMinHeight) styles labels, help texts, group legends, marks, checkboxes and the spacing of fields; legendLine draws a line after the legend text, controlBorderHover is the whole border of the controls on hover, written like controlBorder (1px solid $color.text). With groupNumbering letters-box or numbers-box the number* keys style the square around the letter (numberSize the side of the square, numberBorder like controlBorder, numberFont a font family such as $font.mono, numberFontSize and numberWeight as fontSize and fontWeight). navJustify places the submit and step buttons: flex-start, center, flex-end (default) or space-between. When a captcha is configured for the site (settings-set, group captcha: reCAPTCHA v2 or v3, hCaptcha, Cloudflare Turnstile, Friendly Captcha), every native form shows it above the buttons; settings.captcha false removes it from one form, and captchaMessage is the text shown when the check fails. successTitle and errorTitle, if set, are shown in bold before the success and error message. The form is 36rem wide by default: maxWidth \"none\" or width \"100%\" makes it fill its container. A field with when is shown only while its condition holds: when is {\"expr\": \"...\"}, a boolean expression. form.<field> reads another field of the form (a list for checkboxes) and var.<name> a variable of the verified code step; these conditions run in the browser and again on the server, and may only use literals, ==, !=, in, not in, and, or, not, filled, empty, lower and upper (form.contact == 'phone', 'news' in form.topics, filled(form.company)). A condition on the page data (post.*, user, site.*) is checked when the page is rendered and the field is left out when false; one condition cannot mix form or var with page data. The old form {field, is, value} still works. A hidden field is not required and is not sent, also on the server. Steps take a description, shown under the step title; progress true shows the list of steps above the form, with the current one marked and the completed ones checked. Its parts for style.parts are field, label, legend, stepLegend, groupLegend, choiceLegend, number, legendLine, mark, optional, help, error, stepText, control, textarea, placeholder, check, progress, progressItem, nav, button and message, for example style.parts.label.fontWeight 600. Field type file uploads a document, for example a CV: accept lists the allowed extensions (pdf, doc, docx, odt, rtf, txt, jpg, jpeg, png, webp; default pdf), maxSize the megabytes per file (default 5, capped by the server upload limit), multiple true allows up to 5 files; the server checks the real file type, the size and the count, and keeps the files private: save and create-post attach them to the post they create, email actions attach them unless the recipient is field:<name> or attachFiles is false, and {file:<name>} in create-post fields is the attachment id. Field type note shows its label as plain text, never required and never sent; boxed true draws the field in a box; display segmented shows radio or checkboxes choices as a segmented control; icon names an nc/icon shown in a text, email, tel, url, number, date, password or select field. Child nc/form-success holds the message shown after a successful submit; without it successMessage is used. Children nc/form-part (place start or end) hold the content of the form before the fields or after the buttons, for example a title or a link: they are hidden after a successful submit. resendAfter (seconds, 0 to 600) sets the wait before the code can be sent again, with resendLabel and resendWaitLabel; validateOn submit (default) or blur checks each field when the visitor leaves it. progressCodeLabel and progressDoneLabel label the progress steps of the code check. stepCounterLabel (for example \"Step {current} of {total}\") shows a step counter; a step backLabel replaces backLabel on that step, and codeBackLabel (for example \"Change email\") names the back button while the code is asked mid-form. otpWrongMessage is shown when the code typed is wrong (errorMessage is no longer used for it). otpDailyLimit (0 to 50, default 0) caps the codes one address can request per day on this form, on top of the fixed limit of 3 every 15 minutes; otpLimitMessage is shown when either limit is reached. rateLimitMessage is shown when one visitor sends or checks too often in a minute (default: wait a minute and try again). Composition: children nc/form-field (one declared field by name), nc/form-step (one step of settings.steps) and nc/form-actions (the buttons) arrange the form yourself, inside any container of the form, for example two fields side by side in a grid nc/container or the buttons beside the last field. Fields stay declared in settings.fields; with any of these children every field except context goes in exactly one nc/form-field. Other blocks (nc/heading, nc/text, nc/container) may stand among them. Without them the form keeps the order of settings.fields. layout inline, legendLayout and groupNumbering are presets: they keep working, and with composition the same result comes from containers and style.roles.",
   "content": {
     "submitLabel": { "type": "string", "translatable": true },
     "successMessage": { "type": "string", "translatable": true },
@@ -186,50 +186,50 @@
       "type": "string",
       "enum": ["none", "letters", "numbers", "letters-box", "numbers-box", "marker"],
       "default": "none",
-      "description": "Numera le legend dei gruppi di campi: none, letters (A., B.), numbers (1., 2.). letters-box e numbers-box mettono la lettera o la cifra in un riquadro, senza punto (stili numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight). marker non scrive numeri: la legend ha solo un segno (part number, con ::before) da disegnare con gli stili."
+      "description": "Numera le legend dei gruppi di campi: none, letters (A., B.), numbers (1., 2.). letters-box e numbers-box mettono la lettera o la cifra in un riquadro, senza punto (stili numberSize, numberBorder, numberColor, numberFont, numberFontSize, numberWeight). marker non scrive numeri: la legend ha solo un segno (part number, con ::before) da disegnare con gli stili. Preset: resta valido anche con la composizione."
     },
     "nextIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
-      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante Avanti. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante Avanti. Vuoto nessuna icona. Preset of settings.icons.next.name."
     },
     "backIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
-      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante Indietro. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante Indietro. Vuoto nessuna icona. Preset of settings.icons.back.name."
     },
     "buttonIconPosition": {
       "type": "string",
       "enum": ["start", "end"],
       "default": "start",
-      "description": "Dove va l'icona dei pulsanti (submitIcon, nextIcon, backIcon): start prima dell'etichetta, end dopo."
+      "description": "Dove va l'icona dei pulsanti (submitIcon, nextIcon, backIcon): start prima dell'etichetta, end dopo. Preset of settings.icons.submit.position. Preset of settings.icons.next.position. Preset of settings.icons.back.position."
     },
     "legendLayout": {
       "type": "string",
       "enum": ["border", "block"],
       "default": "border",
-      "description": "Stile delle legend di gruppi e passaggi: border come oggi, block va a capo come blocco a tutta larghezza."
+      "description": "Stile delle legend di gruppi e passaggi: border come oggi, block va a capo come blocco a tutta larghezza. Preset: con la composizione lo stesso risultato viene da style.roles.legend."
     },
     "layout": {
       "type": "string",
       "enum": ["stack", "inline"],
       "default": "stack",
-      "description": "Disposizione: stack campi uno sotto l'altro (default), inline campi e pulsanti su una riga, che va a capo se non c'è spazio. Pensato per i moduli di un solo passaggio."
+      "description": "Disposizione: stack campi uno sotto l'altro (default), inline campi e pulsanti su una riga, che va a capo se non c'è spazio. Pensato per i moduli di un solo passaggio. Preset: con la composizione (nc/form-field e nc/form-actions in un nc/container a riga) si ottiene lo stesso risultato."
     },
     "submitIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
-      "description": "Nome di un'icona (nc/icon) mostrata prima dell'etichetta del pulsante di invio. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) mostrata prima dell'etichetta del pulsante di invio. Vuoto nessuna icona. Preset of settings.icons.submit.name."
     },
     "errorIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
-      "description": "Nome di un'icona (nc/icon) mostrata prima dei messaggi di errore dei campi. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) mostrata prima dei messaggi di errore dei campi. Vuoto nessuna icona. Preset of settings.icons.error.name."
     },
     "selectIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
-      "description": "Nome di un'icona (nc/icon) usata come freccia dei campi select, a destra. Vuoto la freccia del browser."
+      "description": "Nome di un'icona (nc/icon) usata come freccia dei campi select, a destra. Vuoto la freccia del browser. Preset of settings.icons.select.name."
     },
     "checks": {
       "type": "string",
@@ -264,7 +264,7 @@
     "visibility": true,
     "bind": []
   },
-  "children": ["nc/form-success", "nc/form-part"],
+  "children": true,
   "parents": null,
   "parts": {
     "group": " .nc-native-form__group",
@@ -329,5 +329,125 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\NativeFormRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\NativeFormRenderer",
+  "anatomy": {
+    "group": { "selector": " .nc-native-form__group", "element": "fieldset" },
+    "choice": { "selector": " .nc-native-form__choice", "element": "fieldset" },
+    "step": { "selector": " .nc-native-form__step", "element": "fieldset" },
+    "fieldBoxed": { "selector": " .nc-native-form__field--boxed", "element": "div" },
+    "fieldHalf": { "selector": " .nc-native-form__field--half", "element": "div|fieldset" },
+    "segment": { "selector": " .nc-native-form__choice--segmented label", "element": "label", "states": ["hover", "focus-within"] },
+    "segmentChecked": { "selector": " .nc-native-form__choice--segmented label:has(input:checked)", "element": "label" },
+    "prefixIcon": { "selector": " .nc-native-form__prefix", "element": "span" },
+    "note": { "selector": " .nc-native-form__note", "element": "div" },
+    "resend": { "selector": " .nc-native-form__resend", "element": "button", "states": ["hover", "focus-visible", "disabled"] },
+    "success": { "selector": " .nc-native-form__success", "element": "div" },
+    "part": { "selector": " .nc-native-form__part", "element": "div" },
+    "field": { "selector": " .nc-native-form__field", "element": "div", "states": ["focus-within"] },
+    "label": { "selector": " .nc-native-form__field > label", "element": "label" },
+    "legend": { "selector": " legend", "element": "legend" },
+    "stepLegend": { "selector": " .nc-native-form__step > legend", "element": "legend" },
+    "groupLegend": { "selector": " .nc-native-form__group > legend", "element": "legend" },
+    "choiceLegend": { "selector": " .nc-native-form__choice > legend", "element": "legend" },
+    "number": { "selector": " .nc-native-form__group > legend::before", "element": "legend" },
+    "marker": { "selector": " .nc-native-form__group > legend::before", "element": "legend" },
+    "legendLine": { "selector": " legend::after", "element": "legend" },
+    "mark": { "selector": " .nc-native-form__mark", "element": "span" },
+    "optional": { "selector": " .nc-native-form__optional", "element": "span" },
+    "help": { "selector": " .nc-native-form__help", "element": "p" },
+    "error": { "selector": " .nc-native-form__error", "element": "p", "icon": { "positions": [], "preset": { "name": "errorIcon" } } },
+    "stepText": { "selector": " .nc-native-form__step-text", "element": "p" },
+    "control": { "selector": " :is(input:not([type=\"checkbox\"]):not([type=\"radio\"]):not([type=\"hidden\"]), select, textarea)", "element": "input|select|textarea", "states": ["hover", "focus", "focus-visible", "disabled"] },
+    "textarea": { "selector": " textarea", "element": "textarea" },
+    "placeholder": { "selector": " ::placeholder", "element": "input|textarea" },
+    "check": { "selector": " :is(input[type=\"checkbox\"], input[type=\"radio\"])", "element": "input", "states": ["checked", "focus-visible", "disabled"] },
+    "checkWrap": { "selector": " .nc-native-form__check", "element": "div" },
+    "progress": { "selector": " .nc-native-form__progress", "element": "ol" },
+    "progressItem": { "selector": " .nc-native-form__progress-item", "element": "li" },
+    "progressCurrent": { "selector": " .nc-native-form__progress-item[aria-current=\"step\"]", "element": "li" },
+    "progressDone": { "selector": " .nc-native-form__progress-item.is-done", "element": "li" },
+    "counter": { "selector": " .nc-native-form__counter", "element": "p" },
+    "nav": { "selector": " .nc-native-form__nav", "element": "div" },
+    "button": { "selector": " button", "element": "button", "states": ["hover", "focus-visible", "active", "disabled"] },
+    "submit": { "selector": " .nc-native-form__submit", "element": "button", "states": ["hover", "focus-visible", "active", "disabled"], "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" }, "preset": { "name": "submitIcon", "position": "buttonIconPosition" } } },
+    "back": { "selector": " .nc-native-form__back", "element": "button", "states": ["hover", "focus-visible", "active", "disabled"], "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" }, "preset": { "name": "backIcon", "position": "buttonIconPosition" } } },
+    "next": { "selector": " .nc-native-form__next", "element": "button", "states": ["hover", "focus-visible", "active", "disabled"], "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" }, "preset": { "name": "nextIcon", "position": "buttonIconPosition" } } },
+    "submitIcon": { "selector": " .nc-native-form__submit-icon", "element": "span" },
+    "buttonIcon": { "selector": " .nc-native-form__button-icon", "element": "span" },
+    "buttonLabel": { "selector": " .nc-native-form__button-label", "element": "span" },
+    "nextIcon": { "selector": " .nc-native-form__next-icon", "element": "span" },
+    "backIcon": { "selector": " .nc-native-form__back-icon", "element": "span" },
+    "noteText": { "selector": " .nc-native-form__note-text", "element": "p" },
+    "otp": { "selector": " .nc-native-form__otp", "element": "div" },
+    "field:*": { "selector": " .nc-native-form__field[data-field=\"{key}\"]", "element": "div", "states": ["focus-within"] },
+    "group:*": { "selector": " .nc-native-form__group[data-group=\"{key}\"]", "element": "fieldset" },
+    "message": { "selector": " .nc-native-form__message", "element": "p" },
+    "messageError": { "selector": " .nc-native-form__message--error", "element": "p" },
+    "messageSuccess": { "selector": " .nc-native-form__message--done", "element": "p" },
+    "messageTitle": { "selector": " .nc-native-form__message-title", "element": "strong", "script": true },
+    "controlInvalid": { "selector": " [aria-invalid=\"true\"]", "element": "input|select|textarea" },
+    "errorIcon": { "selector": " .nc-native-form__error::before", "element": "p" },
+    "select": { "selector": " .nc-native-form__select", "element": "span", "icon": { "positions": [], "preset": { "name": "selectIcon" } } },
+    "selectIcon": { "selector": " .nc-native-form__select::after", "element": "span" },
+    "controlWrap": { "selector": " .nc-native-form__control-wrap", "element": "span" },
+    "captcha": { "selector": " .nc-native-form__captcha", "element": "div" },
+    "hp": { "selector": " .nc-native-form__hp", "element": "div" }
+  },
+  "events": [
+    { "name": "nc-native-form:ready", "when": "After setup, once form.ncNativeForm is set.", "detail": {}, "cancelable": false },
+    { "name": "nc-native-form:beforestep", "when": "Before the visible step changes, by Avanti, Indietro or goTo().", "detail": { "index": "number, step about to show", "previous": "number" }, "cancelable": true },
+    { "name": "nc-native-form:step", "when": "After the visible step changed.", "detail": { "index": "number, step now shown", "previous": "number" }, "cancelable": false },
+    { "name": "nc-native-form:beforesubmit", "when": "Before each request to the server, after client validation.", "detail": { "phase": "'form', 'send' or 'verify'" }, "cancelable": true },
+    { "name": "nc-native-form:success", "when": "When the server answers with status done, before redirect or the final message.", "detail": { "status": "string", "message": "string", "redirect": "string, '' when none" }, "cancelable": false },
+    { "name": "nc-native-form:error", "when": "When the response is not ok or the network fails.", "detail": { "code": "string, server code or 'network'", "message": "string", "errors": "object, field name to message, {} when none" }, "cancelable": false }
+  ],
+  "api": [
+    { "method": "goTo", "args": ["index: number"], "returns": "boolean", "effect": "Shows an earlier step without validation, or the next step validating it as Avanti does." },
+    { "method": "next", "args": [], "returns": "boolean", "effect": "Runs the Avanti button path, including the OTP send and verify phases." },
+    { "method": "prev", "args": [], "returns": "boolean", "effect": "Runs the Indietro button path, leaving the code step first when shown." },
+    { "method": "submit", "args": [], "returns": "boolean", "effect": "Calls form.requestSubmit()." },
+    { "method": "current", "args": [], "returns": "number", "effect": "Index of the visible step, from 0." }
+  ],
+  "messages": {
+    "submit": { "alias": "submitLabel", "default": "Send", "placeholders": {}, "where": "Text of the submit button of the form." },
+    "success": { "alias": "successMessage", "default": "Thank you.", "placeholders": {}, "syntax": "form", "where": "Message shown after the form was sent successfully." },
+    "error": { "alias": "errorMessage", "default": "Something went wrong. Try again.", "placeholders": {}, "where": "Message shown when the form could not be sent." },
+    "code": { "alias": "codeLabel", "default": "Verification code", "placeholders": {}, "where": "Label of the field for the verification code sent by email." },
+    "next": { "alias": "nextLabel", "default": "Next", "placeholders": {}, "where": "Text of the button that goes to the next step." },
+    "back": { "alias": "backLabel", "default": "Back", "placeholders": {}, "where": "Text of the button that goes back to the previous step." },
+    "sent": { "alias": "sentMessage", "default": "We sent a code to your email.", "placeholders": {}, "syntax": "form", "where": "Message shown after the verification code was sent by email." },
+    "sendCode": { "alias": "sendCodeLabel", "default": "Get the code", "placeholders": {}, "where": "Text of the button that asks for the verification code by email." },
+    "verify": { "alias": "verifyLabel", "default": "Verify", "placeholders": {}, "where": "Text of the button that checks the verification code." },
+    "otpFailed": { "alias": "otpFailedMessage", "default": "We could not send the code by email. Try again later.", "placeholders": {}, "where": "Message shown when the verification code could not be sent." },
+    "expired": { "alias": "expiredMessage", "default": "The code has expired. Request a new code: your answers stay in the form.", "placeholders": {}, "where": "Message shown when the verification code has expired." },
+    "requiredMark": { "alias": "requiredMark", "default": "", "placeholders": {}, "where": "Mark shown next to the required fields." },
+    "optionalMark": { "alias": "optionalMark", "default": "", "placeholders": {}, "where": "Mark shown next to the optional fields." },
+    "captcha": { "alias": "captchaMessage", "default": "Complete the anti-spam check and try again.", "placeholders": {}, "where": "Message shown when the anti-spam check was not completed." },
+    "successTitle": { "alias": "successTitle", "default": "", "placeholders": {}, "where": "Heading shown after the form was sent successfully." },
+    "errorTitle": { "alias": "errorTitle", "default": "", "placeholders": {}, "where": "Heading shown when the form could not be sent." },
+    "resend": { "alias": "resendLabel", "default": "Send the code again", "placeholders": {}, "where": "Text of the button that sends the verification code again." },
+    "resendWait": { "alias": "resendWaitLabel", "default": "You can send the code again in {seconds} seconds.", "placeholders": { "seconds": "number" }, "live": true, "where": "Text shown while the button that sends the code again is waiting. {seconds} is the number of seconds left." },
+    "progressCode": { "alias": "progressCodeLabel", "default": "", "placeholders": {}, "where": "Label of the progress step for the verification code." },
+    "progressDone": { "alias": "progressDoneLabel", "default": "", "placeholders": {}, "where": "Label of the progress step shown when the form is complete." },
+    "stepCounter": { "alias": "stepCounterLabel", "default": "", "placeholders": { "current": "number", "total": "number" }, "live": true, "where": "Text of the step counter. {current} is the visible step and {total} is the number of steps." },
+    "codeBack": { "alias": "codeBackLabel", "default": "", "placeholders": {}, "where": "Text of the button that goes back from the verification code step." },
+    "otpWrong": { "alias": "otpWrongMessage", "default": "The code is not correct. Check it and try again.", "placeholders": {}, "where": "Message shown when the verification code is not correct." },
+    "otpLimit": { "alias": "otpLimitMessage", "default": "Too many codes were requested for this address. Try again later.", "placeholders": {}, "where": "Message shown when too many verification codes were requested for the address." },
+    "rateLimit": { "alias": "rateLimitMessage", "default": "Too many attempts in a short time. Wait a minute and try again.", "placeholders": {}, "where": "Message shown when there were too many attempts in a short time." },
+    "loginFailed": { "alias": "loginFailedMessage", "default": "The email, the username or the password is not correct.", "placeholders": {}, "where": "Message shown when the login fails." },
+    "inactive": { "alias": "inactiveMessage", "default": "Your account is not active yet. Open the link in the email we sent you.", "placeholders": {}, "where": "Message shown when the account is not active yet." },
+    "activationMailSubject": { "alias": "activationMailSubject", "default": "Activate your account", "placeholders": {}, "syntax": "form", "where": "Subject of the email that activates the account." },
+    "activationMailBody": { "alias": "activationMailBody", "default": "Open this link to activate your account on {site}:\n\n{link}\n\nThe link expires in 48 hours. If you did not register, ignore this message.", "placeholders": {}, "syntax": "form", "where": "Body of the email that activates the account. {site} is the site name and {link} the activation link." },
+    "approvedMailSubject": { "alias": "approvedMailSubject", "default": "Your account has been approved", "placeholders": {}, "syntax": "form", "where": "Subject of the email sent when the account is approved." },
+    "approvedMailBody": { "alias": "approvedMailBody", "default": "Your account on {site} has been approved. You can now log in here: {link}", "placeholders": {}, "syntax": "form", "where": "Body of the email sent when the account is approved. {site} is the site name and {link} the login link." },
+    "pending": { "alias": "pendingMessage", "default": "Your account is waiting for approval. We will email you when it is active.", "placeholders": {}, "where": "Message shown while the account waits for approval." },
+    "loginBlocked": { "alias": "loginBlockedMessage", "default": "This account cannot sign in from this form. Sign in from the site login page.", "placeholders": {}, "where": "Message shown when the account cannot sign in from this form." },
+    "registerClosed": { "alias": "registerClosedMessage", "default": "Registration is closed on this site.", "placeholders": {}, "where": "Message shown when registration is closed." },
+    "denied": { "alias": "deniedMessage", "default": "Your account cannot use this form.", "placeholders": {}, "where": "Message shown when the account is not allowed to use this form." },
+    "existingMailSubject": { "alias": "existingMailSubject", "default": "A registration was attempted with your email address", "placeholders": {}, "syntax": "form", "where": "Subject of the email sent when someone registers with an address that already exists." },
+    "existingMailBody": { "alias": "existingMailBody", "default": "Someone tried to register on {site} with your email address. If it was you, log in at {login} or reset your password at {lostpassword}. If it was not you, ignore this message.", "placeholders": {}, "syntax": "form", "where": "Body of the email sent when someone registers with an address that already exists. {site}, {login} and {lostpassword} are site links." },
+    "resetMailSubject": { "alias": "resetMailSubject", "default": "Set your password", "placeholders": {}, "syntax": "form", "where": "Subject of the email that resets the password." },
+    "resetMailBody": { "alias": "resetMailBody", "default": "Open this link to set a new password for your account on {site}:\n\n{link}\n\nIf you did not ask for it, ignore this message: your password does not change.", "placeholders": {}, "syntax": "form", "where": "Body of the email that resets the password. {site} is the site name and {link} the reset link." },
+    "resetInvalid": { "alias": "resetInvalidMessage", "default": "This link is not valid or has expired. Ask for a new one.", "placeholders": {}, "where": "Message shown when the password reset link is not valid or has expired." }
+  }
 }

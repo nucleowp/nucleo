@@ -7,6 +7,7 @@ namespace Nucleo\Blocks\Core;
 defined('ABSPATH') || exit;
 
 use Nucleo\Blocks\DynamicRenderer;
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
@@ -20,12 +21,15 @@ final class PostMetaRenderer implements Renderer, DynamicRenderer
         $fields = $node->settings['fields'] ?? ['date'];
         $terms = ($node->settings['terms'] ?? 'text') === 'chips' ? 'chips' : 'text';
 
+        // Icona del termine risolta qui: lo slot riceve still before|after come prima.
+        $termIcon = IconSlot::resolve('nc/post-meta', $node->settings, 'term');
+
         return $ctx->slot('nc/post-meta', [
             'class' => trim($ctx->classes($node)),
             'fields' => is_array($fields) ? array_values($fields) : ['date'],
             'terms' => $terms,
-            'termIcon' => is_string($node->settings['termIcon'] ?? null) ? $node->settings['termIcon'] : '',
-            'termIconPosition' => ($node->settings['termIconPosition'] ?? 'after') === 'before' ? 'before' : 'after',
+            'termIcon' => $termIcon['name'],
+            'termIconPosition' => $termIcon['position'] === 'start' ? 'before' : 'after',
         ], '');
     }
 
@@ -139,8 +143,7 @@ final class PostMetaRenderer implements Renderer, DynamicRenderer
     private static function termIcon(array $data): array
     {
         $name = is_string($data['termIcon'] ?? null) ? $data['termIcon'] : '';
-        $svg = $name !== '' ? IconRenderer::svg($name) : '';
-        $html = $svg !== '' ? '<span class="nc-post-meta__term-icon" aria-hidden="true">' . $svg . '</span>' : '';
+        $html = IconSlot::span($name, 'nc-post-meta__term-icon');
 
         return [$html, ($data['termIconPosition'] ?? 'after') === 'before' ? 'before' : 'after'];
     }

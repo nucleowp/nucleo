@@ -16,12 +16,8 @@ use Nucleo\Support\AtomicCounter;
 final class OtpTickets
 {
     private const PREFIX = 'nucleo_otp_';
-    private const ATTEMPTS = 5;
-    private const DEFAULT_TTL = 15;
-    private const MIN_TTL = 5;
-    private const MAX_TTL = 30;
     private const VERIFIED_TTL = 30 * MINUTE_IN_SECONDS;
-    /** Memoria dell'ultimo invio di un codice per indirizzo e richiedente: copre il massimo di resendAfter (600 secondi). */
+    /** Memoria dell'ultimo invio di un codice per indirizzo e richiedente: copre il tetto di resendAfter del sito (policy otp.resendAfter, di serie 600 secondi). */
     private const SENT_TTL = 10 * MINUTE_IN_SECONDS;
 
     /**
@@ -94,7 +90,7 @@ final class OtpTickets
 
             return null;
         }
-        set_transient(self::sentKey($doc, $node, $address, $requester), $sent, self::SENT_TTL);
+        set_transient(self::sentKey($doc, $node, $address, $requester), $sent, max(self::SENT_TTL, \Nucleo\Policy\Policies::get('otp.resendAfter')));
 
         return $ticket;
     }
@@ -134,7 +130,7 @@ final class OtpTickets
         }
 
         // Ogni richiesta conta un tentativo, giusta o sbagliata: dal sesto in poi il ticket scade.
-        if (AtomicCounter::incr('otp-try|' . $ticket, $remaining) > self::ATTEMPTS) {
+        if (AtomicCounter::incr('otp-try|' . $ticket, $remaining) > \Nucleo\Policy\Policies::get('otp.attempts')) {
             delete_transient($name);
 
             return 'expired';
@@ -178,7 +174,7 @@ final class OtpTickets
             return 'expired';
         }
 
-        if (AtomicCounter::incr('otp-try|' . $ticket, $remaining) > self::ATTEMPTS) {
+        if (AtomicCounter::incr('otp-try|' . $ticket, $remaining) > \Nucleo\Policy\Policies::get('otp.attempts')) {
             delete_transient($name);
 
             return 'expired';
@@ -371,13 +367,14 @@ final class OtpTickets
     }
 
     /**
-     * Durata in secondi: minuti dell'azione tra 5 e 30, default 15.
+     * Durata in secondi: minuti dell'azione entro minimo e tetto di otp.ttl; senza, il valore del sito (di serie 15).
      * @param array<string,mixed> $otp
      */
     private static function ttl(array $otp): int
     {
-        $minutes = is_numeric($otp['ttl'] ?? null) ? (int) $otp['ttl'] : self::DEFAULT_TTL;
+        $ttl = $otp['ttl'] ?? null;
+        $minutes = is_numeric($ttl) ? \Nucleo\Policy\Policies::clampNode('otp.ttl', (int) $ttl) : \Nucleo\Policy\Policies::get('otp.ttl');
 
-        return max(self::MIN_TTL, min(self::MAX_TTL, $minutes)) * MINUTE_IN_SECONDS;
+        return $minutes * MINUTE_IN_SECONDS;
     }
 }

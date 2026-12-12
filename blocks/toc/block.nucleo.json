@@ -27,5 +27,16 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\TocRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "link": { "selector": " a", "element": "a", "states": ["hover", "focus-visible"] }
+  },
+  "events": [
+    {"name": "nc-toc:ready", "when": "After the table of contents is set up and root.ncToc is available", "detail": {}, "cancelable": false},
+    {"name": "nc-toc:change", "when": "When the current entry changes while scrolling, or after refresh", "detail": {"index": "Index of the current entry, -1 if none", "id": "Id of the section of the current entry, empty if none"}, "cancelable": false}
+  ],
+  "api": [
+    {"method": "current", "args": [], "returns": "number", "effect": "Index of the current entry, -1 if none; changes nothing"},
+    {"method": "refresh", "args": [], "returns": "void", "effect": "Rescans the links and their target sections, as setup does, without adding listeners again"}
+  ]
 }

@@ -52,6 +52,8 @@ final class Scopes
         'media-upload' => self::WRITE,
         'menu-list' => self::READ,
         'menu-set' => self::DESIGN,
+        'site-css-get' => self::READ,
+        'site-css-set' => self::DESIGN,
         'site-options-set' => self::DESIGN,
         'icons-set' => self::DESIGN,
         'woo-checkout-fields-set' => self::DESIGN,

@@ -39,6 +39,16 @@
         "css": "form and panel are grids with 1rem gaps; filter legends bold, fieldsets without border or padding; pills and options are inline-flex (pills rounded with a border); bar is a wrapped flex row with space-between; items are an unstyled list: grid with 1.5rem gaps (auto-fill minmax(16rem, 1fr) in grid view, one column in rows view; style keys resultsColumns and resultsGap of the group results replace them, also per breakpoint; settings.cardSize small adds nc-collection--small and lowers the minimum to min(9rem, 100%)); pager is a wrapped flex row with 0.5rem gaps and an underlined bold current page; status is visually hidden; below 768px an enhanced drawer panel is hidden until opened, then fixed full screen",
         "dynamic": true
     },
+    "nc/collection-active": {
+        "html": "<div class=\"nc-collection__active …\"> one <button type=\"button\" class=\"nc-collection__chip\">label <span class=\"nc-collection__chip-x\">…</span></button> per chosen value </div>; the chips of the collection are drawn here, or nothing when no value is chosen",
+        "css": "",
+        "dynamic": true
+    },
+    "nc/collection-apply": {
+        "html": "<button type=\"submit\" class=\"nc-collection__apply …\"><span class=\"nc-collection__apply-icon\">…</span><span class=\"nc-collection__apply-label\">…</span></button>; the icon span only with settings applyIcon of the collection",
+        "css": "",
+        "dynamic": true
+    },
     "nc/collection-card": {
         "html": "",
         "css": "",
@@ -54,6 +64,11 @@
         "css": "",
         "dynamic": false
     },
+    "nc/collection-filter": {
+        "html": "<fieldset class=\"nc-collection__filter …\"> with its legend, or <details class=\"nc-collection__dropdown\"> for ui dropdown; options as <label class=\"nc-collection__option\"> or pills <label class=\"nc-collection__pill\">, each with its count; the filter chosen by settings.key, drawn where the block stands",
+        "css": "",
+        "dynamic": true
+    },
     "nc/collection-header": {
         "html": "<div class=\"nc-collection__header …\">children</div>, printed between the filter form and .nc-collection__results; not refreshed when filters change",
         "css": "block element, no margin of its own",
@@ -64,6 +79,16 @@
         "css": "",
         "dynamic": false
     },
+    "nc/collection-sort": {
+        "html": "<label class=\"nc-collection__sort …\"><span class=\"nc-collection__sort-label\">…</span> followed by the select of settings.sorts of the collection</label>; the label is inside the select with sortLabelPosition inside",
+        "css": "",
+        "dynamic": true
+    },
+    "nc/collection-views": {
+        "html": "<div class=\"nc-collection__views …\"> one <button type=\"button\" class=\"nc-collection__view\"> per view of settings.views of the collection (grid, rows) </div>",
+        "css": "",
+        "dynamic": true
+    },
     "nc/container": {
         "html": "<div class=\"nc-container (nc-container--flex|nc-container--grid) …\">…</div>",
         "css": "flex (wrapped) or grid, with gap var(--nc-space-4)",
@@ -72,6 +97,11 @@
     "nc/divider": {
         "html": "<hr class=\"nc-divider …\">",
         "css": "border 0, top border 1px currentColor, margin-block var(--nc-space-4)",
+        "dynamic": false
+    },
+    "nc/element": {
+        "html": "<tag (settings.tag; div when missing) id=\"anchor\" class=\"nc-element …\" aria-label=\"settings.label\" (settings.attributes, sorted by name)>content.text, then the children (children only on grouping and sectioning tags)</tag>",
+        "css": "none: the block has no base CSS, only the style of the node",
         "dynamic": false
     },
     "nc/embed": {
@@ -89,9 +119,24 @@
         "css": "",
         "dynamic": false
     },
+    "nc/form-actions": {
+        "html": "<div class=\"nc-native-form__nav …\"> back, next and submit buttons (captcha widget before it when configured), in this position of the <form>",
+        "css": "",
+        "dynamic": false
+    },
+    "nc/form-field": {
+        "html": "the field as nc/native-form draws it (label, control, help, error), in this position of the <form>; fields placed one after another of the same group share the group fieldset",
+        "css": "",
+        "dynamic": false
+    },
     "nc/form-part": {
         "html": "<div class=\"nc-native-form__part …\">children</div> inside the <form> of nc/native-form: place start before the outcome message and the fields, place end after the buttons; hidden attribute after a successful submit",
         "css": "[hidden]: display none",
+        "dynamic": false
+    },
+    "nc/form-step": {
+        "html": "<fieldset class=\"nc-native-form__step …\" data-step=\"N\"> legend with the step title, then children, then the back button from the second step",
+        "css": "[hidden] while another step is shown",
         "dynamic": false
     },
     "nc/heading": {

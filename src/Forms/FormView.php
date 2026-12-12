@@ -118,7 +118,6 @@ final class FormView
         $selectSvg = $config->selectIcon !== '' ? IconRenderer::svg($config->selectIcon) : '';
         $nextSvg = $config->nextIcon !== '' ? IconRenderer::svg($config->nextIcon) : '';
         $backSvg = $config->backIcon !== '' ? IconRenderer::svg($config->backIcon) : '';
-        $iconEnd = $config->buttonIconPosition === 'end';
         $rootClass = 'nc-native-form ' . $class;
         $rootStyle = '';
         if ($config->checks === 'custom') {
@@ -139,7 +138,7 @@ final class FormView
             $rootStyle .= '--nc-form-select-icon:url("data:image/svg+xml,' . rawurlencode(self::standaloneSvg($selectSvg)) . '");';
         }
         $styleAttr = $rootStyle === '' ? '' : ' style="' . esc_attr($rootStyle) . '"';
-        $submit = '<button type="submit" class="nc-native-form__submit">' . self::buttonContent('submit', $labels['submit'], $submitSvg, $iconEnd) . '</button>';
+        $submit = '<button type="submit" class="nc-native-form__submit">' . self::buttonContent('submit', $labels['submit'], $submitSvg, $config->submitIconPosition === 'end', $config->submitIconOnly) . '</button>';
 
         // Il controllo del browser non sostituisce quello dello script: i messaggi sono nel modulo.
         $html = '<form class="' . esc_attr(trim($rootClass)) . '" method="post" novalidate'
@@ -186,17 +185,12 @@ final class FormView
         if (!$otpState) {
             $html .= self::progress($config, $count);
             $html .= self::counter($labels['stepCounter'], $count, self::progressTotal($config, $count));
-            $html .= self::steps($config, $count, false, $contextId, $fill);
-            if ($config->captcha) {
-                $html .= Captcha::widget($node);
-            }
-            $html .= '<div class="nc-native-form__nav">'
-                . '<button type="button" class="nc-native-form__back" data-action="back"'
-                . ($labels['codeBack'] === '' ? '' : ' data-code-label="' . esc_attr($labels['codeBack']) . '"')
-                . ' hidden>' . self::buttonContent('back', $labels['back'], $backSvg, $iconEnd) . '</button>'
-                . '<button type="button" class="nc-native-form__next" data-action="next" hidden>' . self::buttonContent('next', $labels['next'], $nextSvg, $iconEnd) . '</button>'
-                . $submit
-                . '</div>';
+            // Captcha e pulsanti: con il modello (layout) li mette il marcatore, senza restano in fondo ai passaggi.
+            $actions = ($config->captcha ? Captcha::widget($node) : '')
+                . self::nav($labels, $backSvg, $nextSvg, $config, $submit);
+            $html .= is_string($data['layout'] ?? null)
+                ? self::layout($data['layout'], $config, $contextId, $fill, $actions)
+                : (self::steps($config, $count, false, $contextId, $fill) . $actions);
         } else {
             $html .= '<div class="nc-native-form__nav">' . $submit . '</div>';
         }
@@ -332,6 +326,121 @@ final class FormView
     }
 
     /**
+     * Pulsanti del passo: indietro e avanti (nascosti, li mostra lo script) e invio. Il nodo ha la classe nc-native-form__nav.
+     * @param array<string,string> $labels
+     */
+    private static function nav(array $labels, string $backSvg, string $nextSvg, FormConfig $config, string $submit): string
+    {
+        return '<div class="nc-native-form__nav">'
+            . '<button type="button" class="nc-native-form__back" data-action="back"'
+            . ($labels['codeBack'] === '' ? '' : ' data-code-label="' . esc_attr($labels['codeBack']) . '"')
+            . ' hidden>' . self::buttonContent('back', $labels['back'], $backSvg, $config->backIconPosition === 'end', $config->backIconOnly) . '</button>'
+            . '<button type="button" class="nc-native-form__next" data-action="next" hidden>' . self::buttonContent('next', $labels['next'], $nextSvg, $config->nextIconPosition === 'end', $config->nextIconOnly) . '</button>'
+            . $submit
+            . '</div>';
+    }
+
+    /**
+     * Modello del modulo (dato layout dello slot): il testo si copia com'è, i marcatori di FormPieces diventano
+     * campi, passi e pulsanti. Un solo pulsante: vince il primo marcatore, gli altri si tolgono. Senza marcatore
+     * dei pulsanti, $actions va in fondo.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
+     */
+    private static function layout(string $template, FormConfig $config, int $contextId, array $fill, string $actions): string
+    {
+        $actionMarks = 0;
+        $template = (string) preg_replace_callback(
+            '/<!--nc:fa \|[a-zA-Z0-9_ -]*-->/',
+            static function (array $match) use (&$actionMarks): string {
+                return ++$actionMarks === 1 ? $match[0] : '';
+            },
+            $template,
+        );
+        $html = self::layoutRun($template, $config, $contextId, $fill, $actions);
+
+        return $actionMarks === 0 ? $html . $actions : $html;
+    }
+
+    /**
+     * Un modello di layout(): campi consecutivi senza testo tra loro in un solo fields(), così i gruppi restano
+     * come prima. Il contenuto di un passo (tra apertura e chiusura) si elabora con le stesse regole.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
+     */
+    private static function layoutRun(string $template, FormConfig $config, int $contextId, array $fill, string $actions): string
+    {
+        preg_match_all(FormPieces::MARK_RE, $template, $marks, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        $html = '';
+        $run = [];
+        $pos = 0;
+        $i = 0;
+        while ($i < count($marks)) {
+            $mark = $marks[$i];
+            $start = $mark[0][1];
+            $end = $start + strlen($mark[0][0]);
+            // Gruppi del marcatore: 1 tipo, 2 argomento, 3 classi. La chiusura del passo non ha gruppi: il tipo è vuoto.
+            $type = $mark[1][0] ?? '';
+            $arg = $mark[2][0] ?? '';
+            $classes = trim($mark[3][0] ?? '');
+            $text = substr($template, $pos, $start - $pos);
+            if ($text !== '' || $type !== 'ff') {
+                $html .= self::fields($run, $config->node, $config->labels, $fill);
+                $run = [];
+            }
+            $html .= $text;
+            $pos = $end;
+
+            if ($type === 'ff') {
+                foreach ($config->fields as $field) {
+                    // Un campo sconosciuto, di contesto o con condizione sulla pagina falsa non si stampa.
+                    if ($field['name'] === $arg && $field['type'] !== 'context' && !self::omitted($field, $contextId)) {
+                        $run[] = $field + ['pieceClass' => $classes];
+                        break;
+                    }
+                }
+            } elseif ($type === 'fs') {
+                // Chiusura del passo alla stessa profondità; senza chiusura il passo arriva in fondo.
+                $depth = 0;
+                $close = null;
+                for ($j = $i + 1; $j < count($marks); $j++) {
+                    $next = $marks[$j][1][0] ?? '';
+                    if ($next === 'fs') {
+                        $depth++;
+                    } elseif ($next === '') {
+                        if ($depth === 0) {
+                            $close = $j;
+                            break;
+                        }
+                        $depth--;
+                    }
+                }
+                $innerEnd = $close === null ? strlen($template) : $marks[$close][0][1];
+                $inner = substr($template, $end, $innerEnd - $end);
+                $index = (int) $arg;
+                $step = $config->steps[$index] ?? null;
+                $html .= self::step(
+                    $index,
+                    $step === null ? null : $step['title'],
+                    is_string($step['description'] ?? null) ? $step['description'] : '',
+                    false,
+                    self::layoutRun($inner, $config, $contextId, $fill, $actions),
+                    is_string($step['backLabel'] ?? null) ? $step['backLabel'] : '',
+                    $classes,
+                );
+                $pos = $close === null ? strlen($template) : $marks[$close][0][1] + strlen($marks[$close][0][0]);
+                $i = $close ?? count($marks) - 1;
+            } elseif ($type === 'fa') {
+                $html .= $classes === ''
+                    ? $actions
+                    : str_replace('class="nc-native-form__nav"', 'class="nc-native-form__nav ' . esc_attr($classes) . '"', $actions);
+            }
+            $i++;
+        }
+        $html .= self::fields($run, $config->node, $config->labels, $fill);
+
+        return $html . substr($template, $pos);
+    }
+
+    /**
      * Condizione sui dati della pagina (post: o expr senza form e var) con esito falso: il campo non si stampa.
      * @param array<string,mixed> $field
      */
@@ -381,7 +490,7 @@ final class FormView
         }
 
         return '<p class="nc-native-form__counter" data-template="' . esc_attr($template) . '" aria-live="polite">'
-            . esc_html(strtr($template, ['{current}' => '1', '{total}' => (string) $total])) . '</p>';
+            . esc_html(FormConfig::fill($template, ['current' => 1, 'total' => $total])) . '</p>';
     }
 
     /** Voci della barra dei passaggi, come in progress(); i passaggi se la barra non c'è. */
@@ -404,10 +513,12 @@ final class FormView
 
     /**
      * Etichetta di un pulsante in uno span, con l'icona prima o dopo (buttonIconPosition). Senza icona solo lo span.
+     * Con $only e un'icona, l'etichetta resta per il lettore di schermo (screen-reader-text).
      */
-    private static function buttonContent(string $kind, string $label, string $svg, bool $iconEnd): string
+    private static function buttonContent(string $kind, string $label, string $svg, bool $iconEnd, bool $only = false): string
     {
-        $text = '<span class="nc-native-form__button-label">' . esc_html($label) . '</span>';
+        $labelClass = $only && $svg !== '' ? 'nc-native-form__button-label screen-reader-text' : 'nc-native-form__button-label';
+        $text = '<span class="' . $labelClass . '">' . esc_html($label) . '</span>';
         if ($svg === '') {
             return $text;
         }
@@ -416,13 +527,15 @@ final class FormView
         return $iconEnd ? $text . $icon : $icon . $text;
     }
 
-    private static function step(int $index, ?string $title, string $text, bool $hidden, string $fields, string $back = ''): string
+    /** $classes: classi del marcatore di passo (FormPieces), in coda a nc-native-form__step. */
+    private static function step(int $index, ?string $title, string $text, bool $hidden, string $fields, string $back = '', string $classes = ''): string
     {
         $legend = $title === null ? '' : '<legend>' . esc_html($title) . '</legend>';
         $description = $text === '' ? '' : '<p class="nc-native-form__step-text">' . esc_html($text) . '</p>';
         $backAttr = $back === '' ? '' : ' data-back-label="' . esc_attr($back) . '"';
+        $extra = $classes === '' ? '' : ' ' . esc_attr($classes);
 
-        return '<fieldset class="nc-native-form__step" data-step="' . $index . '"' . $backAttr . ($hidden ? ' hidden' : '') . '>'
+        return '<fieldset class="nc-native-form__step' . $extra . '" data-step="' . $index . '"' . $backAttr . ($hidden ? ' hidden' : '') . '>'
             . $legend . $description . $fields . '</fieldset>';
     }
 
@@ -481,11 +594,14 @@ final class FormView
     {
         $name = $field['name'];
         $type = $field['type'];
+        // Classi del marcatore di campo (FormPieces) sull'elemento esterno: vuote senza modello di layout.
+        $piece = is_string($field['pieceClass'] ?? null) ? $field['pieceClass'] : '';
+        $extra = $piece === '' ? '' : ' ' . esc_attr($piece);
         if ($type === 'context') {
             return '';
         }
         if ($type === 'hidden') {
-            return '<div class="nc-native-form__field" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
+            return '<div class="nc-native-form__field' . $extra . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
                 . '<input type="hidden" name="' . esc_attr($name) . '" value="' . esc_attr(self::valueOf($fill, $name) ?: (string) $field['value']) . '">'
                 . '</div>';
         }
@@ -494,7 +610,7 @@ final class FormView
             // Larghezza e riquadro come gli altri campi.
             $noteClass = ($field['width'] === 'half' ? ' nc-native-form__field--half' : '') . ($field['boxed'] ? ' nc-native-form__field--boxed' : '');
 
-            return '<div class="nc-native-form__field nc-native-form__note' . $noteClass . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
+            return '<div class="nc-native-form__field nc-native-form__note' . $noteClass . $extra . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
                 . '<p class="nc-native-form__note-text" data-nc-template="' . esc_attr($field['label']) . '">'
                 . esc_html($field['label']) . '</p>'
                 . '</div>';
@@ -546,7 +662,7 @@ final class FormView
                 . ($field['multiple'] ? str_replace(' name="' . esc_attr($name) . '"', ' name="' . esc_attr($name) . '[]"', $attrs) . ' multiple' : $attrs)
                 . ' accept="' . esc_attr(implode(',', array_map(static fn (string $ext): string => '.' . $ext, $field['accept']))) . '"'
                 . ' data-max-size="' . FormFiles::maxBytes($field) . '"'
-                . ' data-max-files="' . ($field['multiple'] ? FormFiles::MAX_FILES : 1) . '">',
+                . ' data-max-files="' . ($field['multiple'] ? $field['maxFiles'] : 1) . '">',
             'radio', 'checkboxes' => self::group($field, $node, $describedBy, $labels, $fill),
             'checkbox', 'consent' => '<div class="nc-native-form__check"><input type="checkbox"' . $attrs
                 . ' value="1"' . (in_array('1', $chosen, true) ? ' checked' : '') . '>' . $label . '</div>',
@@ -556,7 +672,7 @@ final class FormView
         $width = $field['width'] === 'half' ? ' nc-native-form__field--half' : '';
         $boxed = $field['boxed'] ? ' nc-native-form__field--boxed' : '';
 
-        return '<div class="nc-native-form__field' . $width . $boxed . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
+        return '<div class="nc-native-form__field' . $width . $boxed . $extra . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
             . $control . $help . $error . '</div>';
     }
 

@@ -1,4 +1,9 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-spacer {
   display: block;
   height: var(--nc-space-8);
+}
 }

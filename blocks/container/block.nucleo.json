@@ -36,5 +36,8 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\ContainerRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "link": { "selector": " .nc-container__link", "element": "a" }
+  }
 }

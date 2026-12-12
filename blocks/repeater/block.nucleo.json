@@ -30,5 +30,9 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\RepeaterRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\RepeaterRenderer",
+  "anatomy": {
+    "item": { "selector": " > .nc-repeater__item", "element": "li|div" },
+    "marker": { "selector": " > .nc-repeater__item::marker", "element": "li" }
+  }
 }

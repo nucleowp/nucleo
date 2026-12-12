@@ -1,0 +1,42 @@
+{
+  "name": "nc/element",
+  "version": 1,
+  "title": "Element",
+  "category": "structure",
+  "description": "Generic element: you choose the HTML tag and safe attributes from closed lists.",
+  "aiHints": "Use it when a semantic tag or a data-*/aria-* attribute is all you need, instead of asking for a new block. settings.tag: div, section, article, aside, nav, header, footer, main, search, address, hgroup, figure, figcaption, blockquote, ul, ol, li, dl, dt, dd take children; p, span, small, strong, em, b, i, u, s, mark, abbr, cite, q, dfn, code, kbd, samp, var, sub, sup, time, bdi take only content.text. settings.attributes: data-*, role, aria-* (not aria-label: use settings.label), dir, hidden, inert, tabindex (-1 to 99), datetime on time. The id comes from settings.anchor. Links, buttons, headings, images, forms and scripts have their own blocks.",
+  "content": {
+    "text": { "type": "inline-rich-text", "translatable": true }
+  },
+  "settings": {
+    "tag": { "type": "string", "default": "div", "description": "HTML tag from the closed list in aiHints." },
+    "anchor": { "type": "string" },
+    "label": { "type": "string", "translatable": true },
+    "attributes": {
+      "type": "object",
+      "description": "Extra attributes from the closed list in aiHints. Names in lowercase.",
+      "additionalProperties": { "type": ["string", "number", "boolean"] }
+    }
+  },
+  "supports": {
+    "style": ["spacing", "size", "color", "border", "effects", "typography", "layout", "position", "motion"],
+    "responsive": true,
+    "visibility": true,
+    "bind": ["content.text", "settings.label"]
+  },
+  "children": true,
+  "parents": null,
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {
+    "landmark": { "tagFrom": "settings.tag" },
+    "text": { "from": "content.text" }
+  },
+  "renderer": "Nucleo\\Blocks\\Core\\ElementRenderer",
+  "migrations": {},
+  "anatomy": {
+    "link": { "selector": " a", "element": "a", "states": ["hover", "focus-visible"] }
+  }
+}

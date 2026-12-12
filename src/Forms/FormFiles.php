@@ -30,10 +30,8 @@ final class FormFiles
         'webp' => 'image/webp',
     ];
     public const DEFAULT_ACCEPT = ['pdf'];
-    /** Megabyte per file senza maxSize; il tetto è sempre wp_max_upload_size(). */
-    public const DEFAULT_MAX_MB = 5;
-    /** File al massimo per campo con multiple. */
-    public const MAX_FILES = 5;
+    /** Tetto del codice di forms.maxFiles: vale per il valore già compilato nel campo. */
+    private const MAX_FILES_CEILING = 20;
     /** Cartella sotto la base degli upload. */
     public const DIR = 'nucleo-forms';
     /** Sottocartella dei lotti temporanei: nucleo-forms/tmp/<lotto di 32 cifre esadecimali>. */
@@ -57,9 +55,9 @@ final class FormFiles
 
     /**
      * Impostazioni di un campo file normalizzate. accept: estensioni di TYPES in minuscolo, senza punto e senza doppioni
-     * (DEFAULT_ACCEPT se nessuna valida); maxSize: megabyte interi >= 1 (DEFAULT_MAX_MB); multiple: solo se true.
+     * (DEFAULT_ACCEPT se nessuna valida); maxSize: megabyte interi >= 1 (senza, la policy forms.fileSize); multiple: solo se true; maxFiles: la policy forms.maxFiles, letta alla compilazione.
      * @param array<string,mixed> $item
-     * @return array{accept: list<string>, maxSize: int, multiple: bool}
+     * @return array{accept: list<string>, maxSize: int, multiple: bool, maxFiles: int}
      */
     public static function normalize(array $item): array
     {
@@ -84,8 +82,10 @@ final class FormFiles
 
         return [
             'accept' => $accept === [] ? self::DEFAULT_ACCEPT : $accept,
-            'maxSize' => $mb >= 1 ? $mb : self::DEFAULT_MAX_MB,
+            'maxSize' => $mb >= 1 ? $mb : \Nucleo\Policy\Policies::get('forms.fileSize'),
             'multiple' => ($item['multiple'] ?? false) === true,
+            // File per campo: si legge alla compilazione e passa nel risultato, così la stampa non carica il registro.
+            'maxFiles' => is_int($item['maxFiles'] ?? null) ? min(max($item['maxFiles'], 1), self::MAX_FILES_CEILING) : \Nucleo\Policy\Policies::get('forms.maxFiles'),
         ];
     }
 
@@ -95,9 +95,9 @@ final class FormFiles
      */
     public static function maxBytes(array $field): int
     {
-        $mb = (int) ($field['maxSize'] ?? self::DEFAULT_MAX_MB);
+        $mb = (int) ($field['maxSize'] ?? 0);
         if ($mb < 1) {
-            $mb = self::DEFAULT_MAX_MB;
+            $mb = \Nucleo\Policy\Policies::get('forms.fileSize');
         }
 
         return min($mb * 1024 * 1024, wp_max_upload_size());
@@ -152,7 +152,7 @@ final class FormFiles
     public static function check(array $field, array $uploads): ?string
     {
         $count = count($uploads);
-        if (($count > 1 && $field['multiple'] !== true) || $count > self::MAX_FILES) {
+        if (($count > 1 && $field['multiple'] !== true) || $count > \Nucleo\Policy\Policies::get('forms.maxFiles')) {
             return 'fileCount';
         }
 

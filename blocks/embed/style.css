@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-embed {
   position: relative;
   overflow: hidden;
@@ -67,4 +71,5 @@
 
 .nc-embed.is-blocked .nc-embed__notice {
   font-weight: 700;
+}
 }

@@ -10,15 +10,101 @@
 
 	const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
 
+	// Evento del blocco: false se un ascoltatore ha annullato un evento cancellabile.
+	function emit(root, name, detail, cancelable) {
+		return root.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable: !!cancelable, detail: detail || {} }));
+	}
+
 	// Pulsanti di navigazione per il passaggio corrente (current parte da 0).
 	function visibleSteps(count, current) {
 		const last = count - 1;
 		return { back: current > 0, next: current < last, submit: current >= last };
 	}
 
+	// Forma compilata di un messaggio (docs/contracts/messages.md): JSON di segmenti, da un testo che inizia con "[".
+	// Restituisce la lista, o null se il testo è di un altro tipo o il JSON non è valido.
+	function compiledSegments(text) {
+		if (typeof text !== 'string' || text.charAt(0) !== '[') return null;
+		try {
+			return JSON.parse(text);
+		} catch (err) {
+			return null;
+		}
+	}
+
+	// Testo di un argomento letterale; assente = ''.
+	function literalArg(value) {
+		return value === undefined || value === null ? '' : String(value);
+	}
+
+	// Numero del soggetto: numero o stringa numerica (come is_numeric); altrimenti null.
+	function numberOf(value) {
+		if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+		if (typeof value === 'string' && /^\s*[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?\s*$/.test(value)) return Number(value);
+		return null;
+	}
+
+	// Un filtro di un messaggio, come Builtins. Soggetto vuoto: il risultato è vuoto, tranne che per default.
+	function messageFilter(name, subject, args) {
+		if (name === 'default') {
+			const blank = subject === null || subject === undefined || /^\s*$/.test(String(subject));
+			return blank ? literalArg(args[0]) : String(subject);
+		}
+		if (subject === null || subject === undefined || subject === '') return '';
+		if (name === 'plural') {
+			const n = numberOf(subject);
+			if (n === null) return '';
+			let form = args[1];
+			if (n === 0) form = args[2] === undefined || args[2] === null ? args[1] : args[2];
+			else if (Math.abs(n) === 1) form = args[0];
+			return literalArg(form).split('{value}').join(String(n));
+		}
+		const text = String(subject);
+		switch (name) {
+			case 'upper': return text.toUpperCase();
+			case 'lower': return text.toLowerCase();
+			case 'capitalize': {
+				const chars = Array.from(text);
+				return chars.length ? chars[0].toUpperCase() + chars.slice(1).join('') : '';
+			}
+			case 'truncate': {
+				const n = parseInt(literalArg(args[0]), 10) || 0;
+				const chars = Array.from(text);
+				if (chars.length <= n) return text;
+				return chars.slice(0, n - 1).join('').replace(/\s+$/, '') + '…';
+			}
+			case 'template': return literalArg(args[0]).split('{value}').join(text);
+			default: return text;
+		}
+	}
+
+	// Testo di un messaggio dalla forma compilata: segmenti stringa o {v, f} (f: [filtro, ...argomenti]).
+	// Valore assente = ''. I segmenti {x}, solo lato server, non danno testo.
+	function messageText(segments, vars) {
+		const map = vars || {};
+		let out = '';
+		for (const seg of Array.isArray(segments) ? segments : []) {
+			if (typeof seg === 'string') {
+				out += seg;
+				continue;
+			}
+			if (!seg || typeof seg !== 'object' || typeof seg.v !== 'string') continue;
+			let value = hasOwn(map, seg.v) ? map[seg.v] : '';
+			if (value === null || value === undefined || typeof value === 'object') value = '';
+			for (const f of Array.isArray(seg.f) ? seg.f : []) {
+				if (!Array.isArray(f) || typeof f[0] !== 'string') continue;
+				value = messageFilter(f[0], value, f.slice(1));
+			}
+			out += String(value);
+		}
+		return out;
+	}
+
 	// Stato della barra dei passaggi: done per i precedenti, current per quello attuale.
-	// «Passo {current} di {total}».
+	// «Passo {current} di {total}». Forma compilata: messageText.
 	function fillCounter(template, current, total) {
+		const segments = compiledSegments(template);
+		if (segments) return messageText(segments, { current, total });
 		return String(template).split('{current}').join(String(current)).split('{total}').join(String(total));
 	}
 
@@ -477,6 +563,7 @@
 		visibleSteps,
 		progressStates,
 		fillCounter,
+		messageText,
 		counterPosition,
 		progressMarks,
 		varValues,
@@ -588,7 +675,8 @@
 			message.textContent = '';
 			message.append(strong, ' ' + shown);
 		};
-		const stepEl = (index) => steps.find((s) => Number(s.getAttribute('data-step')) === index) || null;
+		// Modulo composto senza nc/form-step: il passo unico è il modulo stesso.
+		const stepEl = (index) => steps.find((s) => Number(s.getAttribute('data-step')) === index) || (steps.length === 0 && index === 0 ? form : null);
 		const firstControl = (scope) => (scope ? scope.querySelector(CONTROL) : null);
 		// Campo email della verifica: diventa di sola lettura dopo la verifica del codice.
 		const otpControl = () => {
@@ -692,7 +780,11 @@
 			});
 		}
 
+		// Cambio di passaggio: beforestep si può annullare, step segue il cambio. Il passo iniziale non emette nulla.
 		function showStep(index) {
+			const previous = current;
+			const changed = index !== previous;
+			if (changed && !emit(form, 'nc-native-form:beforestep', { index, previous }, true)) return false;
 			current = index;
 			for (const step of steps) step.hidden = Number(step.getAttribute('data-step')) !== index;
 			const shown = stepEl(index);
@@ -703,6 +795,8 @@
 			if (submit) submit.hidden = !state.submit;
 			paintProgress({ kind: 'step', index });
 			syncNext();
+			if (changed) emit(form, 'nc-native-form:step', { index, previous }, false);
+			return true;
 		}
 
 		// Valida i controlli di un ambito: il messaggio va nel campo con aria-invalid, il primo prende il fuoco.
@@ -746,11 +840,12 @@
 
 		// Avanti: valida solo i campi del passaggio corrente.
 		function goNext() {
-			if (current >= count - 1) return;
-			if (!stepValid()) return;
-			showStep(current + 1);
+			if (current >= count - 1) return false;
+			if (!stepValid()) return false;
+			if (!showStep(current + 1)) return false;
 			const control = firstControl(stepEl(current));
 			if (control) control.focus();
+			return true;
 		}
 
 		// Avanti con la verifica OTP a metà modulo: invia il codice o verifica, altrimenti passa oltre.
@@ -830,7 +925,9 @@
 			const paint = () => {
 				resendBtn.hidden = false;
 				resendBtn.disabled = left > 0;
-				resendBtn.textContent = left > 0 && resendWait !== '' ? resendWait.split('{seconds}').join(String(left)) : resendLabel;
+				const waitSegments = compiledSegments(resendWait);
+				const waitText = waitSegments ? messageText(waitSegments, { seconds: left }) : resendWait.split('{seconds}').join(String(left));
+				resendBtn.textContent = left > 0 && resendWait !== '' ? waitText : resendLabel;
 			};
 			paint();
 			resendTimer = setInterval(() => {
@@ -1020,6 +1117,12 @@
 		function handle(response) {
 			const ok = !!response && response.ok === true;
 			if (!ok && provider) api.captchaReset(provider, window);
+			// Errore del server o di rete (response null): il modulo mostra comunque il suo messaggio.
+			if (!ok) {
+				const code = response && typeof response.code === 'string' ? response.code : 'network';
+				const errors = Object.fromEntries(api.errorEntries(response && response.ok === false ? response.errors : null).map((e) => [e.name, e.message]));
+				emit(form, 'nc-native-form:error', { code, message: api.messageFor(response, labels), errors }, false);
+			}
 			if (ok && response.status === 'code' && typeof response.ticket === 'string') {
 				enterCode(response.ticket, api.messageFor(response, labels));
 				return;
@@ -1033,8 +1136,10 @@
 				return;
 			}
 			if (ok && response.status === 'done') {
-				if (typeof response.redirect === 'string' && response.redirect !== '') {
-					window.location.assign(response.redirect);
+				const redirect = typeof response.redirect === 'string' ? response.redirect : '';
+				emit(form, 'nc-native-form:success', { status: response.status, message: api.messageFor(response, labels), redirect }, false);
+				if (redirect !== '') {
+					window.location.assign(redirect);
 					return;
 				}
 				finish(api.messageFor(response, labels));
@@ -1072,6 +1177,7 @@
 
 		// Invio: nonce fresco, poi POST con header X-Nucleo-Form. In OTP solo i dati del codice.
 		async function send() {
+			if (!emit(form, 'nc-native-form:beforesubmit', { phase: 'form' }, true)) return;
 			clearErrors();
 			say('');
 			const data = otpMode ? otpPayload() : await withCaptcha(new FormData(form));
@@ -1081,6 +1187,7 @@
 		// Avanti sul passo della verifica: valida il passo, poi chiede l'invio del codice.
 		async function sendCode() {
 			if (!stepValid()) return;
+			if (!emit(form, 'nc-native-form:beforesubmit', { phase: 'send' }, true)) return;
 			clearErrors();
 			say('');
 			const data = new FormData(form);
@@ -1091,6 +1198,7 @@
 		// Avanti con il codice mostrato: valida il codice, poi lo verifica.
 		async function verifyCode() {
 			if (!validateCurrent()) return;
+			if (!emit(form, 'nc-native-form:beforesubmit', { phase: 'verify' }, true)) return;
 			clearErrors();
 			say('');
 			handle(await request(verifyPayload()));
@@ -1158,18 +1266,8 @@
 			if (!validateCurrent()) return;
 			send();
 		});
-		if (back) {
-			back.addEventListener('click', () => {
-				if (busy) return;
-				if (codeShown) leaveCode();
-				else if (current > 0) showStep(current - 1);
-			});
-		}
-		if (next) {
-			next.addEventListener('click', () => {
-				if (!busy) advance();
-			});
-		}
+		if (back) back.addEventListener('click', () => prevStep());
+		if (next) next.addEventListener('click', () => nextStep());
 		if (resendBtn) {
 			resendBtn.addEventListener('click', () => {
 				if (busy || resendBtn.disabled) return;
@@ -1178,6 +1276,39 @@
 				else if (otpMode && otpStep === null) resendWhole();
 			});
 		}
+
+		// Metodi per lo script del sito: goTo, Avanti, Indietro, invio e passo corrente. Ritornano un booleano.
+		function goToStep(index) {
+			if (!Number.isInteger(index) || index < 0 || index >= count) return false;
+			if (index < current) return showStep(index);
+			if (index === current + 1) return goNext();
+			return false;
+		}
+
+		// Avanti: stesso percorso del pulsante, con la verifica OTP a metà modulo.
+		function nextStep() {
+			if (busy) return false;
+			advance();
+			return true;
+		}
+
+		// Indietro: stesso percorso del pulsante, dal codice torna al passo della verifica.
+		function prevStep() {
+			if (busy) return false;
+			if (codeShown) {
+				leaveCode();
+				return true;
+			}
+			return current > 0 && showStep(current - 1);
+		}
+
+		function submitForm() {
+			form.requestSubmit();
+			return true;
+		}
+
+		form.ncNativeForm = { goTo: goToStep, next: nextStep, prev: prevStep, submit: submitForm, current: () => current };
+		emit(form, 'nc-native-form:ready', {}, false);
 	}
 
 	function init() {

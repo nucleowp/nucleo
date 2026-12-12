@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-list {
   margin: 0;
   padding-left: var(--nc-space-6);
@@ -45,4 +49,5 @@
   border-radius: 50%;
   background: currentColor;
   transform: translateY(-50%);
+}
 }

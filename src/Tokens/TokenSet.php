@@ -7,13 +7,15 @@ namespace Nucleo\Tokens;
 defined('ABSPATH') || exit;
 
 use InvalidArgumentException;
+use Nucleo\Css\Motion;
+use Nucleo\Css\SiteKeyframes;
 use Nucleo\Schema\Sanitizer;
 
 /**
  * Token di design: valori grezzi, variabili CSS in :root e export per theme.json.
  * Spazi e testi in rem (16px = 1rem), contenitori in px.
  */
-final class TokenSet implements TokenResolver
+final class TokenSet implements TokenResolver, KeyframeSource
 {
     private const TOKEN_PATTERN = '/^\$[a-z]+\.[a-z0-9-]+$/';
     /** Formati colore ammessi nel gruppo color (esclusi i nomi e le parole chiave). */
@@ -101,8 +103,11 @@ final class TokenSet implements TokenResolver
         ],
     ];
 
-    /** @param array<string, array<int|string, mixed>> $groups */
-    private function __construct(private readonly array $groups)
+    /**
+     * @param array<string, array<int|string, mixed>> $groups
+     * @param array<string, array<string, array<string, string|int|float>>> $siteKeyframes fuori da $groups: motion non va in :root né in theme.json
+     */
+    private function __construct(private readonly array $groups, private readonly array $siteKeyframes = [])
     {
     }
 
@@ -120,7 +125,13 @@ final class TokenSet implements TokenResolver
     public static function fromArray(array $groups): self
     {
         $merged = self::DEFAULTS;
+        $keyframes = [];
         foreach ($groups as $group => $values) {
+            // Il gruppo motion non ha default: contiene solo i @keyframes del sito, validati da SiteKeyframes.
+            if ($group === 'motion') {
+                $keyframes = self::motionGroup($values);
+                continue;
+            }
             if (!is_string($group) || !array_key_exists($group, self::DEFAULTS)) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
                 throw new InvalidArgumentException(sprintf(/* translators: %s: token group name. */ __('Unknown token group: %s', 'nucleo'), $group));
@@ -153,13 +164,23 @@ final class TokenSet implements TokenResolver
             }
         }
 
-        return new self($merged);
+        return new self($merged, $keyframes);
+    }
+
+    /** @return array<string, array<string, array<string, string|int|float>>> */
+    public function siteKeyframes(): array
+    {
+        return $this->siteKeyframes;
     }
 
     public function resolve(string $value): ?string
     {
         if (!$this->isToken($value)) {
             return $value;
+        }
+        // $motion.<n>: preset o @keyframes del sito, con il nome CSS che Motion accetta.
+        if (str_starts_with($value, '$motion.')) {
+            return $this->motionName(substr($value, 8));
         }
         $hit = $this->lookup($value);
         if ($hit === null) {
@@ -193,10 +214,13 @@ final class TokenSet implements TokenResolver
         };
     }
 
-    /** @return array<string, array<int|string, mixed>> */
+    /**
+     * Gruppi con i valori risolti; motion compare solo se il sito ha dei @keyframes, così i set senza animazioni non cambiano.
+     * @return array<string, array<int|string, mixed>>
+     */
     public function toArray(): array
     {
-        return $this->groups;
+        return $this->siteKeyframes === [] ? $this->groups : $this->groups + ['motion' => ['keyframes' => $this->siteKeyframes]];
     }
 
     public function toCss(): string
@@ -269,6 +293,40 @@ final class TokenSet implements TokenResolver
         }
 
         return array_key_exists($key, $this->groups[$group] ?? []) ? [$group, $key] : null;
+    }
+
+    /**
+     * Gruppo motion: l'unica chiave ammessa è keyframes. Restituisce la mappa validata (vuota se assente).
+     *
+     * @return array<string, array<string, array<string, string|int|float>>>
+     */
+    private static function motionGroup(mixed $values): array
+    {
+        if (!is_array($values)) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+            throw new InvalidArgumentException(sprintf(/* translators: %s: token group name. */ __('Group %s must be an array', 'nucleo'), 'motion'));
+        }
+        foreach ($values as $key => $value) {
+            if ($key !== 'keyframes') {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                throw new InvalidArgumentException(sprintf(/* translators: %s: token key. */ __('Invalid motion key: %s (allowed: keyframes)', 'nucleo'), (string) $key));
+            }
+        }
+
+        return SiteKeyframes::normalize($values['keyframes'] ?? []);
+    }
+
+    /** Nome CSS dell'animazione per $motion.<n>: nc-k-<n> per un preset, nc-ks-<n> per un @keyframes del sito. */
+    private function motionName(string $name): ?string
+    {
+        if (in_array($name, Motion::presets(), true)) {
+            return Motion::KEYFRAME_PREFIX . $name;
+        }
+        if (array_key_exists($name, $this->siteKeyframes)) {
+            return Motion::SITE_PREFIX . $name;
+        }
+
+        return null;
     }
 
     private static function normalize(string $group, int|string $key, mixed $value): mixed

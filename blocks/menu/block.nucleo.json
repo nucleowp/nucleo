@@ -17,7 +17,7 @@
     "breakpoint": { "type": "string", "enum": ["md", "lg", "xl"], "default": "md" },
     "panelSide": { "type": "string", "enum": ["left", "right"], "default": "left" },
     "mobileArrows": { "type": "boolean", "default": false },
-    "mobileArrowIcon": { "type": "string", "default": "chevron" },
+    "mobileArrowIcon": { "type": "string", "default": "chevron", "description": "Preset of settings.icons.link.name." },
     "linkArrows": { "type": "boolean", "default": false, "description": "Shows an arrow after top-level links at every width and orientation, not only in the mobile panel. Uses the same icon as mobileArrowIcon." },
     "hideCurrent": { "type": "boolean", "default": false, "description": "Hides the current menu item (the link with is-current)." }
   },
@@ -44,5 +44,40 @@
     "landmark": { "tag": "nav", "ifFrom": "settings.menu" }
   },
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\MenuRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\MenuRenderer",
+  "anatomy": {
+    "list": { "selector": " .nc-menu__list", "element": "ul" },
+    "item": { "selector": " .nc-menu__item", "element": "li", "states": ["current", "opened"] },
+    "itemHasChildren": { "selector": " .nc-menu__item--has-children", "element": "li", "states": ["opened"] },
+    "link": { "selector": " .nc-menu__link", "element": "a", "states": ["hover", "focus-visible", "current"], "icon": { "positions": [], "preset": { "name": "mobileArrowIcon" } } },
+    "submenu": { "selector": " .nc-menu__submenu", "element": "ul", "states": ["opened"] },
+    "subToggle": { "selector": " .nc-menu__sub-toggle", "element": "button", "states": ["expanded", "hover", "focus-visible"] },
+    "arrow": { "selector": " .nc-menu__arrow", "element": "span" },
+    "toggle": { "selector": " .nc-menu__toggle", "element": "button", "states": ["expanded", "hover", "focus-visible"] },
+    "toggleIcon": { "selector": " .nc-menu__toggle--icon", "element": "button" },
+    "icon": { "selector": " .nc-menu__icon", "element": "span" },
+    "iconMenu": { "selector": " .nc-menu__icon--menu", "element": "span" },
+    "iconClose": { "selector": " .nc-menu__icon--close", "element": "span" },
+    "extra": { "selector": " .nc-menu__extra", "element": "div" },
+    "sr": { "selector": " .nc-menu__sr", "element": "span" }
+  },
+  "events": [
+    { "name": "nc-menu:ready", "when": "Once per menu, after the script has set up the menu and its API", "detail": {}, "cancelable": false },
+    { "name": "nc-menu:beforeopen", "when": "Before the off-canvas panel or a dropdown opens; preventDefault keeps it closed", "detail": { "submenu": "null for the panel, the index of the dropdown among the menu's submenu toggles" }, "cancelable": true },
+    { "name": "nc-menu:open", "when": "After the off-canvas panel or a dropdown has opened", "detail": { "submenu": "null for the panel, the index of the dropdown among the menu's submenu toggles" }, "cancelable": false },
+    { "name": "nc-menu:beforeclose", "when": "Before the off-canvas panel or a dropdown closes; preventDefault keeps it open", "detail": { "submenu": "null for the panel, the index of the dropdown among the menu's submenu toggles" }, "cancelable": true },
+    { "name": "nc-menu:close", "when": "After the off-canvas panel or a dropdown has closed", "detail": { "submenu": "null for the panel, the index of the dropdown among the menu's submenu toggles" }, "cancelable": false }
+  ],
+  "api": [
+    { "method": "open", "args": [], "returns": "boolean", "effect": "Opens the off-canvas panel and focuses its first link; false if it is already open, there is no panel, or beforeopen was prevented" },
+    { "method": "close", "args": [], "returns": "boolean", "effect": "Closes the off-canvas panel; false if it is already closed, there is no panel, or beforeclose was prevented" },
+    { "method": "toggle", "args": [], "returns": "boolean", "effect": "Opens the panel if closed, closes it if open; same result as open() or close()" },
+    { "method": "isOpen", "args": [], "returns": "boolean", "effect": "True if the off-canvas panel is open; false when the menu has no panel" },
+    { "method": "openSubmenu", "args": ["index: integer"], "returns": "boolean", "effect": "Opens the dropdown at that index among the submenu toggles; false if out of range, already open or prevented" },
+    { "method": "closeSubmenu", "args": ["index: integer"], "returns": "boolean", "effect": "Closes the dropdown at that index; false if out of range, already closed or prevented" }
+  ],
+  "messages": {
+    "toggle": { "default": "Menu", "placeholders": {}, "where": "Text of the button that opens the menu below the breakpoint.", "alias": "toggleLabel" },
+    "submenu": { "default": "Submenu: %s", "placeholders": { "title": "text" }, "where": "Accessible name of the button that opens a dropdown submenu; {title} is the title of the menu item." }
+  }
 }

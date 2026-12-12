@@ -43,10 +43,11 @@ final class AbilityRegistrar
             'Read\\SettingsGet', 'Write\\SettingsSet', 'Read\\ModelGet', 'Read\\ModelValidate', 'Write\\ModelSet', 'Read\\FieldsGet', 'Write\\FieldsSet',
             'Read\\CssStatus', 'Write\\CssOptimize', 'Write\\CssOptimizeApply', 'Write\\CssOptimizeOff',
         'Read\\JsStatus', 'Write\\JsOptimize', 'Write\\JsOptimizeApply', 'Write\\JsOptimizeOff',
-            'Write\\MediaUpload', 'Read\\MenuList', 'Write\\MenuSet', 'Write\\SiteOptionsSet', 'Write\\IconsSet', 'Write\\GapReport', 'Write\\MediaFormats', 'Read\\GapList', 'Read\\ComponentsList',
+            'Write\\MediaUpload', 'Read\\MenuList', 'Write\\MenuSet', 'Write\\SiteCssSet', 'Read\\SiteCssGet', 'Write\\SiteOptionsSet', 'Write\\IconsSet', 'Write\\GapReport', 'Write\\MediaFormats', 'Read\\GapList', 'Read\\ComponentsList',
             'Read\\ContentList', 'Read\\ContentGet', 'Write\\ContentUpsert', 'Read\\TermsGet', 'Write\\TermsSet',
             'Read\\Guide', 'Read\\WpmlCheck', 'Write\\WooCheckoutFieldsSet', 'Write\\WooCheckoutPartsSet'];
         // Solo Pro: attivazione di plugin da remoto e servizio esterno di critical CSS. I due Free non le contengono.
+        // Script del sito: non nel pacchetto per WordPress.org.
 
         return $classes;
     }

@@ -18,7 +18,7 @@
   "settings": {
     "openFirst": { "type": "boolean", "default": false },
     "faq": { "type": "boolean", "default": false },
-    "icon": { "type": "string", "enum": ["chevron", "plus"], "default": "chevron" },
+    "icon": { "type": "string", "enum": ["chevron", "plus"], "default": "chevron", "description": "Preset of settings.icons.summary.name." },
     "collapseBelow": { "type": "string", "enum": ["none", "md", "lg", "xl"], "default": "none" }
   },
   "supports": {
@@ -40,5 +40,24 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\AccordionRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "item": { "selector": " .nc-accordion__item", "element": "details", "states": ["open", "hover", "focus-within"] },
+    "summary": { "selector": " summary", "element": "summary", "states": ["hover", "focus-visible"], "icon": { "positions": [], "preset": { "name": "icon" } } },
+    "panel": { "selector": " .nc-accordion__panel", "element": "div" },
+    "icon": { "selector": " .nc-accordion__icon", "element": "span" }
+  },
+  "events": [
+    { "name": "nc-accordion:ready", "when": "Once per accordion, after the script has set up the items and API", "detail": {}, "cancelable": false },
+    { "name": "nc-accordion:beforeopen", "when": "Before an item opens, from a click on its summary or from open() or toggle(); preventDefault keeps it closed", "detail": { "index": "position of the item among the accordion's items" }, "cancelable": true },
+    { "name": "nc-accordion:open", "when": "After an item has opened", "detail": { "index": "position of the item among the accordion's items" }, "cancelable": false },
+    { "name": "nc-accordion:beforeclose", "when": "Before an item closes, from a click on its summary or from close() or toggle(); preventDefault keeps it open", "detail": { "index": "position of the item among the accordion's items" }, "cancelable": true },
+    { "name": "nc-accordion:close", "when": "After an item has closed", "detail": { "index": "position of the item among the accordion's items" }, "cancelable": false }
+  ],
+  "api": [
+    { "method": "open", "args": ["index: integer"], "returns": "boolean", "effect": "Opens the item at that index; false if out of range, already open, locked by collapseBelow above its breakpoint, or beforeopen was prevented" },
+    { "method": "close", "args": ["index: integer"], "returns": "boolean", "effect": "Closes the item at that index; false if out of range, already closed, locked by collapseBelow above its breakpoint, or beforeclose was prevented" },
+    { "method": "toggle", "args": ["index: integer"], "returns": "boolean", "effect": "Opens or closes the item at that index; same result as open(index) or close(index)" },
+    { "method": "isOpen", "args": ["index: integer"], "returns": "boolean", "effect": "True if the item at that index is open; false if out of range" }
+  ]
 }

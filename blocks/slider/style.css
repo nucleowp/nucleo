@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 /* Le variabili di controllo non si ereditano da un blocco esterno (es. una nc/collection): il nodo le riceve dal suo stile. */
 :where(.nc-slider) {
   --nc-control-bg: initial;
@@ -167,4 +171,5 @@
   justify-content: center;
   flex-wrap: wrap;
   margin-top: var(--nc-space-4);
+}
 }

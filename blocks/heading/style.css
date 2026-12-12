@@ -1,5 +1,10 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-heading {
   margin: 0;
   line-height: 1.2;
   overflow-wrap: break-word;
+}
 }

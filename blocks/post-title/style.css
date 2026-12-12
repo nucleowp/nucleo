@@ -1,3 +1,7 @@
+/* Precedenza (ADR-015): il CSS base del blocco sta nel layer nc-base, sotto lo stile dei documenti e il CSS non stratificato. */
+@layer nc-theme, nc-base;
+
+@layer nc-base {
 .nc-post-title {
   margin: 0;
   line-height: 1.2;
@@ -13,4 +17,5 @@
 .nc-post-title a:is(:hover, :focus-visible) {
   color: var(--nc-link-color-hover, var(--nc-link-color, inherit));
   text-decoration: var(--nc-link-decoration-hover, underline);
+}
 }

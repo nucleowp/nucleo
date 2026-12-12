@@ -275,6 +275,12 @@ final class PropertyMap
         return self::ENUMS[$key] ?? [];
     }
 
+    /** @return list<string>|null valori dell'elenco chiuso della chiave (anche di stato), null se non è un elenco chiuso */
+    public static function enumOf(string $key): ?array
+    {
+        return self::ENUMS[self::baseKey($key)] ?? null;
+    }
+
     /** true se il valore è ammesso per la chiave: elenco chiuso o, per zIndex, intero tra -9999 e 9999. */
     public static function accepts(string $key, mixed $value): bool
     {

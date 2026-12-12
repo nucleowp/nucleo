@@ -13,6 +13,9 @@ final class RateLimiter
 {
     public const WINDOW = 60;
 
+    /** Solo per i test: istante usato al posto di time(), così un conteggio fino al limite non cade a cavallo di due finestre. */
+    public static ?int $now = null;
+
     /**
      * Registra una chiamata. Restituisce false se la chiave ha già raggiunto il limite nella finestra corrente.
      */
@@ -20,7 +23,7 @@ final class RateLimiter
     {
         $window = max(1, $window);
         // Indice della finestra nella chiave: ogni finestra parte da zero, senza leggere e riscrivere.
-        $bucket = intdiv(time(), $window);
+        $bucket = intdiv(self::$now ?? time(), $window);
 
         return AtomicCounter::incr('rl|' . $key . '|' . $bucket, $window) <= $limit;
     }

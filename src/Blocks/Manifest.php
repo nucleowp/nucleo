@@ -38,6 +38,33 @@ final class Manifest
         public readonly array $deps = [],
         /** @var array<string,string> parti stilizzabili: nome → selettore dentro il nodo (" legend", " input::placeholder") */
         public readonly array $parts = [],
+        /**
+         * Anatomia (ADR-015): ruolo → selettore dentro il nodo (stessa forma di parts, "{key}" nei modelli "nome:*"),
+         * elemento HTML ("a|button" se varia), stati di CustomRules::STATES, script true se l'elemento lo crea view.js.
+         * @var array<string,array{selector:string,element:string,states?:list<string>,script?:bool}>
+         */
+        public readonly array $anatomy = [],
+        /** @var list<array<string,mixed>> eventi pubblici di view.js (ADR-016): name, when, detail, cancelable */
+        public readonly array $events = [],
+        /** @var list<array<string,mixed>> metodi di root.nc<Blocco> (ADR-016): method, args, returns, effect */
+        public readonly array $api = [],
+        /**
+         * Messaggi del blocco (docs/contracts/messages.md): chiave → default, placeholders, where, alias?, legacy?, live?, syntax?
+         * @var array<string,array{default:string,placeholders:array<string,string>,where:string,alias?:string,legacy?:string,live?:bool,syntax?:string}>
+         */
+        public readonly array $messages = [],
+        /**
+         * Antenati ammessi (ADR-017): il blocco sta a qualunque profondità sotto uno di questi tipi, anche dentro
+         * contenitori. null = nessun vincolo. parents resta il vincolo sul genitore diretto.
+         * @var list<string>|null
+         */
+        public readonly ?array $ancestor = null,
+        /**
+         * Slot icon dei ruoli dell'anatomia (piano 3.4, IconSlot): ruolo → posizioni ammesse (vuote: posto fisso),
+         * only (il testo può restare solo ai lettori di schermo), default e preset (impostazioni di oggi che lo slot sostituisce).
+         * @var array<string,array{positions:list<string>,only:bool,default:array{name?:string,position?:string,only?:bool},preset:array{name?:string,position?:string,only?:string}}>
+         */
+        public readonly array $icons = [],
     ) {
     }
 }

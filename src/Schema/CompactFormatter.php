@@ -14,7 +14,7 @@ defined('ABSPATH') || exit;
 final class CompactFormatter
 {
     /** Chiavi che si tolgono quando sono vuote. */
-    private const EMPTY_KEYS = ['content', 'settings', 'style', 'visibility', 'bind'];
+    private const EMPTY_KEYS = ['content', 'settings', 'style', 'visibility', 'bind', 'behaviors'];
 
     /**
      * @param array<string,mixed> $doc

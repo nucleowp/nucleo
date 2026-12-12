@@ -6,6 +6,9 @@ namespace Nucleo\Forms;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Messages\BlockMessages;
+use Nucleo\Messages\MessageTemplate;
+
 /**
  * Configurazione di un nc/native-form (docs/15-dati-dinamici.md, livello 3), normalizzata.
  * Campo: {name, type, label, required, help, step, maxLength, min, max, decimals, placeholder, options, value, from, width, group},
@@ -14,6 +17,9 @@ defined('ABSPATH') || exit;
  */
 final class FormConfig
 {
+    /** Tetti del codice di settings.resendAfter e settings.otpDailyLimit (policy otp.resendAfter, otp.dailyLimit). */
+    private const RESEND_CEILING = 3600;
+    private const OTP_DAILY_CEILING = 50;
     private const NAME_RE = '/^[a-z][a-z0-9_]{0,31}$/D';
     /** Ancora per i link interni (settings.anchor e groupAnchor): come nel contenitore. */
     private const ANCHOR_RE = '/^[a-z][a-z0-9-]{0,63}$/D';
@@ -23,10 +29,6 @@ final class FormConfig
     public const CHECKS = ['native', 'custom'];
     /** Quando si valida un campo: all'invio (submit) o all'uscita dal campo (blur). */
     public const VALIDATE_ON = ['submit', 'blur'];
-    /** Secondi massimi di attesa prima di un nuovo invio del codice (settings.resendAfter). */
-    private const MAX_RESEND = 600;
-    /** Codici massimi al giorno per indirizzo e modulo (settings.otpDailyLimit). */
-    private const MAX_OTP_DAILY = 50;
     private const MAX_FIELDS = 40;
     private const TYPES = [
         'text', 'email', 'tel', 'url', 'textarea', 'number', 'date',
@@ -115,6 +117,12 @@ final class FormConfig
      * @param string $buttonIconPosition settings.buttonIconPosition: start o end
      * @param string $legendLayout settings.legendLayout: border o block
      * @param string $layout settings.layout: stack o inline
+     * @param string $submitIconPosition posizione dell'icona di invio (slot, settings.icons.submit): start o end
+     * @param string $nextIconPosition posizione dell'icona di Avanti (slot, settings.icons.next): start o end
+     * @param string $backIconPosition posizione dell'icona di Indietro (slot, settings.icons.back): start o end
+     * @param bool $submitIconOnly icona di invio sola: l'etichetta resta per il lettore di schermo
+     * @param bool $nextIconOnly icona di Avanti sola: l'etichetta resta per il lettore di schermo
+     * @param bool $backIconOnly icona di Indietro sola: l'etichetta resta per il lettore di schermo
      */
     public function __construct(
         public readonly string $node,
@@ -140,6 +148,12 @@ final class FormConfig
         public readonly string $buttonIconPosition = 'start',
         public readonly string $legendLayout = 'border',
         public readonly string $layout = 'stack',
+        public readonly string $submitIconPosition = 'start',
+        public readonly string $nextIconPosition = 'start',
+        public readonly string $backIconPosition = 'start',
+        public readonly bool $submitIconOnly = false,
+        public readonly bool $nextIconOnly = false,
+        public readonly bool $backIconOnly = false,
     ) {
     }
 
@@ -149,31 +163,56 @@ final class FormConfig
      */
     public static function fromNode(string $node, array $settings, array $content): self
     {
+        $icons = self::slotIcons($settings);
+
         return new self(
             $node,
             self::normalizeFields($settings['fields'] ?? null),
             self::normalizeSteps($settings['steps'] ?? null),
             self::normalizeActions($settings['actions'] ?? null),
-            self::labelsFrom($content, true),
+            self::withMessages(self::labelsFrom($content, true), $content),
             self::str($settings['redirect'] ?? null),
             self::numbering($settings['groupNumbering'] ?? null),
             ($settings['captcha'] ?? true) !== false,
             ($settings['progress'] ?? false) === true,
             self::audience($settings['audience'] ?? null),
             self::anchor($settings['anchor'] ?? null),
-            self::iconName($settings['submitIcon'] ?? null),
-            self::iconName($settings['errorIcon'] ?? null),
-            self::iconName($settings['selectIcon'] ?? null),
+            $icons['submit']['name'],
+            $icons['error']['name'],
+            $icons['select']['name'],
             self::checks($settings['checks'] ?? null),
             self::resendAfter($settings['resendAfter'] ?? null),
             self::validateOn($settings['validateOn'] ?? null),
             self::otpDailyLimit($settings['otpDailyLimit'] ?? null),
-            self::iconName($settings['nextIcon'] ?? null),
-            self::iconName($settings['backIcon'] ?? null),
+            $icons['next']['name'],
+            $icons['back']['name'],
             self::choice($settings['buttonIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, 'start'),
             self::choice($settings['legendLayout'] ?? null, self::LEGEND_LAYOUTS, 'border'),
             self::choice($settings['layout'] ?? null, self::LAYOUTS, 'stack'),
+            $icons['submit']['position'],
+            $icons['next']['position'],
+            $icons['back']['position'],
+            $icons['submit']['only'],
+            $icons['next']['only'],
+            $icons['back']['only'],
         );
+    }
+
+    /**
+     * Icone dei pulsanti (submit, next, back) e degli elementi error e select, risolte dallo slot del blocco (@slot).
+     * Il nome passa da iconName; la posizione dei pulsanti parte da buttonIconPosition (preset dello slot).
+     * @param array<string,mixed> $settings
+     * @return array<string,array{name:string,position:string,only:bool}>
+     */
+    private static function slotIcons(array $settings): array
+    {
+        $icons = [];
+        foreach (['submit', 'next', 'back', 'error', 'select'] as $role) {
+            $icon = \Nucleo\Blocks\IconSlot::resolve('nc/native-form', $settings, $role);
+            $icons[$role] = ['name' => self::iconName($icon['name']), 'position' => $icon['position'], 'only' => $icon['only']];
+        }
+
+        return $icons;
     }
 
     /** @param array<string,mixed> $data */
@@ -185,6 +224,7 @@ final class FormConfig
             return null;
         }
         $labels = $data['labels'] ?? null;
+        $buttonPosition = self::choice($data['buttonIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, 'start');
 
         return new self(
             $node,
@@ -202,14 +242,20 @@ final class FormConfig
             self::iconName($data['errorIcon'] ?? null),
             self::iconName($data['selectIcon'] ?? null),
             self::checks($data['checks'] ?? null),
-            self::resendAfter($data['resendAfter'] ?? null),
+            self::resendAfter($data['resendAfter'] ?? null, true),
             self::validateOn($data['validateOn'] ?? null),
             self::otpDailyLimit($data['otpDailyLimit'] ?? null),
             self::iconName($data['nextIcon'] ?? null),
             self::iconName($data['backIcon'] ?? null),
-            self::choice($data['buttonIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, 'start'),
+            $buttonPosition,
             self::choice($data['legendLayout'] ?? null, self::LEGEND_LAYOUTS, 'border'),
             self::choice($data['layout'] ?? null, self::LAYOUTS, 'stack'),
+            self::choice($data['submitIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, $buttonPosition),
+            self::choice($data['nextIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, $buttonPosition),
+            self::choice($data['backIconPosition'] ?? null, self::BUTTON_ICON_POSITIONS, $buttonPosition),
+            ($data['submitIconOnly'] ?? false) === true,
+            ($data['nextIconOnly'] ?? false) === true,
+            ($data['backIconOnly'] ?? false) === true,
         );
     }
 
@@ -276,6 +322,16 @@ final class FormConfig
         }
         if ($this->layout !== 'stack') {
             $data['layout'] = $this->layout;
+        }
+        // Posizione e solo icona per pulsante: scritte solo se diverse da quelle che dà buttonIconPosition.
+        foreach (['submit', 'next', 'back'] as $role) {
+            $position = $this->{$role . 'IconPosition'};
+            if ($position !== $this->buttonIconPosition) {
+                $data[$role . 'IconPosition'] = $position;
+            }
+            if ($this->{$role . 'IconOnly'}) {
+                $data[$role . 'IconOnly'] = true;
+            }
         }
 
         return $data;
@@ -423,16 +479,23 @@ final class FormConfig
         return $raw === 'custom' ? 'custom' : 'native';
     }
 
-    /** Secondi di attesa per un nuovo invio del codice, da 0 a MAX_RESEND (intero limitato, 0 se assente). */
-    private static function resendAfter(mixed $raw): int
+    /**
+     * Secondi di attesa per un nuovo invio del codice, da 0 al tetto del sito (policy otp.resendAfter); 0 se assente.
+     * Dal risultato compilato ($compiled) il valore è già ricondotto: basta il tetto del codice, senza leggere il registro (P1).
+     */
+    private static function resendAfter(mixed $raw, bool $compiled = false): int
     {
-        return is_int($raw) ? min(max($raw, 0), self::MAX_RESEND) : 0;
+        if (!is_int($raw)) {
+            return 0;
+        }
+
+        return min(max($raw, 0), $compiled ? self::RESEND_CEILING : \Nucleo\Policy\Policies::get('otp.resendAfter'));
     }
 
-    /** Codici al giorno per indirizzo, da 0 a MAX_OTP_DAILY (intero limitato, 0 se assente). */
+    /** Codici al giorno per indirizzo e modulo, tra minimo e tetto di otp.dailyLimit; 0 se assente: vale il valore del sito (FormRest). */
     private static function otpDailyLimit(mixed $raw): int
     {
-        return is_int($raw) ? min(max($raw, 0), self::MAX_OTP_DAILY) : 0;
+        return is_int($raw) ? min(max($raw, 0), self::OTP_DAILY_CEILING) : 0;
     }
 
     /** Validazione: blur solo se dichiarato, altrimenti submit. */
@@ -531,6 +594,56 @@ final class FormConfig
         }
 
         return $actions;
+    }
+
+    /**
+     * Messaggi del blocco (docs/contracts/messages.md) sopra le etichette: content.messages, alias, messaggi del sito.
+     * Senza segnaposto il testo è già reso; con segnaposto è il modello per fill() e per lo script (forScript).
+     * I testi con syntax form restano com'erano: li riempie FormSubmission::fill.
+     * @param array<string,string> $labels
+     * @param array<string,mixed> $content
+     * @return array<string,string>
+     */
+    private static function withMessages(array $labels, array $content): array
+    {
+        $manifest = BlockMessages::manifest('nc/native-form');
+        if ($manifest === null) {
+            return $labels;
+        }
+        foreach (BlockMessages::compiled($manifest, $content) as $key => $segments) {
+            $spec = $manifest->messages[$key];
+            $text = match (true) {
+                ($spec['syntax'] ?? '') === 'form' => implode('', array_filter($segments, 'is_string')),
+                $spec['placeholders'] !== [] => MessageTemplate::forScript($segments),
+                default => MessageTemplate::render($segments),
+            };
+            // Come labelsFrom: un testo vuoto lascia il predefinito, gli spazi ai bordi si tolgono.
+            if (trim($text) !== '') {
+                $labels[$key] = trim($text);
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
+     * Testo di un'etichetta con segnaposto: il modello di oggi ({seconds}) o i segmenti in JSON di forScript.
+     * @param array<string,string|int> $values
+     */
+    public static function fill(string $template, array $values): string
+    {
+        if (str_starts_with($template, '[')) {
+            $segments = json_decode($template, true);
+            if (is_array($segments) && array_is_list($segments)) {
+                return MessageTemplate::render($segments, $values);
+            }
+        }
+        $pairs = [];
+        foreach ($values as $name => $value) {
+            $pairs['{' . $name . '}'] = (string) $value;
+        }
+
+        return strtr($template, $pairs);
     }
 
     /**

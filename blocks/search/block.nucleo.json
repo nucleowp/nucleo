@@ -24,22 +24,22 @@
     },
     "buttonIcon": {
       "type": "string",
-      "description": "Nome di un'icona (nc/icon) nel pulsante, prima del testo. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) nel pulsante, prima del testo. Vuoto nessuna icona. Preset of settings.icons.button.name."
     },
     "buttonIconOnly": {
       "type": "boolean",
       "default": false,
-      "description": "Con un'icona nel pulsante il testo resta solo per i lettori di schermo. Senza icona il testo resta sempre visibile."
+      "description": "Con un'icona nel pulsante il testo resta solo per i lettori di schermo. Senza icona il testo resta sempre visibile. Preset of settings.icons.button.only."
     },
     "inputIcon": {
       "type": "string",
-      "description": "Nome di un'icona (nc/icon) a sinistra nel campo. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) a sinistra nel campo. Vuoto nessuna icona. Preset of settings.icons.input.name."
     },
     "inputIconPosition": {
       "type": "string",
       "enum": ["inside", "outside"],
       "default": "inside",
-      "description": "Posizione dell'icona del campo: inside dentro il campo a sinistra, outside prima del campo nella riga del form."
+      "description": "Posizione dell'icona del campo: inside dentro il campo a sinistra, outside prima del campo nella riga del form. Preset of settings.icons.input.position."
     },
     "clearButton": {
       "type": "boolean",
@@ -49,7 +49,7 @@
     "clearIcon": {
       "type": "string",
       "default": "x",
-      "description": "Nome di un'icona (nc/icon) nel pulsante di svuotamento. Icona sconosciuta: il pulsante mostra ×."
+      "description": "Nome di un'icona (nc/icon) nel pulsante di svuotamento. Icona sconosciuta: il pulsante mostra ×. Preset of settings.icons.clear.name."
     }
   },
   "supports": {
@@ -75,5 +75,32 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\SearchRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\SearchRenderer",
+  "anatomy": {
+    "label": { "selector": " .nc-search__label", "element": "label" },
+    "control": { "selector": " .nc-search__control", "element": "div", "states": ["focus-within"] },
+    "controlOutside": { "selector": " .nc-search__control--outside", "element": "div", "states": ["focus-within"] },
+    "input": { "selector": " .nc-search__field", "element": "input", "states": ["focus", "focus-visible", "disabled"], "icon": { "positions": ["inside", "outside"], "default": { "position": "inside" }, "preset": { "name": "inputIcon", "position": "inputIconPosition" } } },
+    "inputIcon": { "selector": " .nc-search__input-icon", "element": "span" },
+    "button": { "selector": " .nc-search__button", "element": "button", "states": ["hover", "focus-visible", "disabled"], "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" }, "preset": { "name": "buttonIcon", "only": "buttonIconOnly" } } },
+    "buttonIcon": { "selector": " .nc-search__button-icon", "element": "span" },
+    "buttonText": { "selector": " .nc-search__button-text", "element": "span" },
+    "clear": { "selector": " .nc-search__clear", "element": "button", "states": ["hover", "focus-visible"], "icon": { "positions": [], "preset": { "name": "clearIcon" } } }
+  },
+  "events": [
+    {"name": "nc-search:ready", "when": "After the search form is set up and root.ncSearch is available", "detail": {}, "cancelable": false},
+    {"name": "nc-search:beforesubmit", "when": "On form submit, before the navigation or the default submit; preventDefault stops it", "detail": {"value": "Text of the field"}, "cancelable": true},
+    {"name": "nc-search:clear", "when": "After the field has been emptied by the clear button or the clear method", "detail": {}, "cancelable": false}
+  ],
+  "api": [
+    {"method": "value", "args": [], "returns": "string", "effect": "Text of the field; changes nothing"},
+    {"method": "set", "args": ["text: string"], "returns": "boolean", "effect": "Writes the text into the field and fires an input event"},
+    {"method": "clear", "args": [], "returns": "boolean", "effect": "Empties the field, focuses it and fires an input event, as the clear button does; false if already empty"},
+    {"method": "submit", "args": [], "returns": "boolean", "effect": "Submits the form with requestSubmit; false if the root is not a form"}
+  ],
+  "messages": {
+    "label": { "alias": "label", "default": "Search", "placeholders": {}, "where": "Field label; read by screen readers also when settings.hideLabel is on." },
+    "button": { "alias": "buttonLabel", "default": "Search", "placeholders": {}, "where": "Text of the submit button; with settings.buttonIconOnly and an icon only screen readers hear it." },
+    "clear": { "alias": "clearLabel", "default": "Clear search", "placeholders": {}, "where": "Accessible name of the clear button, shown when settings.clearButton is on." }
+  }
 }

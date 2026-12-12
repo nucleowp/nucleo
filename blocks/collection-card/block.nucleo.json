@@ -16,5 +16,6 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer",
+  "anatomy": {}
 }

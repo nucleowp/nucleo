@@ -17,6 +17,7 @@ use Nucleo\Layout\LayoutResolver;
 use Nucleo\Runtime\Areas;
 use Nucleo\Layout\RequestContext;
 use Nucleo\Services;
+use Nucleo\Site\SiteCss;
 use Nucleo\Tokens\TokenSet;
 
 /**
@@ -164,7 +165,7 @@ final class PageComposer
     }
 
     /**
-     * Byte che Nucleo serve alla pagina: bundle dei blocchi, CSS del post e dei layout; loader e script dei blocchi.
+     * Byte che Nucleo serve alla pagina: bundle dei blocchi, CSS del post e dei layout, foglio del sito; loader e script dei blocchi.
      * File mancanti contano 0.
      *
      * @param array<string,array<string,mixed>> $docs
@@ -173,7 +174,8 @@ final class PageComposer
      */
     private function weight(array $docs, array $nodes, int $postId, ?int $cssBytes = null): array
     {
-        $css = self::size(BlockBundle::file()) + ($cssBytes ?? self::cssSize($postId));
+        $siteCss = function_exists('wp_upload_dir') ? SiteCss::bytes() : 0;
+        $css = BlockBundle::bytes() + ($cssBytes ?? self::cssSize($postId)) + $siteCss;
         foreach (array_keys($docs) as $doc) {
             if (!str_starts_with($doc, 'layout:')) {
                 continue;
@@ -190,6 +192,30 @@ final class PageComposer
             $script = $manifest?->assets['script'] ?? null;
             if ($manifest !== null && is_string($script)) {
                 $js += self::size($manifest->dir . '/' . $script);
+            }
+        }
+
+        // Runtime dei comportamenti e script del sito: solo se un nodo li chiede.
+        $runtime = false;
+        $siteScripts = [];
+        foreach ($nodes as $entry) {
+            $node = $entry['node'];
+            if (!empty($node['behaviors'])) {
+                $runtime = true;
+            }
+            $script = $node['settings']['script'] ?? null;
+            if (is_string($script)) {
+                $runtime = true;
+                $siteScripts[$script] = true;
+            }
+        }
+        if ($runtime) {
+            $js += self::size(NUCLEO_DIR . 'assets/js/behaviors.js');
+        }
+        if ($siteScripts !== [] && class_exists(\Nucleo\Scripts\SiteScripts::class) && \Nucleo\Scripts\SiteScripts::enabled()) {
+            $service = \Nucleo\Scripts\SiteScripts::service();
+            foreach (array_keys($siteScripts) as $name) {
+                $js += self::size($service->file((string) $name));
             }
         }
 

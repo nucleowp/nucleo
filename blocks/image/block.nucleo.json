@@ -43,5 +43,6 @@
   "semantics": {
     "image": { "srcFrom": "content.src", "altFrom": "content.alt", "decorativeFrom": "settings.decorative" }
   },
-  "renderer": "Nucleo\\Blocks\\Core\\ImageRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\ImageRenderer",
+  "anatomy": {}
 }

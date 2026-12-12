@@ -14,6 +14,7 @@ use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\Components;
 use Nucleo\Forms\FieldCondition;
 use Nucleo\Forms\FormConfig;
+use Nucleo\Forms\FormPiecesValidator;
 use Nucleo\Forms\FormExpr;
 use Nucleo\Forms\UserActionRules;
 use Nucleo\Forms\UserActions;
@@ -36,7 +37,7 @@ final class NativeFormRenderer implements Renderer, NodeValidator
 
     public function render(Node $node, RenderContext $ctx): string
     {
-        $config = FormConfig::fromNode($node->id, self::compiledConditions($node->settings), $node->content);
+        $config = FormConfig::fromNode($node->id, self::liftPieceIcons($node, self::compiledConditions($node->settings)), $node->content);
 
         $classes = preg_split('/\s+/', trim($ctx->classes($node))) ?: [];
         $class = implode(' ', array_values(array_filter(
@@ -58,6 +59,9 @@ final class NativeFormRenderer implements Renderer, NodeValidator
             }
         }
 
+        // Modulo senza pezzi: i passi e i pulsanti generati entrano nel modello; con i pezzi resta com'è.
+        $expanded = \Nucleo\Forms\FormPresetExpander::expand($node);
+
         $data = [
             'node' => $node->id,
             'config' => $config->toArray(),
@@ -66,9 +70,50 @@ final class NativeFormRenderer implements Renderer, NodeValidator
             'successClass' => $successNode === null ? '' : $ctx->classes($successNode),
             'partsStart' => $parts['start'],
             'partsEnd' => $parts['end'],
+            'layout' => $ctx->renderChildren($expanded),
         ];
 
         return $ctx->slot(self::TYPE, $data, '');
+    }
+
+    /**
+     * Icone dei pezzi portate nelle impostazioni del modulo, prima di FormConfig (@pieces): settings.icons.submit/next/back
+     * di nc/form-actions sovrascrivono i pulsanti del modulo; settings.icons.control di nc/form-field sovrascrive fields[].icon
+     * del campo con lo stesso nome del pezzo. Il pezzo cambia solo il suo valore: gli altri campi restano come sono.
+     * @param array<string,mixed> $settings
+     * @return array<string,mixed>
+     */
+    private static function liftPieceIcons(Node $node, array $settings): array
+    {
+        $controls = [];
+        $pieces = $node->children;
+        for ($i = 0; $i < count($pieces); $i++) {
+            $piece = $pieces[$i];
+            if ($piece->type === \Nucleo\Forms\FormPieces::ACTIONS) {
+                foreach (['submit', 'next', 'back'] as $role) {
+                    $own = \Nucleo\Blocks\IconSlot::own($piece->settings, $role);
+                    if ($own !== []) {
+                        $settings['icons'][$role] = array_merge(\Nucleo\Blocks\IconSlot::own($settings, $role), $own);
+                    }
+                }
+            }
+            if ($piece->type === \Nucleo\Forms\FormPieces::FIELD) {
+                $control = \Nucleo\Blocks\IconSlot::own($piece->settings, 'control');
+                if (isset($control['name']) && is_string($piece->settings['name'] ?? null)) {
+                    $controls[$piece->settings['name']] = $control['name'];
+                }
+            }
+            array_push($pieces, ...$piece->children);
+        }
+        if ($controls !== [] && is_array($settings['fields'] ?? null)) {
+            foreach ($settings['fields'] as $i => $field) {
+                if (is_array($field) && isset($controls[$field['name'] ?? ''])) {
+                    $settings['fields'][$i]['icon'] = $controls[$field['name']];
+                }
+            }
+        }
+
+        return $settings;
     }
 
     public function validateNode(array $node, string $path): array
@@ -351,7 +396,8 @@ final class NativeFormRenderer implements Renderer, NodeValidator
             }
         }
 
-        return $errors;
+        // Pezzi per composizione (nc/form-field, nc/form-step, nc/form-actions) tra i discendenti.
+        return [...$errors, ...FormPiecesValidator::errors($node, $path)];
     }
 
     /**

@@ -45,6 +45,7 @@ final class Slots
         'nc/bind' => 'Nucleo\\Bindings\\BindSlot',
         'nc/form' => 'Nucleo\\Integrations\\Forms\\FormRenderer',
         'nc/collection' => 'Nucleo\\Runtime\\Collection\\CollectionSlot',
+        'nc/collection-part' => 'Nucleo\\Runtime\\Collection\\CollectionPartSlot',
         'nc/native-form' => 'Nucleo\\Forms\\NativeFormSlot',
         'nc/repeater' => 'Nucleo\\Blocks\\Core\\RepeaterRenderer',
         'nc/query' => 'Nucleo\\Blocks\\Core\\QueryRenderer',

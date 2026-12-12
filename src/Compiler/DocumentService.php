@@ -965,6 +965,8 @@ final class DocumentService
             'slots' => $compiled->slots,
             'lcp' => $compiled->lcpNodeId,
             'breadcrumbBlock' => in_array('nc/breadcrumbs', $compiled->blockTypes, true),
+            'behaviors' => (bool) ($compiled->assets['behaviors'] ?? false),
+            'siteScripts' => $compiled->assets['siteScripts'] ?? [],
         ];
 
         // meta.seo solo se il documento ne ha: senza, il frontend non carica il modulo SEO.
@@ -1109,8 +1111,11 @@ final class DocumentService
         return $o->postType === PostTypes::SECTION ? $this->newSlug($o) : null;
     }
 
-    /** Slug di un contenuto nuovo: quello richiesto o quello del titolo, reso unico come alla pubblicazione. */
-    private function newSlug(SaveOptions $o): string
+    /**
+     * Slug di un contenuto nuovo: quello richiesto o quello del titolo, reso unico come alla pubblicazione.
+     * Pubblico per il dry-run di doc-create, che riporta lo slug che il salvataggio assegnerebbe.
+     */
+    public function newSlug(SaveOptions $o): string
     {
         $base = sanitize_title($o->slug !== '' ? $o->slug : $o->title);
 

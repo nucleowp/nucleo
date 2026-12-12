@@ -82,11 +82,12 @@ final class CollectionRest
                 'page' => $page->page,
                 'pages' => $page->pages,
                 'counts' => $page->counts,
-                'status' => CollectionView::countText($data, $page->total, CollectionView::searchText($config, $state), CollectionView::shownCount($page)),
+                'status' => CollectionView::countText(CollectionView::statusData($data), $page->total, CollectionView::searchText($config, $state), CollectionView::shownCount($page)),
             ];
         });
         $response = new \WP_REST_Response($body);
-        $response->header('Cache-Control', CollectionQuery::perUser($config) ? self::PER_USER_CACHE_CONTROL : self::CACHE_CONTROL);
+        $private = CollectionQuery::perUser($config) || CollectionView::statusReadsRequest($data);
+        $response->header('Cache-Control', $private ? self::PER_USER_CACHE_CONTROL : self::CACHE_CONTROL);
 
         return $response;
     }

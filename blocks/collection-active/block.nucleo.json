@@ -1,0 +1,30 @@
+{
+  "name": "nc/collection-active",
+  "version": 1,
+  "title": "Collection active filters",
+  "category": "dynamic",
+  "description": "Chips of the chosen values of a nc/collection; a click on a chip removes that value. Inside nc/collection it may sit in any container; outside it needs settings.target.",
+  "aiHints": "Use it to show the chosen filter values of a nc/collection where the layout needs them. It has no settings of its own apart from target and no content. Inside nc/collection it may sit in any container, with any order; outside it needs settings.target set to the id of the collection. The accessible name of each chip comes from the remove message of the collection.",
+  "content": {},
+  "settings": {
+    "target": { "type": "string", "pattern": "^[a-z0-9]{1,12}$", "description": "Id of the nc/collection when the part is outside it; empty inside it." }
+  },
+  "supports": {
+    "style": ["typography", "color", "spacing"]
+  },
+  "children": false,
+  "parents": null,
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "messages": {},
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer",
+  "anatomy": {
+    "active": { "selector": " .nc-collection__active", "element": "div" },
+    "chip": { "selector": " .nc-collection__chip", "element": "button" },
+    "chipX": { "selector": " .nc-collection__chip-x", "element": "span" }
+  }
+}

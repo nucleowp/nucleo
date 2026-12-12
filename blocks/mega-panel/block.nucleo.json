@@ -22,5 +22,6 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\MegaPanelRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {}
 }

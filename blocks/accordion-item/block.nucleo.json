@@ -26,5 +26,9 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\AccordionItemRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {
+    "summary": { "selector": " summary", "element": "summary", "states": ["hover", "focus-visible"] },
+    "panel": { "selector": " .nc-accordion__panel", "element": "div" }
+  }
 }

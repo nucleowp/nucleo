@@ -12,8 +12,7 @@ use Nucleo\Users\UserFields;
 /** user.update (ADR-013): profilo dell'utente collegato. Esiti come UserActions::fail() / internal() / null. */
 final class UserProfileAction
 {
-    /** Verifiche della password attuale per utente in CHECK_WINDOW secondi. */
-    public const CHECK_LIMIT = 10;
+    /** Finestra delle verifiche della password attuale per utente; il numero è la policy users.passwordCheckLimit. */
     public const CHECK_WINDOW = 900;
 
     /**
@@ -63,7 +62,7 @@ final class UserProfileAction
 
         // Email e password cambiano solo con la password attuale, verificata con un tetto di tentativi.
         if ($newEmail !== '' || $newPassword !== '') {
-            if (!UserActions::allow('check|' . $id, self::CHECK_LIMIT, self::CHECK_WINDOW)) {
+            if (!UserActions::allow('check|' . $id, \Nucleo\Policy\Policies::get('users.passwordCheckLimit'), self::CHECK_WINDOW)) {
                 return UserActions::fail($labels['rateLimit']);
             }
             $current = UserActions::secret($submission, $action, 'currentPassword');

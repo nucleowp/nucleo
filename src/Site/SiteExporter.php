@@ -107,10 +107,10 @@ final class SiteExporter
         // Contenuti e termini nel formato di content-pull: un elemento di page o post già esportato come documento non si ripete.
         $files += self::contentFiles($files);
 
-        // Azienda, icone e formati delle immagini solo se impostati: un sito senza resta con il site.json di prima.
+        // Azienda, icone, formati delle immagini e politiche solo se impostati: un sito senza resta con il site.json di prima.
         $site = array_filter(
             SiteOptions::get(),
-            static fn (mixed $value, string $key): bool => $key === 'loginBrand' ? $value === true : (!in_array($key, ['business', 'icons', 'imageFormats', 'siteIcon', 'logo'], true) || ($value !== null && $value !== [])),
+            static fn (mixed $value, string $key): bool => $key === 'loginBrand' ? $value === true : (!in_array($key, ['business', 'icons', 'imageFormats', 'siteIcon', 'logo', 'policy', 'messages'], true) || ($value !== null && $value !== [])),
             ARRAY_FILTER_USE_BOTH,
         );
 

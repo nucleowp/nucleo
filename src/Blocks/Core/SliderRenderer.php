@@ -9,17 +9,21 @@ defined('ABSPATH') || exit;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Messages\BlockMessages;
 
 /** Carosello: scroll-snap (slide) o dissolvenza (fade). Nessuno script obbligatorio; view.js collega frecce, pallini e autoplay. */
 final class SliderRenderer implements Renderer
 {
     private const POSITIONS = ['below', 'bottom-left', 'bottom-right', 'bottom-center'];
 
+    /** Testi da messages del manifest (label, prev, next, pause, play, goTo, slide, roleCarousel, roleSlide). */
     public function render(Node $node, RenderContext $ctx): string
     {
-        $label = is_string($node->content['label'] ?? null) && $node->content['label'] !== ''
+        $messages = BlockMessages::forNode($node);
+
+        $label = BlockMessages::pick($messages, 'label') ?? (is_string($node->content['label'] ?? null) && $node->content['label'] !== ''
             ? $node->content['label']
-            : __('Gallery', 'nucleo');
+            : __('Gallery', 'nucleo'));
 
         $effect = ($node->settings['effect'] ?? 'slide') === 'fade' ? 'fade' : 'slide';
 
@@ -53,12 +57,15 @@ final class SliderRenderer implements Renderer
         $arrowsPosition = self::position($node->settings['arrowsPosition'] ?? null, $controlsPosition);
 
         $total = count($node->children);
+        $roleSlide = self::escape(BlockMessages::pick($messages, 'roleSlide') ?? __('slide', 'nucleo'));
         $slides = '';
         foreach ($node->children as $index => $child) {
             // Il renderer dei figli lavora su un nodo contenitore: si passa il singolo figlio per avvolgerlo.
+            $slideLabel = BlockMessages::pick($messages, 'slide', ['index' => $index + 1, 'total' => $total])
+                ?? strtr(__('{index} / {total}', 'nucleo'), ['{index}' => (string) ($index + 1), '{total}' => (string) $total]);
             $slides .= '<div class="nc-slider__slide' . ($index === 0 ? ' is-active' : '') . '"'
-                . ' role="group" aria-roledescription="slide"'
-                . ' aria-label="' . ($index + 1) . ' / ' . $total . '">'
+                . ' role="group" aria-roledescription="' . $roleSlide . '"'
+                . ' aria-label="' . self::escape($slideLabel) . '">'
                 . $ctx->renderChildren(new Node($node->id, $node->type, children: [$child]))
                 . '</div>';
         }
@@ -69,8 +76,9 @@ final class SliderRenderer implements Renderer
             for ($index = 0; $index < $total; $index++) {
                 $dotsHtml .= '<button type="button" class="nc-slider__dot' . ($index === 0 ? ' is-active' : '') . '"'
                     . ($index === 0 ? ' aria-current="true"' : '')
-                    // translators: %d: slide number, starting from 1.
-                    . ' aria-label="' . self::escape(sprintf(__('Go to slide %d', 'nucleo'), $index + 1)) . '"></button>';
+                    . ' aria-label="' . self::escape(BlockMessages::pick($messages, 'goTo', ['number' => $index + 1])
+                        // translators: %d: slide number, starting from 1.
+                        ?? sprintf(__('Go to slide %d', 'nucleo'), $index + 1)) . '"></button>';
             }
             $dotsHtml .= '</div>';
         }
@@ -78,14 +86,14 @@ final class SliderRenderer implements Renderer
         $prevHtml = '';
         if ($arrows) {
             $prevHtml = '<button type="button" class="nc-slider__prev" aria-label="'
-                . self::escape(self::text($node, 'prevLabel', __('Previous slide', 'nucleo'))) . '"><span aria-hidden="true">←</span></button>';
+                . self::escape(BlockMessages::pick($messages, 'prev') ?? self::text($node, 'prevLabel', __('Previous slide', 'nucleo'))) . '"><span aria-hidden="true">←</span></button>';
         }
 
         $pauseHtml = '';
         if ($autoplay > 0) {
             // Dal server parte come "Pause carousel"; view.js lo passa a "Play carousel" con prefers-reduced-motion.
-            $pauseLabel = self::escape(self::text($node, 'pauseLabel', __('Pause carousel', 'nucleo')));
-            $playLabel = self::escape(self::text($node, 'playLabel', __('Play carousel', 'nucleo')));
+            $pauseLabel = self::escape(BlockMessages::pick($messages, 'pause') ?? self::text($node, 'pauseLabel', __('Pause carousel', 'nucleo')));
+            $playLabel = self::escape(BlockMessages::pick($messages, 'play') ?? self::text($node, 'playLabel', __('Play carousel', 'nucleo')));
             $pauseHtml = '<button type="button" class="nc-slider__toggle" aria-label="' . $pauseLabel . '"'
                 . ' data-label-pause="' . $pauseLabel . '" data-label-play="' . $playLabel . '">'
                 . '<span aria-hidden="true">❚❚</span></button>';
@@ -94,7 +102,7 @@ final class SliderRenderer implements Renderer
         $nextHtml = '';
         if ($arrows) {
             $nextHtml = '<button type="button" class="nc-slider__next" aria-label="'
-                . self::escape(self::text($node, 'nextLabel', __('Next slide', 'nucleo'))) . '"><span aria-hidden="true">→</span></button>';
+                . self::escape(BlockMessages::pick($messages, 'next') ?? self::text($node, 'nextLabel', __('Next slide', 'nucleo'))) . '"><span aria-hidden="true">→</span></button>';
         }
 
         // Fuori da "below" punti e controlli stanno in un solo contenitore assoluto sopra le slide.
@@ -127,7 +135,9 @@ final class SliderRenderer implements Renderer
 
         $class = self::escape($ctx->classes($node));
 
-        return '<div class="' . $class . '" role="region" aria-roledescription="carousel"'
+        $roleCarousel = self::escape(BlockMessages::pick($messages, 'roleCarousel') ?? __('carousel', 'nucleo'));
+
+        return '<div class="' . $class . '" role="region" aria-roledescription="' . $roleCarousel . '"'
             . ' aria-label="' . self::escape($label) . '"'
             . ' data-per-view="' . $perView . '"'
             . ' data-effect="' . $effect . '"'

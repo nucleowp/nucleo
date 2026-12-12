@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use InvalidArgumentException;
 use Nucleo\Services;
+use Nucleo\Site\SiteCss;
 use Nucleo\Tokens\FontFallback;
 use Nucleo\Tokens\FontImporter;
 use Nucleo\Tokens\TokenSet;
@@ -44,6 +45,8 @@ final class TokensPublisher
             'css' => $css,
             'version' => $version,
             'preload' => FontImporter::preloads(),
+            // Foglio del sito: il frontend lo trova con i token, senza leggere un altro artefatto.
+            'site' => SiteCss::url(),
         ]);
         // theme.json dei token per il tema: lo legge senza caricare le classi dei token a ogni pagina.
         update_option('nucleo_theme_json', Services::tokens()->toThemeJson(), true);

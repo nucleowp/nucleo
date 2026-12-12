@@ -24,13 +24,13 @@
     },
     "icon": {
       "type": "string",
-      "description": "Nome di un'icona (nc/icon) in ogni link. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) in ogni link. Vuoto nessuna icona. Preset of settings.icons.link.name."
     },
     "iconPosition": {
       "type": "string",
       "enum": ["start", "end"],
       "default": "start",
-      "description": "Icona prima (start) o dopo (end) il testo del link."
+      "description": "Icona prima (start) o dopo (end) il testo del link. Preset of settings.icons.link.position."
     }
   },
   "supports": {
@@ -50,5 +50,17 @@
     "script": null
   },
   "semantics": {},
-  "renderer": "Nucleo\\Blocks\\Core\\CalendarRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\CalendarRenderer",
+  "anatomy": {
+    "link": { "selector": " .nc-calendar__link", "element": "a", "states": ["focus-visible"], "icon": { "positions": ["start", "end"], "default": { "position": "start" }, "preset": { "name": "icon", "position": "iconPosition" } } },
+    "linkGoogle": { "selector": " .nc-calendar__link--google", "element": "a" },
+    "linkOutlook": { "selector": " .nc-calendar__link--outlook", "element": "a" },
+    "linkIcs": { "selector": " .nc-calendar__link--ics", "element": "a" },
+    "icon": { "selector": " .nc-calendar__icon", "element": "span" }
+  },
+  "messages": {
+    "google": { "alias": "googleLabel", "default": "Google Calendar", "placeholders": {}, "where": "Text of the Google Calendar link." },
+    "outlook": { "alias": "outlookLabel", "default": "Outlook", "placeholders": {}, "where": "Text of the Outlook link." },
+    "ics": { "alias": "icsLabel", "default": "Apple Calendar (.ics)", "placeholders": {}, "where": "Text of the .ics download link." }
+  }
 }

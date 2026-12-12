@@ -14,6 +14,15 @@ final class Motion
 {
     public const KEYFRAME_PREFIX = 'nc-k-';
 
+    /** Prefisso dei @keyframes del sito (keyframes in tokens.motion): nc-ks-<nome>. */
+    public const SITE_PREFIX = 'nc-ks-';
+
+    /** Nome di un @keyframes del sito, con il prefisso nc-ks- o come riferimento $motion.<nome>. */
+    private const SITE_NAME = '/^nc-ks-([a-z][a-z0-9-]{0,24})$/D';
+    private const MOTION_TOKEN = '/^\$motion\.([a-z][a-z0-9-]{0,24})$/D';
+    /** Shorthand di animazione dei @keyframes del sito (durata, easing, iterazioni). */
+    private const SITE_SHORTHAND = '.6s ease both';
+
     /** Ordine di scrittura delle chiavi motion: l'animation shorthand prima delle sue sotto-proprietà. */
     public const ORDER = ['animation', 'animationDuration', 'animationDelay', 'transition'];
 
@@ -78,11 +87,24 @@ final class Motion
         };
     }
 
-    /** Vero se il valore produce dichiarazioni per la chiave. I token ($...) si risolvono prima di arrivare qui. */
+    /**
+     * Vero se il valore produce dichiarazioni per la chiave. Il riferimento $motion.<nome> in animation è valido
+     * prima della risoluzione: diventa nc-k-<nome> o nc-ks-<nome> in TokenSet::resolve, poi produce dichiarazioni.
+     */
     public static function accepts(string $key, mixed $value): bool
     {
+        if ($key === 'animation' && is_string($value) && preg_match(self::MOTION_TOKEN, $value) === 1) {
+            return true;
+        }
+
         return (is_string($value) || is_int($value) || is_float($value))
             && self::declarations($key, $value) !== [];
+    }
+
+    /** @return list<string> nomi dei preset di animazione */
+    public static function presets(): array
+    {
+        return array_keys(self::PRESETS);
     }
 
     /**
@@ -115,19 +137,38 @@ final class Motion
             : null;
     }
 
-    /** @return list<string> */
+    /** Nome del @keyframes del sito di una dichiarazione "animation:nc-ks-<nome> ...", altrimenti null. */
+    public static function siteKeyframeOf(string $declaration): ?string
+    {
+        return preg_match('/^animation:' . self::SITE_PREFIX . '([a-z][a-z0-9-]*) /', $declaration, $m) === 1
+            ? $m[1]
+            : null;
+    }
+
+    /**
+     * Preset (nc-k-<nome> o <nome>), @keyframes del sito (nc-ks-<nome>) o none.
+     * @return list<string>
+     */
     private static function animation(string|int|float $value): array
     {
         if ($value === 'none') {
             return ['animation:none'];
         }
-        if (!is_string($value) || !isset(self::PRESETS[$value])) {
+        if (!is_string($value)) {
+            return [];
+        }
+        if (preg_match(self::SITE_NAME, $value) === 1) {
+            return ['animation:' . $value . ' ' . self::SITE_SHORTHAND];
+        }
+
+        $name = str_starts_with($value, self::KEYFRAME_PREFIX) ? substr($value, strlen(self::KEYFRAME_PREFIX)) : $value;
+        if (!isset(self::PRESETS[$name])) {
             return [];
         }
 
-        $preset = self::PRESETS[$value];
+        $preset = self::PRESETS[$name];
 
-        return array_merge(['animation:' . self::KEYFRAME_PREFIX . $value . ' ' . $preset[0]], $preset[2]);
+        return array_merge(['animation:' . self::KEYFRAME_PREFIX . $name . ' ' . $preset[0]], $preset[2]);
     }
 
     /** @return list<string> */

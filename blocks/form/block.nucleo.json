@@ -25,5 +25,6 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Integrations\\Forms\\FormRenderer"
+  "renderer": "Nucleo\\Integrations\\Forms\\FormRenderer",
+  "anatomy": {}
 }

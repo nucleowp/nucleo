@@ -29,6 +29,9 @@ final class AssetRuntime
     private const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'scroll'];
     /** Duplicato di CssPreview::PARAM: senza parametro la classe CssPreview non si carica. */
     private const PREVIEW_PARAM = 'nucleo_css';
+
+    /** Handle del foglio di stile del sito; il nome del file cambia con il contenuto. */
+    public const SITE_HANDLE = 'nucleo-site';
     /** Con il critical attivo il CSS di un documento va inline fino a questa misura (50 KB); oltre resta un <link>. */
     private const DOCUMENT_INLINE_MAX = 51200;
 
@@ -238,6 +241,11 @@ final class AssetRuntime
     {
         self::$loaderUrls = [];
         self::$documentAnchor = null;
+        // Foglio del sito in coda a ogni altro stile, prima di regole, riduzione e CSS critico: vince sul CSS dei blocchi.
+        $siteSheet = Frontend::siteSheet();
+        if ($siteSheet !== null) {
+            wp_enqueue_style(self::SITE_HANDLE, $siteSheet, [], null);
+        }
         // Sul frontend normale la classe CssPreview non si carica: il parametro c'è solo nelle anteprime.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- solo presenza del parametro; CssPreview::mode() verifica manage_options.
         $mode = isset($_GET[self::PREVIEW_PARAM]) ? CssPreview::mode() : null;
@@ -537,7 +545,10 @@ final class AssetRuntime
     {
 
         // CriticalCss si carica solo se esiste un critical salvato: un file in meno sulle richieste comuni.
-        return self::store()->get('critical') === null ? null : CriticalCss::get($template);
+        // Chiave per modalità dei layer, come CriticalCss::key().
+        $key = Frontend::cssLayers() ? 'critical' : 'critical-flat';
+
+        return self::store()->get($key) === null ? null : CriticalCss::get($template);
     }
 
     /**

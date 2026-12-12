@@ -3,7 +3,7 @@
   "version": 1,
   "title": "Collection count",
   "category": "dynamic",
-  "description": "Number of results of a nc/collection. Only inside nc/collection. The text takes {count}, {search} and {remaining}.",
+  "description": "Number of results of a nc/collection. Inside nc/collection it may sit in any container; outside it needs settings.target. The text takes {count}, {search} and {remaining}.",
   "aiHints": "Optional. content.text is the text with {count} or %d, for example \"{count} events\"; {search} is the search term of the collection (empty without a search), {remaining} the results not shown on this page (total minus shown, at least 0). \"{count} event|{count} events\" picks the singular for 1; a text without placeholder gets the number in front. Only two forms; \\\\| is a literal |, %% a literal %. content.one is the text for exactly one result; content.zero the text for no results (settings.hideZero hides the count then).Without content.text the label resultsLabel of nc/collection applies. content.text is fixed text: a bind on content.text is not supported.",
   "content": {
     "text": { "type": "string", "translatable": true },
@@ -12,18 +12,20 @@
   },
   "settings": {
     "hideZero": { "type": "boolean", "default": false, "description": "Without results the count is not shown." },
-    "display": { "type": "string", "enum": ["visible", "screen-reader", "none"], "default": "visible", "description": "visible: shown in the bar. screen-reader: only for screen readers. none: not printed, also when the collection has filters (the bar shows a count by default)." }
+    "display": { "type": "string", "enum": ["visible", "screen-reader", "none"], "default": "visible", "description": "visible: shown in the bar. screen-reader: only for screen readers. none: not printed, also when the collection has filters (the bar shows a count by default)." },
+    "target": { "type": "string", "pattern": "^[a-z0-9]{1,12}$", "description": "Id of the nc/collection when the part is outside it; empty inside it." }
   },
   "supports": {
     "style": ["typography", "color", "spacing"]
   },
   "children": false,
-  "parents": ["nc/collection"],
+  "parents": null,
   "assets": {
     "style": null,
     "script": null
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\CollectionPartRenderer",
+  "anatomy": {}
 }

@@ -11,7 +11,7 @@
   },
   "settings": {
     "postType": { "type": "string", "default": "post" },
-    "perPage": { "type": "integer", "minimum": 1, "maximum": 24, "default": 6 },
+    "perPage": { "type": "integer", "minimum": 1, "maximum": 100, "x-policy": "query.perPage", "default": 6 },
     "taxonomy": { "type": "string", "default": "" },
     "term": { "type": "string", "default": "" },
     "relatedTo": { "type": "string", "default": "" },
@@ -76,5 +76,18 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\QueryRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\QueryRenderer",
+  "anatomy": {
+    "item": { "selector": " .nc-query__item", "element": "article|div" },
+    "groups": { "selector": " .nc-query__groups", "element": "div" },
+    "group": { "selector": " .nc-query__group", "element": "section" },
+    "groupTitle": { "selector": " .nc-query__group-title", "element": "h2|h3|h4|h5|h6" },
+    "groupCount": { "selector": " .nc-query__group-count", "element": "span" },
+    "empty": { "selector": " .nc-query__empty", "element": "div" }
+  },
+  "messages": {
+    "empty": { "alias": "settings.empty", "default": "No content", "placeholders": {}, "where": "Text shown when there are no posts. Ignored when the node has a nc/collection-empty child." },
+    "groupCount": { "alias": "groupCountLabel", "default": "1 result|%d results", "placeholders": { "count": "number" }, "legacy": "count", "where": "Text of the number of results in a group. {count} is the number of results; the part before the | is used for one result." },
+    "groupMissing": { "alias": "groupMissingLabel", "default": "Other", "placeholders": {}, "where": "Label of the group of results that have no value." }
+  }
 }

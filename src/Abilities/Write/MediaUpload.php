@@ -24,7 +24,7 @@ final class MediaUpload implements AbilityDefinition
     {
         return [
             'label' => __('Upload image', 'nucleo'),
-            'description' => 'Uploads an image or a document sent as base64 to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the file extension, checked against the content), up to the upload limit of the site (at least 10 MB, at most 64 MB). An identical file already in the library is returned without uploading it again.',
+            'description' => 'Uploads an image or a document sent as base64 to the media library, with alt text for images. Accepts jpeg, png, webp, gif and avif images, and pdf, doc, docx, xls, xlsx, ppt, pptx, odt, ods, odp, rtf, csv, txt and zip documents (type from the file extension, checked against the content), up to the upload limit of the site (at least 10 MB, at most 64 MB). An identical file already in the library is returned without uploading it again. With dryRun true it runs the same checks without saving: no id or url, file is the planned name.',
             'input_schema' => [
                 'type' => 'object',
                 'required' => ['file', 'data'],
@@ -33,6 +33,7 @@ final class MediaUpload implements AbilityDefinition
                     'data' => ['type' => 'string', 'minLength' => 1, 'description' => 'File content encoded in base64.'],
                     'alt' => ['type' => 'string', 'description' => 'Alternative text. Empty string for decorative images.'],
                     'title' => ['type' => 'string', 'description' => 'Media title.'],
+                    'dryRun' => ['type' => 'boolean', 'description' => 'true runs the checks of the upload without saving. Default false.'],
                 ],
                 'additionalProperties' => false,
             ],
@@ -69,8 +70,9 @@ final class MediaUpload implements AbilityDefinition
         $data = $input['data'] ?? null;
         $alt = $input['alt'] ?? '';
         $title = $input['title'] ?? null;
-        if (!is_string($file) || $file === '' || !is_string($data) || !is_string($alt) || ($title !== null && !is_string($title))) {
-            return new \WP_Error('invalid_input', __('Fields file, data, alt or title are not valid.', 'nucleo'));
+        $dryRun = $input['dryRun'] ?? false;
+        if (!is_string($file) || $file === '' || !is_string($data) || !is_string($alt) || ($title !== null && !is_string($title)) || !is_bool($dryRun)) {
+            return new \WP_Error('invalid_input', __('Fields file, data, alt, title or dryRun are not valid.', 'nucleo'));
         }
 
         $bytes = base64_decode($data, true);
@@ -104,6 +106,16 @@ final class MediaUpload implements AbilityDefinition
                 'sha1' => $sha1,
                 'existing' => true,
             ];
+        }
+
+        // Dry-run: stessi controlli del salvataggio (ImageSaver::check è la sua prima parte), senza toccare la libreria.
+        if ($dryRun) {
+            $checked = ImageSaver::check($bytes, $stem, $documentExt);
+            if ($checked['ok'] !== true) {
+                return $checked;
+            }
+
+            return ['ok' => true, ...$size, 'file' => $checked['fileName'], 'sha1' => $sha1, 'existing' => false];
         }
 
         $saved = ImageSaver::save($bytes, $stem, $alt, $title, $documentExt);

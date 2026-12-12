@@ -33,5 +33,15 @@
   "semantics": {
     "text": { "from": "content.html" }
   },
-  "renderer": "Nucleo\\Blocks\\Core\\TextRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\TextRenderer",
+  "anatomy": {
+    "link": { "selector": " a", "element": "a" },
+    "h2": { "selector": " h2", "element": "h2" },
+    "h3": { "selector": " h3", "element": "h3" },
+    "h4": { "selector": " h4", "element": "h4" },
+    "paragraph": { "selector": " p", "element": "p" },
+    "list": { "selector": " :is(ul, ol)", "element": "ul|ol" },
+    "item": { "selector": " li", "element": "li" },
+    "strong": { "selector": " strong", "element": "strong" }
+  }
 }

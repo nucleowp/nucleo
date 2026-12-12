@@ -30,5 +30,6 @@
   },
   "semantics": {},
   "renderer": "Nucleo\\Blocks\\Core\\SectionRefRenderer",
-  "migrations": {}
+  "migrations": {},
+  "anatomy": {}
 }

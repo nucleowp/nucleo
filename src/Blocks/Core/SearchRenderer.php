@@ -7,16 +7,24 @@ namespace Nucleo\Blocks\Core;
 defined('ABSPATH') || exit;
 
 use Nucleo\Blocks\DynamicRenderer;
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Messages\BlockMessages;
 
 final class SearchRenderer implements Renderer, DynamicRenderer
 {
+    /** I messages (label, button, clear) vanno nei dati della slot: la compilazione li legge dal documento. */
     public function render(Node $node, RenderContext $ctx): string
     {
-        return $ctx->slot('nc/search', [
+        // Icone dei ruoli button, input e clear: risolte qui alla compilazione, con i nomi di sempre nei dati della slot.
+        $button = IconSlot::resolve('nc/search', $node->settings, 'button');
+        $input = IconSlot::resolve('nc/search', $node->settings, 'input');
+        $clear = IconSlot::resolve('nc/search', $node->settings, 'clear');
+        $data = [
             'class' => trim($ctx->classes($node)),
+            'messages' => BlockMessages::forNode($node),
             // Solo i testi del documento: i predefiniti si traducono a ogni richiesta in renderSlot.
             'label' => self::text($node->content['label'] ?? null, ''),
             'button' => self::text($node->content['buttonLabel'] ?? null, ''),
@@ -24,27 +32,39 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             'clearLabel' => self::text($node->content['clearLabel'] ?? null, ''),
             'hideLabel' => ($node->settings['hideLabel'] ?? false) === true,
             'target' => self::text($node->settings['target'] ?? null, ''),
-            'buttonIcon' => self::text($node->settings['buttonIcon'] ?? null, ''),
-            'buttonIconOnly' => ($node->settings['buttonIconOnly'] ?? false) === true,
-            'inputIcon' => self::text($node->settings['inputIcon'] ?? null, ''),
-            'inputIconPosition' => self::text($node->settings['inputIconPosition'] ?? null, 'inside'),
+            'buttonIcon' => $button['name'],
+            'buttonIconOnly' => $button['only'],
+            'inputIcon' => $input['name'],
+            'inputIconPosition' => $input['position'],
             'clearButton' => ($node->settings['clearButton'] ?? false) === true,
             'navigate' => ($node->settings['navigate'] ?? false) === true,
-            'clearIcon' => self::text($node->settings['clearIcon'] ?? null, 'x'),
-        ], '');
+            // Senza nome (impostazione vuota o icona non data) il pulsante di svuotamento resta con × come prima.
+            'clearIcon' => $clear['name'] !== '' ? $clear['name'] : 'x',
+        ];
+        // La posizione end del pulsante e' nuova: il dato c'e' solo con end, i dati di oggi restano uguali.
+        if ($button['position'] === 'end') {
+            $data['buttonIconPosition'] = 'end';
+        }
+
+        return $ctx->slot('nc/search', $data, '');
     }
 
     public function renderSlot(array $data): string
     {
         $class = is_string($data['class'] ?? null) ? $data['class'] : '';
-        $label = is_string($data['label'] ?? null) && $data['label'] !== '' ? $data['label'] : __('Search', 'nucleo');
+        $messages = is_array($data['messages'] ?? null) ? $data['messages'] : [];
+        $label = BlockMessages::pick($messages, 'label') ?? (is_string($data['label'] ?? null) && $data['label'] !== '' ? $data['label'] : __('Search', 'nucleo'));
         // Senza testo nel documento (o slot compilato prima di buttonLabel) il pulsante usa il testo tradotto.
-        $button = is_string($data['button'] ?? null) && $data['button'] !== '' ? $data['button'] : __('Search', 'nucleo');
+        $button = BlockMessages::pick($messages, 'button') ?? (is_string($data['button'] ?? null) && $data['button'] !== '' ? $data['button'] : __('Search', 'nucleo'));
         $placeholder = is_string($data['placeholder'] ?? null) ? $data['placeholder'] : '';
         $labelClass = ($data['hideLabel'] ?? false) === true ? 'nc-search__label screen-reader-text' : 'nc-search__label';
         $id = wp_unique_id('nc-search-');
-        $buttonIcon = self::iconSpan('nc-search__button-icon', is_string($data['buttonIcon'] ?? null) ? $data['buttonIcon'] : '');
-        $inputIcon = self::iconSpan('nc-search__input-icon', is_string($data['inputIcon'] ?? null) ? $data['inputIcon'] : '');
+        $buttonIcon = IconSlot::span(is_string($data['buttonIcon'] ?? null) ? $data['buttonIcon'] : '', 'nc-search__button-icon');
+        // Posizione end del pulsante: l'icona va dopo il testo. Senza icona non cambia nulla.
+        $buttonEnd = ($data['buttonIconPosition'] ?? '') === 'end' && $buttonIcon !== '';
+        $buttonIconBefore = $buttonEnd ? '' : $buttonIcon;
+        $buttonIconAfter = $buttonEnd ? $buttonIcon : '';
+        $inputIcon = IconSlot::span(is_string($data['inputIcon'] ?? null) ? $data['inputIcon'] : '', 'nc-search__input-icon');
         // Con inputIconPosition outside l'icona sta prima del controllo, nella riga del form; senza icona non cambia nulla.
         $outside = ($data['inputIconPosition'] ?? '') === 'outside' && $inputIcon !== '';
         $iconBefore = $outside ? $inputIcon : '';
@@ -82,7 +102,7 @@ final class SearchRenderer implements Renderer, DynamicRenderer
         $clearButton = ($data['clearButton'] ?? false) === true;
         $clear = '';
         if ($clearButton) {
-            $clearLabel = is_string($data['clearLabel'] ?? null) && $data['clearLabel'] !== '' ? $data['clearLabel'] : __('Clear search', 'nucleo');
+            $clearLabel = BlockMessages::pick($messages, 'clear') ?? (is_string($data['clearLabel'] ?? null) && $data['clearLabel'] !== '' ? $data['clearLabel'] : __('Clear search', 'nucleo'));
             $clearIcon = is_string($data['clearIcon'] ?? null) ? $data['clearIcon'] : 'x';
             $clearSvg = $clearIcon !== '' ? IconRenderer::svg($clearIcon) : '';
             $clear = '<button class="nc-search__clear" type="button" aria-label="' . esc_attr($clearLabel) . '" hidden>'
@@ -99,17 +119,9 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             . '<label class="' . $labelClass . '" for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'
             . $iconBefore
             . $field
-            . '<button class="nc-search__button" type="submit">' . $buttonIcon . $buttonText . '</button>'
+            . '<button class="nc-search__button" type="submit">' . $buttonIconBefore . $buttonText . $buttonIconAfter . '</button>'
             . $languageField
             . '</form>';
-    }
-
-    /** Span decorativo con lo svg dell'icona; vuoto se il nome non è un'icona nota. */
-    private static function iconSpan(string $class, string $name): string
-    {
-        $svg = $name !== '' ? IconRenderer::svg($name) : '';
-
-        return $svg !== '' ? '<span class="' . $class . '" aria-hidden="true">' . $svg . '</span>' : '';
     }
 
     private static function text(mixed $value, string $default): string

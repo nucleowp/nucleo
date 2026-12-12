@@ -266,12 +266,16 @@ final class Areas
     private static function enqueue(array $rt): void
     {
         foreach (self::strings($rt['styles'] ?? null) as $url) {
+            $url = Frontend::styleUrl($url);
             wp_enqueue_style(self::handle($url), $url, [], NUCLEO_VERSION);
         }
         foreach (self::strings($rt['eager'] ?? null) as $url) {
             wp_enqueue_script(self::handle($url), $url, [], NUCLEO_VERSION, ['strategy' => 'defer', 'in_footer' => true]);
         }
         Frontend::queueLazy(Frontend::lazyEntries($rt['lazy'] ?? null));
+        if (Frontend::wantsBehaviors($rt)) {
+            \Nucleo\Behaviors\PageAssets::enqueue($rt);
+        }
     }
 
 

@@ -8,7 +8,10 @@ defined('ABSPATH') || exit;
 
 use WP_Error;
 
-/** Lacune segnalate dagli agenti (cosa il design chiede e Nucleo non sa fare), nell'opzione nucleo_gaps. */
+/**
+ * Lacune segnalate dagli agenti (cosa il design chiede e Nucleo non sa fare), nell'opzione nucleo_gaps.
+ * Tipi: limit, bug e pattern. Un pattern è un ripiego riuscito: si conta sul sito e non parte mai verso il team.
+ */
 final class Gaps
 {
     private const OPTION = 'nucleo_gaps';
@@ -42,7 +45,7 @@ final class Gaps
         $block = trim($block);
         $workaround = trim($workaround);
         $page = trim($page);
-        $kind = $kind === 'bug' ? 'bug' : 'limit';
+        $kind = self::kind($kind);
 
         $needLength = mb_strlen($need);
         if ($needLength < 1 || $needLength > self::MAX_NEED) {
@@ -159,7 +162,8 @@ final class Gaps
         $due = [];
         foreach (self::stored() as $gap) {
             if (
-                in_array($gap['sent'], [null, 'failed', 'rate_limited', 'not_activated'], true)
+                $gap['kind'] !== 'pattern'
+                && in_array($gap['sent'], [null, 'failed', 'rate_limited', 'not_activated'], true)
                 && $gap['issue'] === null
                 && $gap['attempts'] < self::MAX_ATTEMPTS
                 && $gap['next'] <= $now
@@ -183,12 +187,12 @@ final class Gaps
 
     /**
      * True se la lacuna non è arrivata al team ed è stata segnalata con una versione precedente: non parte più da sola,
-     * perché può essere già risolta. Si conferma con confirm() o si scarta con discard().
-     * @param array{sent:?string,issue:?string,version:string} $gap
+     * perché può essere già risolta. Si conferma con confirm() o si scarta con discard(). Un pattern non è mai stale: non parte mai.
+     * @param array{kind:string,sent:?string,issue:?string,version:string} $gap
      */
     public static function isStale(array $gap): bool
     {
-        return $gap['issue'] === null && $gap['version'] !== self::version();
+        return $gap['kind'] !== 'pattern' && $gap['issue'] === null && $gap['version'] !== self::version();
     }
 
     /**
@@ -217,7 +221,7 @@ final class Gaps
 
     /**
      * Conferma che le lacune con queste chiavi valgono ancora sulla versione installata: registra la versione e azzera i
-     * tentativi, così partono subito. Quelle che hanno già un'issue restano come sono. Restituisce le lacune confermate.
+     * tentativi, così partono subito. Quelle che hanno già un'issue e i pattern restano come sono. Restituisce le lacune confermate.
      * @param list<string> $keys
      * @return list<array{need:string,block:string,workaround:string,page:string,count:int,first:string,last:string,kind:string,sent:?string,issue:?string,attempts:int,next:int,version:string}>
      */
@@ -226,7 +230,7 @@ final class Gaps
         $gaps = self::stored();
         $confirmed = [];
         foreach ($gaps as $index => $gap) {
-            if ($gap['issue'] !== null || !in_array(self::key($gap), $keys, true)) {
+            if ($gap['issue'] !== null || $gap['kind'] === 'pattern' || !in_array(self::key($gap), $keys, true)) {
                 continue;
             }
             $gap['version'] = self::version();
@@ -282,7 +286,7 @@ final class Gaps
                     'count' => $gap['count'],
                     'first' => $gap['first'],
                     'last' => $gap['last'],
-                    'kind' => ($gap['kind'] ?? 'limit') === 'bug' ? 'bug' : 'limit',
+                    'kind' => self::kind(is_string($gap['kind'] ?? null) ? $gap['kind'] : 'limit'),
                     'sent' => is_string($gap['sent'] ?? null) ? $gap['sent'] : null,
                     'issue' => is_string($gap['issue'] ?? null) ? $gap['issue'] : null,
                     'attempts' => is_int($gap['attempts'] ?? null) ? $gap['attempts'] : 0,
@@ -294,6 +298,12 @@ final class Gaps
         }
 
         return $gaps;
+    }
+
+    /** Tipo ammesso: bug e pattern restano, ogni altro valore vale limit. */
+    private static function kind(string $kind): string
+    {
+        return in_array($kind, ['bug', 'pattern'], true) ? $kind : 'limit';
     }
 
     /** Versione di Nucleo installata, registrata sulla lacuna. */

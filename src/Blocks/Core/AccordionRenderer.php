@@ -6,6 +6,7 @@ namespace Nucleo\Blocks\Core;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
@@ -21,13 +22,26 @@ final class AccordionRenderer implements Renderer, NodeValidator
     public function render(Node $node, RenderContext $ctx): string
     {
         $openFirst = ($node->settings['openFirst'] ?? false) === true;
+        // Icona del summary: plus e chevron (predefinita) restano disegnati dal CSS; un'altra icona con svg è uno span a fine summary.
+        $icon = IconSlot::resolve('nc/accordion', $node->settings, 'summary')['name'];
+        $iconSpan = $icon === '' || $icon === 'plus' || $icon === 'chevron' ? '' : IconSlot::span($icon, 'nc-accordion__icon');
 
         $items = $node->content['items'] ?? [];
         $items = is_array($items) ? $items : [];
         $html = '';
         if ($node->children !== []) {
             // Voci nc/accordion-item: la prima è il primo details, quindi l'apertura va su quello.
-            $html = $ctx->renderChildren($node);
+            if ($iconSpan === '') {
+                $html = $ctx->renderChildren($node);
+            } else {
+                // Icona propria: va nel summary di ogni voce, non in quelli annidati nei pannelli. Ogni voce si rende
+                // da sola, così il primo </summary> del suo HTML è il suo.
+                foreach ($node->children as $child) {
+                    $one = $ctx->renderChildren(new Node($node->id, $node->type, children: [$child]));
+                    $at = $child->type === 'nc/accordion-item' ? strpos($one, '</summary>') : false;
+                    $html .= $at === false ? $one : substr_replace($one, $iconSpan, $at, 0);
+                }
+            }
             if ($openFirst) {
                 $html = preg_replace('/<details(?=[\s>])/', '<details open', $html, 1) ?? $html;
             }
@@ -44,14 +58,14 @@ final class AccordionRenderer implements Renderer, NodeValidator
                 $index++;
 
                 $html .= '<details class="nc-accordion__item"' . $open . '>'
-                    . '<summary>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</summary>'
+                    . '<summary>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . $iconSpan . '</summary>'
                     . '<div class="nc-accordion__panel">' . $ctx->richText($body) . '</div>'
                     . '</details>';
             }
         }
 
-        // Icona a destra del summary: il CSS la disegna, il marcatore nativo e nascosto.
-        $modifier = ($node->settings['icon'] ?? null) === 'plus' ? ' nc-accordion--plus' : '';
+        // Icona a destra del summary: il CSS la disegna, il marcatore nativo e nascosto; con un'icona propria il marcatore si nasconde.
+        $modifier = $icon === 'plus' ? ' nc-accordion--plus' : ($iconSpan !== '' ? ' nc-accordion--icon' : '');
         $below = $node->settings['collapseBelow'] ?? null;
         $collapse = is_string($below) && in_array($below, self::COLLAPSE, true)
             ? ' nc-accordion--collapse-' . $below

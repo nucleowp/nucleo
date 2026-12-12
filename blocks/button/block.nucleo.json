@@ -28,5 +28,6 @@
   "semantics": {
     "link": { "hrefFrom": "settings.href", "textFrom": "content.text" }
   },
-  "renderer": "Nucleo\\Blocks\\Core\\ButtonRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\ButtonRenderer",
+  "anatomy": {}
 }

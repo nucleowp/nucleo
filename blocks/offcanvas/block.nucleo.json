@@ -4,7 +4,7 @@
   "title": "Off-canvas",
   "category": "navigation",
   "description": "Trigger button that opens a side panel holding child blocks. The panel is a modal dialog.",
-  "aiHints": "settings.label is the trigger text and is required; an empty label outputs nothing. settings.side is left, right or bottom (bottom sheet), default left. settings.width is a CSS length such as 20rem, 320px or 80vw, default 20rem; settings.height is the bottom sheet height such as 85vh, default 85vh. settings.handle (true or false, default false) shows a grab bar at the top of a bottom sheet (side bottom only); style it with style.parts.handle. settings.triggerIcon adds an nc/icon to the trigger, before or after the label (settings.triggerIconPosition); style the icon with style.parts.triggerIcon (for example a round accent background). settings.closeButton shows a close button in the panel corner (settings.closeIcon names the nc/icon, settings.closeLabel is its accessible name); style it with style.parts.close and the backdrop with style.parts.backdrop. settings.sideFrom {breakpoint, side} turns the panel back into a side panel from that breakpoint on, for a bottom sheet on small screens. Child blocks go inside the panel. The panel is hidden until the trigger is pressed.",
+  "aiHints": "settings.label is the trigger text and is required; an empty label outputs nothing. settings.side is left, right or bottom (bottom sheet), default left. settings.width is a CSS length such as 20rem, 320px or 80vw, default 20rem; settings.height is the bottom sheet height such as 85vh, default 85vh. settings.handle (true or false, default false) shows a grab bar at the top of a bottom sheet (side bottom only); style it with style.parts.handle. settings.triggerIcon adds an nc/icon to the trigger, before or after the label (settings.triggerIconPosition); style the icon with style.parts.triggerIcon (for example a round accent background). settings.closeButton shows a close button in the panel corner (settings.closeIcon names the nc/icon, settings.closeLabel is its accessible name); style it with style.parts.close and the backdrop with style.parts.backdrop. settings.sideFrom {breakpoint, side} turns the panel back into a side panel from that breakpoint on, for a bottom sheet on small screens. Child blocks go inside the panel. The panel is hidden until the trigger is pressed. settings.inlineFrom (md, lg or xl) keeps the panel in the page flow from that breakpoint up and hides the trigger: a sidebar on desktop that is a panel on phones, for example the filters of a composed nc/collection.",
   "content": {},
   "settings": {
     "label": { "type": "string", "translatable": true, "required": true },
@@ -21,20 +21,21 @@
       },
       "description": "Da questo punto di interruzione il pannello torna laterale sul lato indicato. Solo con side bottom."
     },
+    "inlineFrom": { "type": "string", "enum": ["md", "lg", "xl"], "description": "Da questo punto di interruzione in su il pannello resta al suo posto nella pagina, senza pulsante, fondo né chiusura: per esempio una barra laterale di filtri che è un pannello solo sul telefono." },
     "closeButton": { "type": "boolean", "default": false, "description": "Mostra un pulsante di chiusura nell'angolo del pannello." },
     "closeLabel": { "type": "string", "translatable": true, "description": "Nome accessibile del pulsante di chiusura. Vuoto: Close." },
     "closeIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
       "default": "close",
-      "description": "Nome dell'icona (nc/icon) del pulsante di chiusura."
+      "description": "Nome dell'icona (nc/icon) del pulsante di chiusura. Preset of settings.icons.close.name."
     },
     "triggerIcon": {
       "type": "string",
       "pattern": "^[a-z0-9-]{1,40}$",
-      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante accanto all'etichetta. Vuoto nessuna icona."
+      "description": "Nome di un'icona (nc/icon) mostrata nel pulsante accanto all'etichetta. Vuoto nessuna icona. Preset of settings.icons.trigger.name."
     },
-    "triggerIconPosition": { "type": "string", "enum": ["before", "after"], "default": "before" }
+    "triggerIconPosition": { "type": "string", "enum": ["before", "after"], "default": "before", "description": "Preset of settings.icons.trigger.position." }
   },
   "supports": {
     "style": ["color", "spacing", "border", "motion", "overlay"],
@@ -60,5 +61,30 @@
   },
   "semantics": {},
   "migrations": {},
-  "renderer": "Nucleo\\Blocks\\Core\\OffcanvasRenderer"
+  "renderer": "Nucleo\\Blocks\\Core\\OffcanvasRenderer",
+  "anatomy": {
+    "trigger": { "selector": " .nc-offcanvas__trigger", "element": "button", "states": ["expanded", "hover", "focus-visible"], "icon": { "positions": ["start", "end"], "only": true, "default": { "position": "start" }, "preset": { "name": "triggerIcon", "position": "triggerIconPosition" } } },
+    "triggerIcon": { "selector": " .nc-offcanvas__trigger-icon", "element": "span" },
+    "backdrop": { "selector": " .nc-offcanvas__backdrop", "element": "div", "states": ["opened"] },
+    "panel": { "selector": " .nc-offcanvas__panel", "element": "div", "states": ["opened"] },
+    "handle": { "selector": " .nc-offcanvas__handle", "element": "div" },
+    "close": { "selector": " .nc-offcanvas__close", "element": "button", "states": ["hover", "focus-visible"], "icon": { "positions": [], "default": { "name": "close" }, "preset": { "name": "closeIcon" } } },
+    "closeIcon": { "selector": " .nc-offcanvas__close-icon", "element": "span" }
+  },
+  "events": [
+    { "name": "nc-offcanvas:ready", "when": "Once per off-canvas, after the script has set up the trigger, panel and API", "detail": {}, "cancelable": false },
+    { "name": "nc-offcanvas:beforeopen", "when": "Before the panel opens; preventDefault keeps it closed", "detail": {}, "cancelable": true },
+    { "name": "nc-offcanvas:open", "when": "After the panel has opened", "detail": {}, "cancelable": false },
+    { "name": "nc-offcanvas:beforeclose", "when": "Before the panel closes; preventDefault keeps it open", "detail": {}, "cancelable": true },
+    { "name": "nc-offcanvas:close", "when": "After the panel has closed", "detail": {}, "cancelable": false }
+  ],
+  "api": [
+    { "method": "open", "args": [], "returns": "boolean", "effect": "Opens the panel and focuses its first focusable element, or the panel; false if already open or beforeopen was prevented" },
+    { "method": "close", "args": [], "returns": "boolean", "effect": "Closes the panel and returns focus to the trigger; false if already closed or beforeclose was prevented" },
+    { "method": "toggle", "args": [], "returns": "boolean", "effect": "Opens the panel if closed, closes it if open; same result as open() or close()" },
+    { "method": "isOpen", "args": [], "returns": "boolean", "effect": "True if the panel is open" }
+  ],
+  "messages": {
+    "close": { "default": "Close", "placeholders": {}, "where": "Accessible name of the close button in the panel.", "alias": "settings.closeLabel" }
+  }
 }

@@ -1,0 +1,31 @@
+{
+  "name": "nc/form-step",
+  "version": 1,
+  "title": "Form step",
+  "category": "dynamic",
+  "description": "One step of a multi-step nc/native-form: the fieldset with the title and the text of settings.steps[step], and the children in it. Inside nc/native-form at any depth.",
+  "aiHints": "With settings.steps every step index goes in exactly one nc/form-step, and every nc/form-field goes in the nc/form-step of its field step. Without settings.steps use at most one nc/form-step with step 0: a fieldset without legend. nc/form-actions stays outside the steps.",
+  "content": {},
+  "settings": {
+    "step": {
+      "type": "integer",
+      "minimum": 0,
+      "default": 0,
+      "description": "Index of the step in settings.steps of the form, from 0."
+    }
+  },
+  "supports": {},
+  "children": true,
+  "ancestor": [
+    "nc/native-form"
+  ],
+  "assets": {
+    "style": null,
+    "script": null
+  },
+  "semantics": {},
+  "migrations": {},
+  "renderer": "Nucleo\\Blocks\\Core\\FormPieceRenderer",
+  "anatomy": {},
+  "messages": {}
+}
