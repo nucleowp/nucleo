@@ -25,6 +25,15 @@ final class Frontend
     private const LOADER_HANDLE = 'nucleo-loader';
     private const LAZY_STRATEGIES = ['visible', 'interaction', 'idle'];
 
+    /**
+     * hidden vince su ogni display dato dal documento (parts, roles, custom, display del nodo) negli elementi Nucleo.
+     * Il documento non può scrivere !important, quindi questa regola vince sempre; le eccezioni volute dei blocchi
+     * (pannello offcanvas in linea) sono !important in @layer nc-base o più specifiche, e restano. until-found è escluso:
+     * il browser lo nasconde con content-visibility per lasciarlo trovabile.
+     */
+    public const HIDDEN_RULE = ':where([class^="nc-"],[class*=" nc-"])[hidden]:not([hidden="until-found" i]),'
+        . ':where([class^="nc-"],[class*=" nc-"]) [hidden]:not([hidden="until-found" i]){display:none!important}';
+
     /** Post Nucleo della richiesta corrente e relativi slot (vuoti per gli altri post). */
     private static int $postId = 0;
 
@@ -209,12 +218,13 @@ final class Frontend
     private static function enqueueTokens(array $tokens): void
     {
         $css = $tokens['css'] ?? null;
-        if (!is_string($css) || $css === '' || wp_style_is(self::TOKENS_HANDLE, 'registered')) {
+        if (wp_style_is(self::TOKENS_HANDLE, 'registered')) {
             return;
         }
         wp_register_style(self::TOKENS_HANDLE, false, [], NUCLEO_VERSION);
         wp_enqueue_style(self::TOKENS_HANDLE);
-        wp_add_inline_style(self::TOKENS_HANDLE, $css);
+        // La regola di hidden viaggia con i token: c'è su ogni pagina che Nucleo rende, anche senza token pubblicati.
+        wp_add_inline_style(self::TOKENS_HANDLE, (is_string($css) ? $css : '') . self::HIDDEN_RULE);
     }
 
     /**

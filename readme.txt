@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.1
+Stable tag: 0.7.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,10 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.2 =
+
+* Fixed: An element with the `hidden` attribute stays hidden even when the document gives it a `display` (through `parts`, `roles`, `style.custom` or the node style). Before, for example, a `nc/native-form` `submit` or `next` button with `display: inline-flex` stayed visible in steps where the form hides it. This applies to every block; `hidden="until-found"` stays searchable.
 
 = 0.7.1 =
 
