@@ -71,10 +71,10 @@ final class BindSlot implements DynamicRenderer
         return strtr($html, array_combine($tokens, $values));
     }
 
-    /** Valore senza marcatori di slot: l'apertura del commento diventa testo. */
+    /** Valore senza marcatori di slot né shortcode: l'apertura del commento e le parentesi quadre diventano testo. */
     private static function inert(string $value): string
     {
-        return str_contains($value, '<!--') ? str_replace(['<!--nc:s', '<!--/nc:s'], ['&lt;!--nc:s', '&lt;!--/nc:s'], $value) : $value;
+        return str_replace(['<!--nc:s', '<!--/nc:s', '[', ']'], ['&lt;!--nc:s', '&lt;!--/nc:s', '&#91;', '&#93;'], $value);
     }
 
     /**

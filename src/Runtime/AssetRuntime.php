@@ -518,8 +518,11 @@ final class AssetRuntime
             return false;
         }
         // Il compilatore non scrive url() nel CSS dei documenti: niente percorsi relativi da correggere.
-        // "</style" chiuderebbe il tag inline.
-        $css = (string) preg_replace('#</style#i', '', $css);
+        // CSS con "</style" o "<!--" non si stampa inline: il foglio resta un <link>.
+        $css = CriticalCss::safe($css);
+        if ($css === null) {
+            return false;
+        }
         $after = $styles->get_data($handle, 'after');
 
         $keep = 'nucleo-inline-' . $handle;

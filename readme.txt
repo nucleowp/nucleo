@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.0
+Stable tag: 0.7.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,17 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.1 =
+
+* Security: The SEO title of a page is escaped in `<title>`, and a value bound to the request does not become a shortcode.
+* Security: On a password-protected post, model fields and the content block show the password form until the visitor enters it.
+* Security: `content-get` requires the edit permission on the single post.
+* Security: The `viewAs` preview shows sections with the permissions of the user who asks for it, and collection cards do not read values that change for each visitor (user email, logout link, `param()`).
+* Security: Critical CSS containing `</style` or `<!--` is rejected, and a stylesheet with an invalid `media` attribute stays out of the critical CSS.
+* Security: WooCommerce blocks use links and scripts from their own attributes only when they point to the site itself.
+* Security: OAuth tokens stop working when the user changes their password, and a refresh chain lasts at most 90 days. Existing connections keep working after the update.
+* Fixed: Deleting a `nc/native-form` submission also deletes the files uploaded with the form.
 
 = 0.7.0 =
 

@@ -33,6 +33,9 @@ final class BindingResolver
         if (!self::metaReadable($source, $field, $postId)) {
             return null;
         }
+        if (self::hiddenWhenLocked($source, $field) && self::locked($postId)) {
+            return null;
+        }
 
         return match ($source) {
             'post' => self::post($field, $postId),
@@ -67,6 +70,24 @@ final class BindingResolver
         }
 
         return current_user_can('edit_post', $postId);
+    }
+
+    /** Post con password non sbloccata per il visitatore: il suo modello e il suo contenuto non si leggono. */
+    private static function locked(int $postId): bool
+    {
+        $post = get_post($postId);
+
+        return $post instanceof WP_Post && post_password_required($post);
+    }
+
+    /** Su un post protetto restano id, titolo, url, data e immagine; il resto (modello, meta, testo) no. */
+    private static function hiddenWhenLocked(string $source, string $field): bool
+    {
+        if (in_array($source, ['nucleo', 'acf', 'metabox', 'jetengine', 'woo'], true)) {
+            return true;
+        }
+
+        return $source === 'post' && (in_array($field, ['content', 'excerpt'], true) || str_starts_with($field, 'meta:'));
     }
 
     private static function post(string $field, int $postId): ?string
@@ -415,6 +436,9 @@ final class BindingResolver
      */
     private static function locate(int $postId, string $field): ?array
     {
+        if (self::locked($postId)) {
+            return null;
+        }
         $postType = get_post_type($postId);
         if ($postType === false) {
             return null;
@@ -451,6 +475,9 @@ final class BindingResolver
      */
     public static function rows(int $postId, string $field): ?array
     {
+        if (self::locked($postId)) {
+            return [];
+        }
         $postType = get_post_type($postId);
         if ($postType === false) {
             return null;
@@ -563,6 +590,9 @@ final class BindingResolver
      */
     public static function stored(int $postId, string $field): array
     {
+        if (self::locked($postId)) {
+            return [];
+        }
         $found = self::locate($postId, $field);
         if ($found === null && !str_contains($field, '.')) {
             // Booleano mai salvato: vale falso (''), come nei filtri where.
@@ -592,6 +622,9 @@ final class BindingResolver
      */
     public static function rowCount(int $postId, string $field): ?int
     {
+        if (self::locked($postId)) {
+            return 0;
+        }
         $found = self::locate($postId, $field);
         if ($found === null || $found[0]['type'] !== 'repeater' || $found[2] !== []) {
             return null;

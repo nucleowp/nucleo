@@ -130,7 +130,7 @@ final class ContentReader
 
     /**
      * Primo elemento con questo slug (qualunque stato tranne il cestino). Null se il tipo non è ammesso,
-     * se non c'è, o se lo slug è ambiguo nel tipo.
+     * se non c'è, se lo slug è ambiguo nel tipo o se l'utente non può modificarlo.
      *
      * @return array<string,mixed>|null
      */
@@ -151,7 +151,7 @@ final class ContentReader
         ]);
         $post = $ids === [] ? null : get_post((int) $ids[0]);
 
-        return $post instanceof WP_Post ? self::item($post) : null;
+        return $post instanceof WP_Post && current_user_can('edit_post', $post->ID) ? self::item($post) : null;
     }
 
     /**

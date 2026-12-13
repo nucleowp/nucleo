@@ -25,6 +25,7 @@ use Nucleo\Seo\StructuredData;
 use Nucleo\Sections\ErrorMapper;
 use Nucleo\Sections\Expansion;
 use Nucleo\Sections\SectionExpander;
+use Nucleo\Runtime\Viewer;
 use Nucleo\Services;
 use Nucleo\Site\SymbolicRefs;
 use Nucleo\Quality\Severity;
@@ -1027,27 +1028,33 @@ final class DocumentService
      * Utenti i cui permessi limitano l'espansione di sezioni e riferimenti: l'autore del post, più chi salva
      * se il salvataggio è interattivo. Un rebuild da cron o la pubblicazione di un editor non aggiungono
      * contenuti che l'autore non può vedere. [0]: nessun autore né utente (WP-CLI), si espande tutto.
+     * In una vista simulata [0] non vale: l'utente 0 è ospite, quindi [PHP_INT_MAX], un utente che non esiste.
      * @return list<int>
      */
     private static function expansionUsers(int $postId): array
     {
+        $simulated = Viewer::simulated();
         $users = [];
         $author = $postId > 0 ? (int) get_post_field('post_author', $postId) : 0;
         if ($author > 0) {
             $users[] = $author;
         }
-        $current = get_current_user_id();
+        $current = $simulated ? Viewer::requesterId() : get_current_user_id();
         if ($current > 0 && !self::$recompiling) {
             $users[] = $current;
         }
 
-        return $users === [] ? [0] : array_values(array_unique($users));
+        if ($users === []) {
+            return $simulated ? [PHP_INT_MAX] : [0];
+        }
+
+        return array_values(array_unique($users));
     }
 
     /** @return list<int> utenti della compilazione corrente; fuori da expand(), l'utente corrente */
     private function users(): array
     {
-        return $this->expansionUsers !== [] ? $this->expansionUsers : [get_current_user_id()];
+        return $this->expansionUsers !== [] ? $this->expansionUsers : self::expansionUsers(0);
     }
 
     /** @param array<string,mixed> $doc */

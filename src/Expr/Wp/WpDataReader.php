@@ -96,6 +96,10 @@ final class WpDataReader implements DataReader
 
     public function param(string $name): ?string
     {
+        // Dentro una card l'URL della pagina non è dell'elemento: nessun parametro.
+        if ($this->ctx->item !== null) {
+            return null;
+        }
         $value = self::queryParam($name);
         // #293: un vecchio link (?p_q=) vale per param('q') come per le collection che hanno p_q fra gli urlAliases.
         foreach ($value === null ? CollectionIndex::aliasesOf($name) : [] as $alias) {
@@ -462,7 +466,9 @@ final class WpDataReader implements DataReader
             };
         }
         $user = get_userdata($id);
-        if (!$user instanceof \WP_User || $this->schemas->userSchema($id === Viewer::id())->field($name) === null) {
+        // Dentro una card vale solo lo schema pubblico, anche per l'utente che guarda.
+        $self = $this->ctx->item === null && $id === Viewer::id();
+        if (!$user instanceof \WP_User || $this->schemas->userSchema($self)->field($name) === null) {
             return null;
         }
         if (str_starts_with($name, 'meta:')) {
@@ -532,7 +538,7 @@ final class WpDataReader implements DataReader
             'description' => get_bloginfo('description'),
             'url' => home_url('/'),
             'login_url' => $this->stringOrNull(\Nucleo\Users\UserPages::url('login') ?? wp_login_url()),
-            'logout_url' => $this->logoutUrl(),
+            'logout_url' => $this->ctx->item === null ? $this->logoutUrl() : null,
             // Con la registrazione chiusa il link non esiste: null, non un URL di registrazione inutile.
             'register_url' => get_option('users_can_register') ? $this->stringOrNull(wp_registration_url()) : null,
             'lost_password_url' => $this->stringOrNull(\Nucleo\Users\UserPages::url('lostPassword') ?? wp_lostpassword_url()),

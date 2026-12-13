@@ -35,7 +35,8 @@ final class HeadMeta
     {
         $seoTitle = self::text(self::$seo['title'] ?? null);
 
-        return $seoTitle !== '' ? $seoTitle : $title;
+        // Il filtro salta l'escape di core: il title si ripulisce dai tag e si escapa qui.
+        return $seoTitle !== '' ? esc_html(wp_strip_all_tags($seoTitle)) : $title;
     }
 
     /** Tag SEO nel head della pagina singola. */

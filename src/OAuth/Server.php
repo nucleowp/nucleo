@@ -16,12 +16,13 @@ defined('ABSPATH') || exit;
 final class Server
 {
     private const DB_OPTION = 'nucleo_oauth_db';
-    private const DB_VERSION = '2';
+    private const DB_VERSION = '3';
     private const DCR_OPTION = 'nucleo_oauth_dcr';
     private const DOMAINS_OPTION = 'nucleo_oauth_domains';
     private const CODE_TTL = 60;
     private const ACCESS_TTL = 3600;
     private const REFRESH_TTL = 2592000;
+    private const CHAIN_TTL = 7776000;
     private const TOUCH_INTERVAL = 300;
     private const CLIENT_KINDS = ['pre', 'cimd', 'dcr'];
     private const REVOKED_CONSUMED = 1;
@@ -44,6 +45,7 @@ final class Server
     {
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         global $wpdb;
+        $previous = (string) get_option(self::DB_OPTION, '');
         $charset = $wpdb->get_charset_collate();
         $clients = self::table('clients');
         $tokens = self::table('tokens');
@@ -75,12 +77,40 @@ final class Server
             expires bigint(20) unsigned NOT NULL DEFAULT 0,
             revoked tinyint(1) unsigned NOT NULL DEFAULT 0,
             created bigint(20) unsigned NOT NULL DEFAULT 0,
+            cred char(64) NOT NULL DEFAULT '',
+            chain_exp datetime NULL,
             PRIMARY KEY  (id),
             UNIQUE KEY token_hash (token_hash),
             KEY chain_id (chain_id)
         ) $charset;");
 
+        if ($previous !== self::DB_VERSION) {
+            self::backfillCredentials($tokens);
+        }
+
         update_option(self::DB_OPTION, self::DB_VERSION, false);
+    }
+
+    /**
+     * Aggiornamento dalla versione precedente: i token esistenti ricevono la credenziale attuale dell'utente
+     * e le catene di refresh senza scadenza assoluta ne ricevono una di CHAIN_TTL da ora.
+     */
+    private static function backfillCredentials(string $tokens): void
+    {
+        global $wpdb;
+        $userIds = $wpdb->get_col($wpdb->prepare('SELECT DISTINCT user_id FROM %i WHERE cred = %s', $tokens, ''));
+        foreach ($userIds as $userId) {
+            $cred = self::credOf((int) $userId);
+            if ($cred !== '') {
+                $wpdb->update($tokens, ['cred' => $cred], ['user_id' => (int) $userId, 'cred' => ''], ['%s'], ['%d', '%s']);
+            }
+        }
+        $wpdb->query($wpdb->prepare(
+            'UPDATE %i SET chain_exp = %s WHERE kind = %s AND chain_exp IS NULL',
+            $tokens,
+            gmdate('Y-m-d H:i:s', time() + self::CHAIN_TTL),
+            'refresh'
+        ));
     }
 
     /** La registrazione dinamica (RFC 7591) è disattivata di default. */
@@ -443,6 +473,7 @@ final class Server
             $resource,
             '',
             time() + self::CODE_TTL,
+            null,
             $challenge,
             $redirectUri
         );
@@ -492,7 +523,7 @@ final class Server
             return self::error('invalid_grant', __('Code expired or already used.', 'nucleo'));
         }
 
-        return $this->issue($clientId, (int) $row['user_id'], $scopes, $row['resource'], self::newChainId());
+        return $this->issue($clientId, (int) $row['user_id'], $scopes, $row['resource'], self::newChainId(), time() + self::CHAIN_TTL);
     }
 
     /**
@@ -516,6 +547,11 @@ final class Server
         if ($row === null || $row['client_id'] !== $clientId) {
             return self::error('invalid_grant', __('Invalid refresh token.', 'nucleo'));
         }
+        if (!self::credMatches($row, (int) $row['user_id'])) {
+            $this->revokeChain($row['chain_id'], self::REVOKED_ADMIN);
+
+            return self::error('invalid_grant', __('Access revoked: authorize the client again.', 'nucleo'));
+        }
         if ((int) $row['revoked'] === self::REVOKED_ADMIN) {
             return self::error('invalid_grant', __('Access revoked: authorize the client again.', 'nucleo'));
         }
@@ -526,6 +562,9 @@ final class Server
         }
         if ((int) $row['expires'] < time()) {
             return self::error('invalid_grant', __('Refresh token expired.', 'nucleo'));
+        }
+        if (self::chainExpiry($row) <= time()) {
+            return self::error('invalid_grant', __('Session expired: authorize the client again.', 'nucleo'));
         }
 
         $original = Scopes::parse($row['scopes']);
@@ -545,7 +584,7 @@ final class Server
             return self::error('invalid_grant', __('Refresh token already used: session revoked.', 'nucleo'));
         }
 
-        return $this->issue($clientId, (int) $row['user_id'], $scopes, $row['resource'], $row['chain_id']);
+        return $this->issue($clientId, (int) $row['user_id'], $scopes, $row['resource'], $row['chain_id'], self::chainExpiry($row));
     }
 
     /** Revoca un access o un refresh token (RFC 7009): revoca l'intera catena a cui appartiene. */
@@ -566,8 +605,8 @@ final class Server
     }
 
     /**
-     * Valida un access token: non revocato, non scaduto, per questo MCP server, utente esistente.
-     * Registra last_used del client (al più ogni 5 minuti).
+     * Valida un access token: non revocato, non scaduto, per questo MCP server, utente esistente con la stessa
+     * credenziale (una modifica della password chiude la sessione). Registra last_used del client (al più ogni 5 minuti).
      *
      * @return array{user_id:int,client_id:string,scopes:list<string>}|null
      */
@@ -585,7 +624,7 @@ final class Server
             return null;
         }
         $userId = (int) $row['user_id'];
-        if (get_userdata($userId) === false) {
+        if (get_userdata($userId) === false || !self::credMatches($row, $userId)) {
             return null;
         }
         $this->touchClient($row['client_id'], time());
@@ -597,13 +636,13 @@ final class Server
      * @param list<string> $scopes
      * @return array{access_token:string,token_type:string,expires_in:int,refresh_token:string,scope:string}
      */
-    private function issue(string $clientId, int $userId, array $scopes, string $resource, string $chainId): array
+    private function issue(string $clientId, int $userId, array $scopes, string $resource, string $chainId, int $chainExp): array
     {
         $access = TokenFactory::random('nca_');
         $refresh = TokenFactory::random('ncr_');
         $now = time();
-        $this->insertToken('access', $access, $clientId, $userId, $scopes, $resource, $chainId, $now + self::ACCESS_TTL);
-        $this->insertToken('refresh', $refresh, $clientId, $userId, $scopes, $resource, $chainId, $now + self::REFRESH_TTL);
+        $this->insertToken('access', $access, $clientId, $userId, $scopes, $resource, $chainId, $now + self::ACCESS_TTL, $chainExp);
+        $this->insertToken('refresh', $refresh, $clientId, $userId, $scopes, $resource, $chainId, min($now + self::REFRESH_TTL, $chainExp), $chainExp);
 
         return [
             'access_token' => $access,
@@ -624,11 +663,12 @@ final class Server
         string $resource,
         string $chainId,
         int $expires,
+        ?int $chainExp,
         string $challenge = '',
         string $redirectUri = ''
     ): void {
         global $wpdb;
-        $ok = $wpdb->insert(self::table('tokens'), [
+        $row = [
             'token_hash' => TokenFactory::hash($token),
             'kind' => $kind,
             'client_id' => $clientId,
@@ -641,7 +681,14 @@ final class Server
             'expires' => $expires,
             'revoked' => 0,
             'created' => time(),
-        ], ['%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d']);
+            'cred' => self::credOf($userId),
+        ];
+        $formats = ['%s', '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s'];
+        if ($chainExp !== null) {
+            $row['chain_exp'] = gmdate('Y-m-d H:i:s', $chainExp);
+            $formats[] = '%s';
+        }
+        $ok = $wpdb->insert(self::table('tokens'), $row, $formats);
         if ($ok === false) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
             throw new \RuntimeException(__('Saving the token failed.', 'nucleo'));
@@ -772,6 +819,40 @@ final class Server
     private static function newChainId(): string
     {
         return TokenFactory::random('chn_', 16);
+    }
+
+    /**
+     * Impronta della credenziale dell'utente: cambia con la password e con nucleo_oauth_gen.
+     * Stringa vuota se l'utente non esiste: in quel caso nessun token è valido.
+     */
+    private static function credOf(int $userId): string
+    {
+        $user = get_userdata($userId);
+        if ($user === false) {
+            return '';
+        }
+
+        return hash_hmac('sha256', $user->user_pass . '|' . (int) get_user_meta($userId, 'nucleo_oauth_gen', true), wp_salt('auth'));
+    }
+
+    /** @param array<string,string> $row */
+    private static function credMatches(array $row, int $userId): bool
+    {
+        $cred = self::credOf($userId);
+
+        return $cred !== '' && hash_equals($row['cred'], $cred);
+    }
+
+    /**
+     * Scadenza assoluta della catena come timestamp; 0 (già scaduta) se manca.
+     *
+     * @param array<string,mixed> $row
+     */
+    private static function chainExpiry(array $row): int
+    {
+        $value = $row['chain_exp'] ?? '';
+
+        return $value === '' ? 0 : (int) strtotime($value . ' UTC');
     }
 
     /** @param array<string,mixed> $p */

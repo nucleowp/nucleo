@@ -45,12 +45,13 @@ final class FormFiles
     /** Filtro: true se il file temporaneo arriva da un upload HTTP (default is_uploaded_file). */
     public const UPLOADED_FILTER = 'nucleo/forms/is_uploaded_file';
 
-    /** Cron di pulizia, link degli allegati, download protetto. */
+    /** Cron di pulizia, link degli allegati, download protetto, cancellazione degli allegati con il loro post. */
     public static function register(): void
     {
         add_action(self::CLEANUP_HOOK, [self::class, 'cleanup']);
         add_filter('wp_get_attachment_url', [self::class, 'url'], 10, 2);
         add_action('admin_post_' . self::DOWNLOAD_ACTION, [self::class, 'serve']);
+        add_action('before_delete_post', [self::class, 'deleteChildren']);
     }
 
     /**
@@ -399,6 +400,26 @@ final class FormFiles
         }
 
         return admin_url('admin-post.php?action=' . self::DOWNLOAD_ACTION . '&id=' . $id);
+    }
+
+    /** before_delete_post: cancellazione definitiva di un post, con i suoi allegati dei moduli (qualsiasi stato) e i relativi file. */
+    public static function deleteChildren(int $postId): void
+    {
+        if (get_post_type($postId) === 'attachment') {
+            return;
+        }
+
+        $children = get_posts([
+            'post_type' => 'attachment',
+            'post_parent' => $postId,
+            'post_status' => array_keys(get_post_stati()),
+            'meta_key' => self::META,
+            'numberposts' => -1,
+            'fields' => 'ids',
+        ]);
+        foreach ($children as $id) {
+            wp_delete_attachment((int) $id, true);
+        }
     }
 
     /** admin-post: invia il file a chi può modificare l'allegato e il suo post. */

@@ -24,7 +24,7 @@ final class CriticalCss
     public const MAX_BYTES = 51200;
 
     /**
-     * @throws \InvalidArgumentException se il template è vuoto o il CSS pulito supera 50 KB
+     * @throws \InvalidArgumentException se il template è vuoto, il CSS contiene "</style" o "<!--", o supera 50 KB
      */
     public static function set(string $template, string $css): void
     {
@@ -32,8 +32,11 @@ final class CriticalCss
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
             throw new \InvalidArgumentException(__('The template is required.', 'nucleo'));
         }
-        // "</style" chiuderebbe il tag inline: lo tolgo dal CSS.
-        $clean = (string) preg_replace('#</style#i', '', $css);
+        $clean = self::safe($css);
+        if ($clean === null) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+            throw new \InvalidArgumentException(__('The critical CSS contains markup that cannot be inlined.', 'nucleo'));
+        }
         if (strlen($clean) > self::MAX_BYTES) {
             // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
             throw new \InvalidArgumentException(__('The critical CSS exceeds the 50 KB limit.', 'nucleo'));
@@ -42,6 +45,18 @@ final class CriticalCss
         $map = self::map();
         $map[$template] = $clean;
         Services::store()->put(self::key(), $map);
+    }
+
+    /**
+     * CSS da stampare in un <style> inline, o null se contiene "</style" o "<!--" (fail-closed, nessuna riscrittura).
+     */
+    public static function safe(string $css): ?string
+    {
+        if (stripos($css, '</style') !== false || str_contains($css, '<!--')) {
+            return null;
+        }
+
+        return $css;
     }
 
     public static function get(string $template): ?string

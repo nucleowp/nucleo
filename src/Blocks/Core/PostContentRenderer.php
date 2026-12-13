@@ -31,6 +31,12 @@ final class PostContentRenderer implements Renderer, DynamicRenderer
             return '';
         }
 
+        $class = is_string($data['class'] ?? null) ? $data['class'] : '';
+        if (post_password_required($post)) {
+            // Post protetto: al posto del contenuto il modulo della password, come fa WordPress.
+            return '<div class="' . esc_attr($class) . '">' . get_the_password_form($post) . '</div>';
+        }
+
         self::$rendering = true;
         try {
             // HTML gia' prodotto da WordPress e dai suoi filtri: non si riesegue l'escape.
@@ -39,8 +45,6 @@ final class PostContentRenderer implements Renderer, DynamicRenderer
         } finally {
             self::$rendering = false;
         }
-
-        $class = is_string($data['class'] ?? null) ? $data['class'] : '';
 
         return '<div class="' . esc_attr($class) . '">' . self::headingIds($html) . '</div>';
     }
