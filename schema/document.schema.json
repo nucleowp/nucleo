@@ -267,6 +267,10 @@
           "description": "Con source param: il valore diventa true o false, secondo il confronto con questo valore. Con le altre source (nucleo, post, term, author, site, user, query, woo, acf, metabox, jetengine, item): il valore del campo diventa true o false, secondo il confronto con questo valore.",
           "type": ["string", "number", "boolean"]
         },
+        "empty": {
+          "description": "Solo con source param, sulla chiave visible: il nodo si vede solo quando il parametro è vuoto (testo vuoto, immagine senza src, lista senza voci, booleano falso). Vale anche per un parametro collegato ai dati. Non si combina con equals, map o format.",
+          "const": true
+        },
         "map": {
           "description": "Con source param: mappa il valore (true/false per un booleano, la stringa per un testo) in un altro valore. Con le altre source (nucleo, post, term, author, site, user, query, woo, acf, metabox, jetengine, item): mappa il valore del campo in un altro valore, con la stessa regola.",
           "type": "object",

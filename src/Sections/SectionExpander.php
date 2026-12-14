@@ -135,9 +135,22 @@ final class SectionExpander
                         $this->err($st, $ctx['override'], $path . '/bind/' . $key, __('visible bind not allowed on the root of a section', 'nucleo'));
                         continue;
                     }
+                    // empty: true inverte visible (il nodo si vede quando il parametro è vuoto): solo su visible, senza trasformazioni.
+                    if (
+                        array_key_exists('empty', $bind) && ($key !== 'visible' || $bind['empty'] !== true
+                        || array_key_exists('equals', $bind) || array_key_exists('map', $bind) || array_key_exists('format', $bind))
+                    ) {
+                        $this->err($st, $ctx['override'], $path . '/bind/' . $key, __('empty: true applies only to bind visible, without equals, map or format', 'nucleo'), $key, ['visible'], __('use {"source": "param", "field": "<parameter>", "empty": true} on visible', 'nucleo'));
+                        continue;
+                    }
                     // Parametro collegato ai dati dal nc/section-ref: il bind del nodo diventa quello dinamico.
                     $data = $this->dataBind($key, $bind, $path, $ctx, $st);
                     if ($data === false) {
+                        continue;
+                    }
+                    if (($data['never'] ?? false) === true) {
+                        // empty su un parametro con fallback non vuoto: il valore non è mai vuoto, il nodo si toglie.
+                        $hidden = true;
                         continue;
                     }
                     if ($key === 'visible' && $data !== null) {
@@ -513,6 +526,8 @@ final class SectionExpander
         $at = $path . '/bind/' . $key;
         $sub = $parts[1] ?? null;
         $transformed = array_key_exists('format', $bind) || array_key_exists('equals', $bind) || array_key_exists('map', $bind);
+        // empty: true su visible inverte la condizione (il nodo si vede quando il dato è vuoto).
+        $empty = $key === 'visible' && ($bind['empty'] ?? null) === true;
         // Sotto-campo alt: testo alternativo di un'immagine (post con campo image, o campo nucleo).
         $alt = $key !== 'visible' && $sub === 'alt' && (($data['source'] ?? null) === 'nucleo' || (($data['source'] ?? null) === 'post' && ($data['field'] ?? null) === 'image'));
         $allowed = $key === 'visible' || preg_match('/^(content|settings)\./', $key) === 1;
@@ -535,9 +550,12 @@ final class SectionExpander
             $hasFallback = is_string($fallback) && trim($fallback) !== '';
             if ($key === 'visible') {
                 if ($hasFallback) {
-                    return [];
+                    return $empty ? ['never' => true] : [];
                 }
                 $isBoolean = ($ctx['types'][$parts[0]] ?? null) === 'boolean';
+                if ($empty) {
+                    return ['expr' => $isBoolean ? 'not (' . $data['expr'] . ')' : 'empty(' . $data['expr'] . ')'];
+                }
 
                 return ['expr' => $isBoolean ? $data['expr'] : 'filled(' . $data['expr'] . ')'];
             }
@@ -551,10 +569,10 @@ final class SectionExpander
         if ($key === 'visible') {
             // Booleano: il nodo si vede quando il dato è vero (la sorgente è sempre un singolo campo, vedi dataParams).
             if (($ctx['types'][$parts[0]] ?? null) === 'boolean') {
-                return ['is' => 'equals', 'source' => $data['source'], 'field' => $data['field'], 'value' => true] + self::viaOf($data);
+                return ['is' => $empty ? 'not_equals' : 'equals', 'source' => $data['source'], 'field' => $data['field'], 'value' => true] + self::viaOf($data);
             }
             if (is_string($fallback) && trim($fallback) !== '') {
-                return [];
+                return $empty ? ['never' => true] : [];
             }
             // Un parametro con parts è pieno se almeno una parte ha un valore: il testo unito non è vuoto.
             if (is_array($data['parts'] ?? null)) {
@@ -565,10 +583,10 @@ final class SectionExpander
                     }
                 }
 
-                return ['is' => 'filled', 'parts' => $sources];
+                return ['is' => $empty ? 'empty' : 'filled', 'parts' => $sources];
             }
 
-            return ['is' => 'filled', 'source' => $data['source'], 'field' => $data['field']] + self::viaOf($data);
+            return ['is' => $empty ? 'empty' : 'filled', 'source' => $data['source'], 'field' => $data['field']] + self::viaOf($data);
         }
         if (is_array($data['parts'] ?? null)) {
             // Il parametro del section-ref ha parts: passano le sue parti e il suo separator.
@@ -674,6 +692,15 @@ final class SectionExpander
             foreach (explode('.', $sub) as $segment) {
                 $value = is_array($value) ? ($value[$segment] ?? null) : null;
             }
+        }
+        // empty: true su visible: il nodo resta solo se il valore è vuoto (testo vuoto, immagine senza src,
+        // lista senza voci, booleano falso).
+        if ($key === 'visible' && ($bind['empty'] ?? null) === true) {
+            if (is_array($value) && !array_is_list($value)) {
+                $value = $value['src'] ?? null;
+            }
+
+            return !($value === null || $value === false || $value === [] || (is_string($value) && trim($value) === ''));
         }
         // Lista: visible toglie il nodo se la lista è vuota o assente (un elenco di fatti senza voci, un repeat a vuoto).
         $plainList = $sub === null && ($ctx['types'][$name] ?? null) === 'list'

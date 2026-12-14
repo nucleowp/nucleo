@@ -1946,7 +1946,7 @@ final class SiteImporter
                 if (!$result->ok) {
                     $this->fail(
                         $this->exportPath($dependent),
-                        sprintf(/* translators: 1: section slug, 2: validation message. */ __('uses section %1$s changed by this push: %2$s', 'nucleo'), $slug, (string) ($result->error['message'] ?? '')),
+                        sprintf(/* translators: 1: section slug, 2: validation message. */ __('uses section %1$s changed by this push: %2$s', 'nucleo'), $slug, (string) ($result->error['message'] ?? '')) . self::errorDetail($result->errors),
                         (string) ($result->error['code'] ?? 'error')
                     );
                 }
@@ -1988,6 +1988,33 @@ final class SiteImporter
         }
     }
 
+    /**
+     * Dettaglio dei primi errori di validazione: percorso del nodo, messaggio e correzione, per sapere quale chiave
+     * è sbagliata e perché. Stringa vuota senza errori.
+     *
+     * @param array<mixed> $errors
+     */
+    private static function errorDetail(array $errors): string
+    {
+        $lines = [];
+        foreach (array_slice(array_values($errors), 0, 3) as $error) {
+            if (!is_array($error) || !is_string($error['message'] ?? null)) {
+                continue;
+            }
+            $line = (is_string($error['path'] ?? null) && $error['path'] !== '' ? $error['path'] . ': ' : '') . $error['message'];
+            if (is_string($error['fix'] ?? null) && $error['fix'] !== '') {
+                $line .= ' (' . $error['fix'] . ')';
+            }
+            $lines[] = $line;
+        }
+        if ($lines === []) {
+            return '';
+        }
+        $more = count($errors) - count($lines);
+
+        return ' — ' . implode('; ', $lines) . ($more > 0 ? sprintf(/* translators: %d: number of further errors. */ __('; and %d more', 'nucleo'), $more) : '');
+    }
+
     /** Motivo con cui un documento è rimasto stale (_nucleo_stale o _nucleo_stale_quality), null se è aggiornato. */
     private static function staleReason(int $postId): ?string
     {
@@ -1998,7 +2025,7 @@ final class SiteImporter
             }
             $first = $issues[0] ?? null;
             if (is_array($first) && is_string($first['message'] ?? null)) {
-                return $first['message'];
+                return ltrim(self::errorDetail($issues), ' —');
             }
             if (is_array($first) && is_string($first['rule'] ?? null)) {
                 return $first['rule'];

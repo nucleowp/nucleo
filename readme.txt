@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.5
+Stable tag: 0.7.6
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.6 =
+
+* New: `"empty": true` in the `visible` bind of a section shows the node only when the parameter is empty (blank text, image without `src`, list without items, boolean false), also for a parameter bound to data. Use it for a placeholder, for example a card without an image.
+* Fixed: When a push changes a section and makes a document that uses it invalid, the error now gives the node path, the reason and the fix, instead of just "invalid document".
+* Other: Documentation updates.
 
 = 0.7.5 =
 
