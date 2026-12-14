@@ -50,6 +50,8 @@ final class FormConfig
     private const BUTTON_ICON_POSITIONS = ['start', 'end'];
     /** Stile delle legend dei gruppi e dei passaggi: bordo (border) o a capo come blocco (block). */
     private const LEGEND_LAYOUTS = ['border', 'block'];
+    /** settings.focusRing: anello di focus sul campo (oggi), sul contenitore .nc-native-form__field o affidato allo stile del sito. */
+    private const FOCUS_RINGS = ['field', 'control', 'none'];
     /** Disposizione del modulo: a colonna (stack) o campi e pulsanti su una riga (inline). */
     private const LAYOUTS = ['stack', 'inline'];
     /** Chiave in content => chiave in labels. */
@@ -123,6 +125,7 @@ final class FormConfig
      * @param bool $submitIconOnly icona di invio sola: l'etichetta resta per il lettore di schermo
      * @param bool $nextIconOnly icona di Avanti sola: l'etichetta resta per il lettore di schermo
      * @param bool $backIconOnly icona di Indietro sola: l'etichetta resta per il lettore di schermo
+     * @param string $focusRing settings.focusRing: field, control o none
      */
     public function __construct(
         public readonly string $node,
@@ -154,6 +157,7 @@ final class FormConfig
         public readonly bool $submitIconOnly = false,
         public readonly bool $nextIconOnly = false,
         public readonly bool $backIconOnly = false,
+        public readonly string $focusRing = 'field',
     ) {
     }
 
@@ -195,6 +199,7 @@ final class FormConfig
             $icons['submit']['only'],
             $icons['next']['only'],
             $icons['back']['only'],
+            self::choice($settings['focusRing'] ?? null, self::FOCUS_RINGS, 'field'),
         );
     }
 
@@ -256,6 +261,7 @@ final class FormConfig
             ($data['submitIconOnly'] ?? false) === true,
             ($data['nextIconOnly'] ?? false) === true,
             ($data['backIconOnly'] ?? false) === true,
+            self::choice($data['focusRing'] ?? null, self::FOCUS_RINGS, 'field'),
         );
     }
 
@@ -322,6 +328,9 @@ final class FormConfig
         }
         if ($this->layout !== 'stack') {
             $data['layout'] = $this->layout;
+        }
+        if ($this->focusRing !== 'field') {
+            $data['focusRing'] = $this->focusRing;
         }
         // Posizione e solo icona per pulsante: scritte solo se diverse da quelle che dà buttonIconPosition.
         foreach (['submit', 'next', 'back'] as $role) {

@@ -54,6 +54,18 @@
   outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
+/* focusRing control/none: niente anello sul campo (neanche quello :focus-visible del tema, in un layer sotto); con control va sul contenitore. */
+.nc-search--focus-control .nc-search__field:focus-visible,
+.nc-search--focus-none .nc-search__field:focus-visible {
+  outline: none;
+}
+
+.nc-search--focus-control .nc-search__control:has(.nc-search__field:focus-visible) {
+  border-radius: var(--nc-control-radius, var(--nc-radius-full, 9999px));
+  outline: var(--nc-control-focus-width, 2px) solid var(--nc-control-focus, var(--nc-color-primary, #2563eb));
+  outline-offset: var(--nc-control-focus-offset, 2px);
+}
+
 .nc-search__label.screen-reader-text {
   position: absolute;
   width: 1px;

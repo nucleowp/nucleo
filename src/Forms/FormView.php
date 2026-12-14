@@ -129,6 +129,9 @@ final class FormView
         if ($config->layout === 'inline') {
             $rootClass .= ' nc-native-form--inline';
         }
+        if ($config->focusRing !== 'field') {
+            $rootClass .= ' nc-native-form--focus-' . $config->focusRing;
+        }
         if ($errorSvg !== '') {
             $rootClass .= ' nc-native-form--error-icon';
             $rootStyle .= '--nc-form-error-icon:url("data:image/svg+xml,' . rawurlencode(self::standaloneSvg($errorSvg)) . '");';

@@ -13,6 +13,12 @@
   },
   "settings": {
     "hideLabel": { "type": "boolean", "default": false },
+    "focusRing": {
+      "type": "string",
+      "enum": ["field", "control", "none"],
+      "default": "field",
+      "description": "Dove va l'anello di focus del campo: field sul campo come oggi; control sul contenitore del campo (part control, sempre presente con questo valore) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco sul campo, lo disegna lo stile del sito (per esempio parts.control con stato focus-within). Il pulsante tiene il suo anello."
+    },
     "target": {
       "type": "string",
       "description": "Campo che il form pilota: il name di un campo di ricerca della collezione (es. f_q) oppure il nome condiviso filters[].urlParam (es. q: minuscole, cifre e trattini, massimo 32 caratteri, diverso da s), che aggiorna tutte le collezioni con quel urlParam."

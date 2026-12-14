@@ -10176,6 +10176,15 @@
               "description": "Dove va l'icona dei pulsanti (submitIcon, nextIcon, backIcon): start prima dell'etichetta, end dopo. Preset of settings.icons.submit.position. Preset of settings.icons.next.position. Preset of settings.icons.back.position.",
               "type": "string"
             },
+            "focusRing": {
+              "enum": [
+                "field",
+                "control",
+                "none"
+              ],
+              "description": "Dove va l'anello di focus dei campi: field sul campo (input, select, textarea) come oggi; control sul contenitore del campo (part field) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco, lo disegna lo stile del sito (per esempio parts.field con stato focus-within). I pulsanti tengono il loro anello.",
+              "type": "string"
+            },
             "legendLayout": {
               "enum": [
                 "border",
@@ -10795,6 +10804,7 @@
                   "settings.nextIcon",
                   "settings.backIcon",
                   "settings.buttonIconPosition",
+                  "settings.focusRing",
                   "settings.legendLayout",
                   "settings.layout",
                   "settings.submitIcon",
@@ -12272,6 +12282,15 @@
             "hideLabel": {
               "type": "boolean"
             },
+            "focusRing": {
+              "enum": [
+                "field",
+                "control",
+                "none"
+              ],
+              "description": "Dove va l'anello di focus del campo: field sul campo come oggi; control sul contenitore del campo (part control, sempre presente con questo valore) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco sul campo, lo disegna lo stile del sito (per esempio parts.control con stato focus-within). Il pulsante tiene il suo anello.",
+              "type": "string"
+            },
             "target": {
               "description": "Campo che il form pilota: il name di un campo di ricerca della collezione (es. f_q) oppure il nome condiviso filters[].urlParam (es. q: minuscole, cifre e trattini, massimo 32 caratteri, diverso da s), che aggiorna tutte le collezioni con quel urlParam.",
               "type": "string"
@@ -12491,6 +12510,7 @@
                   "content.clearLabel",
                   "content.messages",
                   "settings.hideLabel",
+                  "settings.focusRing",
                   "settings.target",
                   "settings.navigate",
                   "settings.buttonIcon",

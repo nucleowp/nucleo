@@ -204,6 +204,12 @@
       "default": "start",
       "description": "Dove va l'icona dei pulsanti (submitIcon, nextIcon, backIcon): start prima dell'etichetta, end dopo. Preset of settings.icons.submit.position. Preset of settings.icons.next.position. Preset of settings.icons.back.position."
     },
+    "focusRing": {
+      "type": "string",
+      "enum": ["field", "control", "none"],
+      "default": "field",
+      "description": "Dove va l'anello di focus dei campi: field sul campo (input, select, textarea) come oggi; control sul contenitore del campo (part field) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco, lo disegna lo stile del sito (per esempio parts.field con stato focus-within). I pulsanti tengono il loro anello."
+    },
     "legendLayout": {
       "type": "string",
       "enum": ["border", "block"],

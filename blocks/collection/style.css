@@ -212,7 +212,7 @@
   opacity: 0;
 }
 
-/* Ordinamento dentro una pillola: la select non ha bordo né fondo propri. */
+/* Ordinamento dentro una pillola: la select non ha bordo né fondo propri, e l'anello di focus sta solo sulla pillola (#343). */
 .nc-collection__sort--inside {
   display: inline-flex;
   align-items: center;
@@ -231,6 +231,10 @@
   border: 0;
   border-radius: 0;
   padding: 0;
+}
+
+.nc-collection__sort--inside select:focus-visible {
+  outline: none;
 }
 
 .nc-collection__pill:focus-within,

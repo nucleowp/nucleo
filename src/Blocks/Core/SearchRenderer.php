@@ -41,6 +41,11 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             // Senza nome (impostazione vuota o icona non data) il pulsante di svuotamento resta con × come prima.
             'clearIcon' => $clear['name'] !== '' ? $clear['name'] : 'x',
         ];
+        // focusRing: il dato c'e' solo se diverso da field, gli slot compilati prima restano uguali.
+        $focusRing = $node->settings['focusRing'] ?? 'field';
+        if ($focusRing === 'control' || $focusRing === 'none') {
+            $data['focusRing'] = $focusRing;
+        }
         // La posizione end del pulsante e' nuova: il dato c'e' solo con end, i dati di oggi restano uguali.
         if ($button['position'] === 'end') {
             $data['buttonIconPosition'] = 'end';
@@ -109,11 +114,16 @@ final class SearchRenderer implements Renderer, DynamicRenderer
                 . ($clearSvg !== '' ? $clearSvg : '&times;') . '</button>';
         }
 
+        // focusRing control: l'anello va sul contenitore del campo, che quindi c'e' sempre.
+        $focusRing = in_array($data['focusRing'] ?? '', ['control', 'none'], true) ? (string) $data['focusRing'] : 'field';
         $field = $input;
-        if ($inputIcon !== '' || $clearButton) {
+        if ($inputIcon !== '' || $clearButton || $focusRing === 'control') {
             $field = '<span class="nc-search__control' . ($outside ? ' nc-search__control--outside' : '') . '">' . $iconInside . $input . $clear . '</span>';
         }
         $formClass = $outside ? trim($class . ' nc-search--icon-outside') : $class;
+        if ($focusRing !== 'field') {
+            $formClass = trim($formClass . ' nc-search--focus-' . $focusRing);
+        }
 
         return '<form role="search" method="get"' . $action . $targetAttr . ' class="' . esc_attr($formClass) . '">'
             . '<label class="' . $labelClass . '" for="' . esc_attr($id) . '">' . esc_html($label) . '</label>'

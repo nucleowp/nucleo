@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.6
+Stable tag: 0.7.7
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.7 =
+
+* New: `settings.focusRing` in `nc/search` and `nc/native-form` chooses where the focus ring goes: `field` on the field as before, `control` on the field container, `none` left to the site style. With `control` and `none` the theme ring does not appear on the field either.
+* Fixed: In `nc/collection`, with the sort label inside the pill, the focus ring appeared twice, on the pill and on the select. Now only the pill ring stays.
+* Other: Documentation updates.
 
 = 0.7.6 =
 
