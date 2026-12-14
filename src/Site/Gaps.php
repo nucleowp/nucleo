@@ -18,7 +18,7 @@ final class Gaps
 
     private const MAX_GAPS = 200;
 
-    private const MAX_NEED = 500;
+    private const MAX_NEED = 2000;
 
     private const MAX_WORKAROUND = 1000;
 

@@ -6396,6 +6396,26 @@
                     "type": "string",
                     "description": "Width of this filter's dropdown panel: a simple CSS length such as 360px, 22rem or 40vw. Empty: style key popoverWidth."
                   },
+                  "orderby": {
+                    "type": "string",
+                    "pattern": "^(name|count|field:[a-z][a-z0-9_]{0,39})$",
+                    "default": "name",
+                    "description": "Taxonomy and relation filters: order of the options. name, count (most used first) or field:<key> (a field of the term or of the related post, e.g. a number field for a manual order; empty values last)."
+                  },
+                  "order": {
+                    "type": "string",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ],
+                    "description": "Direction of orderby. Default asc, desc for count."
+                  },
+                  "maxOptions": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "description": "Taxonomy filters: options loaded. Default 100, or 1000 when the filter has menuSearch or index."
+                  },
                   "presets": {
                     "type": "array",
                     "items": {

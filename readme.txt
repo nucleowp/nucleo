@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.2
+Stable tag: 0.7.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,14 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.3 =
+
+* New: `taxonomy` and `relation` filters of `nc/collection` have `orderby` (`name`, `count` or `field:<key>`) and `order`. A number field of the term or of the related content gives a manual order; options without a value go last.
+* New: `maxOptions` on `taxonomy` filters (1–1000). The default stays 100, but rises to 1000 when the filter has `menuSearch` or `index`: before, a filter with search showed only the first 100 options.
+* Fixed: `nucleo push --dry-run` right after a `pull` no longer reports conflicts on drafts. A draft read by slug took the current time as its date, so its fingerprint did not match the base.
+* Fixed: The `need` field of `gap-report` accepts up to 2000 characters instead of 500.
+* Other: CLI improvements.
 
 = 0.7.2 =
 

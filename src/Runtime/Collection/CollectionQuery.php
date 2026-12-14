@@ -20,7 +20,6 @@ use Nucleo\Runtime\Viewer;
 final class CollectionQuery
 {
     public const COUNT_LIMIT = 1000;
-    private const TERM_LIMIT = 100;
     private const MAX_PAGES = 100;
     /** Tipi di contenuto di sistema, mai in una collezione anche se pubblici. */
     private const HIDDEN_TYPES = ['nucleo_section', 'nucleo_layout', 'nucleo_submission', 'wp_block', 'shop_coupon', 'shop_order'];
@@ -1123,11 +1122,14 @@ final class CollectionQuery
     }
 
     /**
-     * @param list<string> $fieldKeys
+     * Voci di un filtro relation: i contenuti citati dai risultati, nell'ordine del filtro (count = più citati).
+     * @param array{field:string,optionFields:list<string>,orderby:string,order:string} $filter
      * @return list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}>
      */
-    private static function relationOptions(string $postType, string $field, array $fieldKeys = []): array
+    private static function relationOptions(string $postType, array $filter): array
     {
+        $field = $filter['field'];
+        $fieldKeys = $filter['optionFields'];
         $query = new WP_Query([
             'post_type' => $postType,
             'post_status' => 'publish',
@@ -1145,8 +1147,9 @@ final class CollectionQuery
             }
         }
         // Le chiavi numeriche diventano int: il controllo legge il testo.
+        $counts = self::metaCounts($ids, $field);
         $referenced = array_filter(
-            array_keys(self::metaCounts($ids, $field)),
+            array_keys($counts),
             static fn (int|string $value): bool => preg_match('/\A[1-9]\d{0,18}\z/', (string) $value) === 1,
         );
         if ($referenced === []) {
@@ -1160,9 +1163,10 @@ final class CollectionQuery
             'has_password' => false,
             'posts_per_page' => -1,
             'orderby' => 'title',
-            'order' => 'ASC',
+            'order' => $filter['orderby'] === 'name' && $filter['order'] === 'desc' ? 'DESC' : 'ASC',
         ]);
         $options = [];
+        $keys = [];
         foreach ($posts as $post) {
             if ($post instanceof \WP_Post) {
                 $option = ['value' => (string) $post->ID, 'label' => $post->post_title];
@@ -1170,10 +1174,14 @@ final class CollectionQuery
                     $option['fields'] = self::optionFieldValues($fieldKeys, false, $post->ID, 'postType', $post->post_type);
                 }
                 $options[] = $option;
+                $keys[] = self::optionSortKey($filter['orderby'], (int) ($counts[$post->ID] ?? 0), $post->post_title, static fn (string $key): mixed => get_post_meta($post->ID, $key, true));
             }
         }
 
-        return $options;
+        $first = $posts[0] ?? null;
+        $sortField = $first instanceof \WP_Post ? self::fieldAt('postType', $first->post_type, substr($filter['orderby'], 6)) : null;
+
+        return self::sortOptions($options, $keys, $filter['orderby'], $filter['order'], $sortField);
     }
 
     /** @return array<string,list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}>> */
@@ -1183,11 +1191,11 @@ final class CollectionQuery
         foreach ($config->filters as $filter) {
             $key = $filter['key'];
             if ($filter['type'] === 'taxonomy') {
-                $options[$key] = self::termOptions($filter['taxonomy'], $filter['optionFields']);
+                $options[$key] = self::termOptions($filter);
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'select') {
                 $options[$key] = self::fieldOptions(self::modelField($config->postType, $filter['field']));
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'relation') {
-                $options[$key] = self::relationOptions($config->postType, $filter['field'], $filter['optionFields']);
+                $options[$key] = self::relationOptions($config->postType, $filter);
             } elseif ($filter['type'] === 'field' && $filter['fieldType'] === 'boolean') {
                 $options[$key] = [['value' => '1', 'label' => $filter['label']]];
             } elseif ($filter['type'] === 'date' && $filter['ui'] !== 'range') {
@@ -1327,16 +1335,28 @@ final class CollectionQuery
     }
 
     /**
-     * @param list<string> $fieldKeys
+     * Voci di un filtro taxonomy: al più maxOptions, nell'ordine del filtro. Con field:<campo> legge i termini (fino a
+     * OPTIONS_MAX), li ordina per il campo e poi taglia: così il taglio tiene i primi nell'ordine scelto.
+     * @param array{taxonomy:string,optionFields:list<string>,orderby:string,order:string,maxOptions:int} $filter
      * @return list<array{value:string,label:string,fields?:array<string,array{value:string,label:string}>}>
      */
-    private static function termOptions(string $taxonomy, array $fieldKeys = []): array
+    private static function termOptions(array $filter): array
     {
-        $terms = get_terms(['taxonomy' => $taxonomy, 'hide_empty' => true, 'number' => self::TERM_LIMIT]);
+        $taxonomy = $filter['taxonomy'];
+        $fieldKeys = $filter['optionFields'];
+        $byField = str_starts_with($filter['orderby'], 'field:');
+        $terms = get_terms([
+            'taxonomy' => $taxonomy,
+            'hide_empty' => true,
+            'number' => $byField ? CollectionConfig::OPTIONS_MAX : $filter['maxOptions'],
+            'orderby' => $byField ? 'name' : $filter['orderby'],
+            'order' => $byField ? 'ASC' : strtoupper($filter['order']),
+        ]);
         $options = [];
         if (!is_array($terms)) {
             return $options;
         }
+        $keys = [];
         foreach ($terms as $term) {
             if ($term instanceof WP_Term) {
                 $option = ['value' => $term->slug, 'label' => $term->name];
@@ -1344,10 +1364,69 @@ final class CollectionQuery
                     $option['fields'] = self::optionFieldValues($fieldKeys, true, $term->term_id, 'taxonomy', $taxonomy);
                 }
                 $options[] = $option;
+                $keys[] = self::optionSortKey($filter['orderby'], $term->count, $term->name, static fn (string $key): mixed => get_term_meta($term->term_id, $key, true));
             }
         }
+        if (!$byField) {
+            return $options;
+        }
 
-        return $options;
+        return array_slice(
+            self::sortOptions($options, $keys, $filter['orderby'], $filter['order'], self::taxonomyField($taxonomy, substr($filter['orderby'], 6))),
+            0,
+            $filter['maxOptions'],
+        );
+    }
+
+    /**
+     * Chiave d'ordine di una voce: il numero di contenuti per count, il valore del campo per field:<campo>, altrimenti
+     * il nome. Un campo vuoto dà null: quelle voci vanno in fondo.
+     * @param callable(string):mixed $meta
+     */
+    private static function optionSortKey(string $orderby, int $count, string $name, callable $meta): int|float|string|null
+    {
+        if ($orderby === 'count') {
+            return $count;
+        }
+        if (!str_starts_with($orderby, 'field:')) {
+            return $name;
+        }
+        $raw = $meta(substr($orderby, 6));
+
+        return is_int($raw) || is_float($raw) || (is_string($raw) && trim($raw) !== '') ? (is_string($raw) ? trim($raw) : $raw) : null;
+    }
+
+    /**
+     * Ordina le voci per le chiavi, con ordine stabile: a parità resta l'ordine di partenza (per nome). Con un campo
+     * number o un valore numerico il confronto è numerico, altrimenti naturale senza maiuscole. I vuoti vanno in fondo.
+     * @template T
+     * @param list<T> $options
+     * @param list<int|float|string|null> $keys
+     * @param array<string,mixed>|null $field
+     * @return list<T>
+     */
+    private static function sortOptions(array $options, array $keys, string $orderby, string $order, ?array $field): array
+    {
+        if ($orderby === 'name' || count($options) < 2) {
+            return $options;
+        }
+        $numeric = $orderby === 'count' || ($field['type'] ?? null) === 'number';
+        $positions = array_keys($options);
+        usort($positions, static function (int $a, int $b) use ($keys, $numeric, $order): int {
+            $left = $keys[$a];
+            $right = $keys[$b];
+            if ($left === null || $right === null) {
+                return $left === $right ? $a <=> $b : ($left === null ? 1 : -1);
+            }
+            $cmp = $numeric || (is_numeric($left) && is_numeric($right))
+                ? (float) $left <=> (float) $right
+                : strnatcasecmp((string) $left, (string) $right);
+            $cmp = $order === 'desc' ? -$cmp : $cmp;
+
+            return $cmp !== 0 ? $cmp : $a <=> $b;
+        });
+
+        return array_map(static fn (int $i) => $options[$i], $positions);
     }
 
     /**

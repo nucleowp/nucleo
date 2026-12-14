@@ -51,9 +51,14 @@ final class CollectionConfig
     private const INDEX = ['alpha'];
     private const DRAWER_UI = ['list', 'pills'];
     private const DRAWER_FILTERS = ['same', 'expanded'];
+    /** Voci caricate di un filtro taxonomy: 100 per default, fino a 1000 con ricerca nel menu o indice A-Z. */
+    public const OPTIONS_DEFAULT = 100;
+    public const OPTIONS_MAX = 1000;
+    /** Ordine delle voci di un filtro taxonomy o relation: nome, numero di contenuti o un campo del termine o del post. */
+    private const OPTION_ORDERBY = ['name', 'count'];
 
     /**
-     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string}> $filters
+     * @param list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string,orderby:string,order:string,maxOptions:int}> $filters
      * @param list<array{key:string,label:string,orderby:string,order:string}> $sorts
      * @param list<string> $views
      * @param array<string,scalar|list<scalar>> $params
@@ -239,6 +244,11 @@ final class CollectionConfig
             // Filtri salvati prima di placeholder e hideLabel: il default.
             if (is_array($filter)) {
                 $filter += ['placeholder' => '', 'hideLabel' => false, 'urlParam' => '', 'empty' => 'disable', 'count' => 'paren', 'searchTax' => [], 'urlAliases' => [], 'badge' => false, 'menuSearch' => false, 'actions' => false, 'icon' => '', 'optionFields' => [], 'optionDetail' => '', 'facet' => '', 'index' => '', 'chosen' => false, 'menuCount' => '', 'limit' => 0, 'drawerUi' => 'list', 'popoverWidth' => ''];
+                $filter += [
+                    'orderby' => 'name',
+                    'order' => 'asc',
+                    'maxOptions' => ($filter['menuSearch'] === true || $filter['index'] !== '') ? self::OPTIONS_MAX : self::OPTIONS_DEFAULT,
+                ];
                 $data['filters'][$key] = $filter;
             }
             if (
@@ -250,7 +260,7 @@ final class CollectionConfig
                 'badge' => 'bool', 'menuSearch' => 'bool', 'actions' => 'bool', 'icon' => 'string',
                 'optionFields' => 'list', 'optionDetail' => 'string', 'facet' => 'string', 'index' => 'string',
                 'chosen' => 'bool', 'menuCount' => 'string', 'limit' => 'int', 'drawerUi' => 'string',
-                'popoverWidth' => 'string',
+                'popoverWidth' => 'string', 'orderby' => 'string', 'order' => 'string', 'maxOptions' => 'int',
                 ])
             ) {
                 return null;
@@ -410,7 +420,7 @@ final class CollectionConfig
         return $shared !== '' ? $shared : $this->param((string) $filter['key']);
     }
 
-    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string}|null */
+    /** @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string,orderby:string,order:string,maxOptions:int}|null */
     public function filter(string $key): ?array
     {
         foreach ($this->filters as $filter) {
@@ -442,7 +452,7 @@ final class CollectionConfig
     /**
      * @param list<mixed> $raws
      * @param array<string,string> $fieldTypes
-     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string}>
+     * @return list<array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string,orderby:string,order:string,maxOptions:int}>
      */
     private static function parseFilters(array $raws, array $fieldTypes): array
     {
@@ -463,7 +473,7 @@ final class CollectionConfig
 
     /**
      * @param array<string,string> $fieldTypes
-     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string}|null
+     * @return array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,presets:list<string>,placeholder:string,hideLabel:bool,urlParam:string,empty:string,count:string,searchTax:list<string>,urlAliases:list<string>,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields:list<string>,optionDetail:string,facet:string,index:string,chosen:bool,menuCount:string,limit:int,drawerUi:string,popoverWidth:string,orderby:string,order:string,maxOptions:int}|null
      */
     private static function parseFilter(mixed $raw, array $fieldTypes): ?array
     {
@@ -512,6 +522,16 @@ final class CollectionConfig
             ? trim($raw['popoverWidth']) : '';
         $limit = self::intIn($raw['limit'] ?? null, 1, 50, 0);
         $drawerUi = self::enum($raw['drawerUi'] ?? null, self::DRAWER_UI, 'list');
+        // Ordine delle voci: name, count o field:<campo>; count va per default dal più usato.
+        $orderby = self::optionOrderby($raw['orderby'] ?? null);
+        $order = self::enum($raw['order'] ?? null, ['asc', 'desc'], $orderby === 'count' ? 'desc' : 'asc');
+        // Voci caricate: con ricerca nel menu o indice A-Z la lista lunga è prevista, quindi fino al massimo.
+        $maxOptions = self::intIn(
+            is_string($raw['maxOptions'] ?? null) && preg_match('/\A\d{1,4}\z/', $raw['maxOptions']) === 1 ? (int) $raw['maxOptions'] : ($raw['maxOptions'] ?? null),
+            1,
+            self::OPTIONS_MAX,
+            ($menuSearch || $index !== '') ? self::OPTIONS_MAX : self::OPTIONS_DEFAULT,
+        );
         if (($raw['ui'] ?? null) !== 'range') {
             foreach (self::items($raw['urlAliases'] ?? null) as $alias) {
                 $name = self::matching($alias, self::ALIAS_RE);
@@ -607,6 +627,9 @@ final class CollectionConfig
             'limit' => $limit,
             'drawerUi' => $drawerUi,
             'popoverWidth' => $popoverWidth,
+            'orderby' => $orderby,
+            'order' => $order,
+            'maxOptions' => $maxOptions,
         ];
     }
 
@@ -748,6 +771,17 @@ final class CollectionConfig
         $fieldType = $fieldTypes[substr($value, 6)] ?? '';
 
         return in_array($fieldType, ['number', 'date', 'text', 'select'], true);
+    }
+
+    /** Ordine delle voci di un filtro: name, count o field:<campo del termine o del post correlato>; altrimenti name. */
+    private static function optionOrderby(mixed $value): string
+    {
+        if (is_string($value) && in_array($value, self::OPTION_ORDERBY, true)) {
+            return $value;
+        }
+
+        return is_string($value) && str_starts_with($value, 'field:') && self::matching(substr($value, 6), self::OPTION_FIELD_RE) !== ''
+            ? $value : 'name';
     }
 
     private static function matching(mixed $value, string $pattern): string

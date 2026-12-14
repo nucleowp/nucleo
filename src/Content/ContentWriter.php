@@ -614,14 +614,26 @@ final class ContentWriter
     /** @return list<WP_Post> fino a due elementi con lo slug, qualunque stato tranne il cestino */
     private function matches(string $type, string $slug): array
     {
-        return array_values(get_posts([
+        // Solo gli ID, poi get_post: una WP_Query singolare (name) con stato any tratta la bozza come anteprima e,
+        // per chi la può modificare, le mette post_date = adesso. La base non tornerebbe mai (#335).
+        $ids = get_posts([
             'name' => $slug,
             'post_type' => $type,
             'post_status' => 'any', // WordPress esclude il cestino da 'any'
             'orderby' => 'ID',
             'order' => 'ASC',
             'numberposts' => 2,
-        ]));
+            'fields' => 'ids',
+        ]);
+        $posts = [];
+        foreach ($ids as $id) {
+            $post = get_post((int) $id);
+            if ($post instanceof WP_Post) {
+                $posts[] = $post;
+            }
+        }
+
+        return $posts;
     }
 
     /** Il chiamante può pubblicare: senza $canPublish sì, con $canPublish quello che risponde. */
