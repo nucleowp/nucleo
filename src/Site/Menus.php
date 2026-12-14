@@ -352,12 +352,15 @@ final class Menus
                 continue;
             }
             $type = (string) ($row['type'] ?? '');
+            $url = (string) ($row['url'] ?? '');
             $nodes[] = [
                 'label' => (string) ($row['title'] ?? ''),
                 'type' => $type,
                 'object' => (string) ($row['object'] ?? ''),
-                'objectId' => (int) ($row['object_id'] ?? 0),
-                'url' => $type === 'custom' ? (string) ($row['url'] ?? '') : '',
+                // Voce custom: WordPress salva come object_id l'ID della voce stessa; prepare() scrive 0.
+                'objectId' => $type === 'custom' ? 0 : (int) ($row['object_id'] ?? 0),
+                // "/" e home_url('/') si esportano entrambi come ref "home", che prepare() risolve in home_url('/').
+                'url' => $type === 'custom' ? ($url === '/' ? home_url('/') : $url) : '',
                 'children' => self::currentNodes($rows, (int) ($row['ID'] ?? 0)),
             ];
         }
