@@ -43,7 +43,7 @@ final class SearchRenderer implements Renderer, DynamicRenderer
         ];
         // focusRing: il dato c'e' solo se diverso da field, gli slot compilati prima restano uguali.
         $focusRing = $node->settings['focusRing'] ?? 'field';
-        if ($focusRing === 'control' || $focusRing === 'none') {
+        if (in_array($focusRing, ['control', 'block', 'none'], true)) {
             $data['focusRing'] = $focusRing;
         }
         // La posizione end del pulsante e' nuova: il dato c'e' solo con end, i dati di oggi restano uguali.
@@ -115,7 +115,7 @@ final class SearchRenderer implements Renderer, DynamicRenderer
         }
 
         // focusRing control: l'anello va sul contenitore del campo, che quindi c'e' sempre.
-        $focusRing = in_array($data['focusRing'] ?? '', ['control', 'none'], true) ? (string) $data['focusRing'] : 'field';
+        $focusRing = in_array($data['focusRing'] ?? '', ['control', 'block', 'none'], true) ? (string) $data['focusRing'] : 'field';
         $field = $input;
         if ($inputIcon !== '' || $clearButton || $focusRing === 'control') {
             $field = '<span class="nc-search__control' . ($outside ? ' nc-search__control--outside' : '') . '">' . $iconInside . $input . $clear . '</span>';

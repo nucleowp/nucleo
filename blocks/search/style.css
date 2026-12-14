@@ -54,10 +54,18 @@
   outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
-/* focusRing control/none: niente anello sul campo (neanche quello :focus-visible del tema, in un layer sotto); con control va sul contenitore. */
+/* focusRing control/block/none: niente anello sul campo (con block neanche sul pulsante, l'anello è del form) (neanche quello :focus-visible del tema, in un layer sotto); con control va sul contenitore. */
 .nc-search--focus-control .nc-search__field:focus-visible,
+.nc-search--focus-block .nc-search__field:focus-visible,
+.nc-search--focus-block .nc-search__button:focus-visible,
 .nc-search--focus-none .nc-search__field:focus-visible {
   outline: none;
+}
+
+/* focusRing block: un solo anello attorno al form intero (campo e pulsante) quando il focus da tastiera è dentro. */
+.nc-search--focus-block:has(:focus-visible) {
+  outline: var(--nc-control-focus-width, 2px) solid var(--nc-control-focus, var(--nc-color-primary, #2563eb));
+  outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
 .nc-search--focus-control .nc-search__control:has(.nc-search__field:focus-visible) {

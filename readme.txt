@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.7
+Stable tag: 0.7.8
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,11 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.8 =
+
+* New: `settings.focusRing: block` in `nc/search` and `nc/native-form` draws a single focus ring around the whole block when keyboard focus is inside it, on a field or a button. Use it when the visible border is on the block, as in a search pill that also holds the button.
+* Other: Documentation updates.
 
 = 0.7.7 =
 

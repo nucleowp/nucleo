@@ -206,9 +206,9 @@
     },
     "focusRing": {
       "type": "string",
-      "enum": ["field", "control", "none"],
+      "enum": ["field", "control", "block", "none"],
       "default": "field",
-      "description": "Dove va l'anello di focus dei campi: field sul campo (input, select, textarea) come oggi; control sul contenitore del campo (part field) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco, lo disegna lo stile del sito (per esempio parts.field con stato focus-within). I pulsanti tengono il loro anello."
+      "description": "Dove va l'anello di focus dei campi: field sul campo (input, select, textarea) come oggi; control sul contenitore del campo (part field) quando il focus è dentro, senza anello sul campo; block sull'intero modulo quando il focus è dentro; none nessun anello del blocco, lo disegna lo stile del sito (per esempio parts.field con stato focus-within). I pulsanti tengono il loro anello."
     },
     "legendLayout": {
       "type": "string",

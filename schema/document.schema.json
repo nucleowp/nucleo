@@ -10180,9 +10180,10 @@
               "enum": [
                 "field",
                 "control",
+                "block",
                 "none"
               ],
-              "description": "Dove va l'anello di focus dei campi: field sul campo (input, select, textarea) come oggi; control sul contenitore del campo (part field) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco, lo disegna lo stile del sito (per esempio parts.field con stato focus-within). I pulsanti tengono il loro anello.",
+              "description": "Dove va l'anello di focus dei campi: field sul campo (input, select, textarea) come oggi; control sul contenitore del campo (part field) quando il focus è dentro, senza anello sul campo; block sull'intero modulo quando il focus è dentro; none nessun anello del blocco, lo disegna lo stile del sito (per esempio parts.field con stato focus-within). I pulsanti tengono il loro anello.",
               "type": "string"
             },
             "legendLayout": {
@@ -12286,9 +12287,10 @@
               "enum": [
                 "field",
                 "control",
+                "block",
                 "none"
               ],
-              "description": "Dove va l'anello di focus del campo: field sul campo come oggi; control sul contenitore del campo (part control, sempre presente con questo valore) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco sul campo, lo disegna lo stile del sito (per esempio parts.control con stato focus-within). Il pulsante tiene il suo anello.",
+              "description": "Dove va l'anello di focus del campo: field sul campo come oggi; control sul contenitore del campo (part control, sempre presente con questo valore) quando il focus è dentro, senza anello sul campo; block sull'intero blocco (il form, con campo e pulsante) quando il focus è dentro, per una pillola che contiene anche il pulsante; none nessun anello del blocco sul campo, lo disegna lo stile del sito (per esempio parts.control con stato focus-within). Il pulsante tiene il suo anello.",
               "type": "string"
             },
             "target": {

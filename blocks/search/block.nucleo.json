@@ -15,9 +15,9 @@
     "hideLabel": { "type": "boolean", "default": false },
     "focusRing": {
       "type": "string",
-      "enum": ["field", "control", "none"],
+      "enum": ["field", "control", "block", "none"],
       "default": "field",
-      "description": "Dove va l'anello di focus del campo: field sul campo come oggi; control sul contenitore del campo (part control, sempre presente con questo valore) quando il focus è dentro, senza anello sul campo; none nessun anello del blocco sul campo, lo disegna lo stile del sito (per esempio parts.control con stato focus-within). Il pulsante tiene il suo anello."
+      "description": "Dove va l'anello di focus del campo: field sul campo come oggi; control sul contenitore del campo (part control, sempre presente con questo valore) quando il focus è dentro, senza anello sul campo; block sull'intero blocco (il form, con campo e pulsante) quando il focus è dentro, per una pillola che contiene anche il pulsante; none nessun anello del blocco sul campo, lo disegna lo stile del sito (per esempio parts.control con stato focus-within). Il pulsante tiene il suo anello."
     },
     "target": {
       "type": "string",
