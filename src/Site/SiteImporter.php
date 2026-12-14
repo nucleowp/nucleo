@@ -327,6 +327,15 @@ final class SiteImporter
 
         $id = substr($file, strlen('sources/'), -strlen('.json'));
         $source = Source::fromArray($id, $data, get_current_user_id());
+        $existing = SourceStore::get($id);
+        if ($existing !== null && $existing->toArray() === $source->toArray()) {
+            $this->unchanged++;
+
+            return;
+        }
+
+        $this->changes[] = ['file' => $file, 'action' => $existing === null ? 'created' : 'updated'];
+        $existing === null ? $this->created++ : $this->updated++;
         if ($this->dryRun) {
             return;
         }

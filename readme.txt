@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.0
+Stable tag: 0.8.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.1 =
+
+* Fixed: in nc/search with `focusRing: block` the clear × also drops its own focus ring: only the ring around the block remains.
+* Fixed: push counts `sources/<id>.json` files as created, updated or unchanged; before, the source was saved but the report said 0.
+* Fixed: remote sources, the `missing_key` error names the expected key and the keys found in the row.
 
 = 0.8.0 =
 

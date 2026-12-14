@@ -83,7 +83,12 @@ final class SourceRunner
             $key = $row[$s->matchKey] ?? '';
             if ($key === '') {
                 $counts['failed']++;
-                self::addError($errors, ['key' => '', 'code' => 'missing_key', 'message' => __('The row has no match key.', 'nucleo')]);
+                self::addError($errors, ['key' => '', 'code' => 'missing_key', 'message' => sprintf(
+                    /* translators: 1: expected key, 2: keys found in the row. */
+                    __('The row has no match key "%1$s". Keys in the row: %2$s.', 'nucleo'),
+                    $s->matchKey,
+                    $row === [] ? '-' : implode(', ', array_keys($row))
+                )]);
                 continue;
             }
 

@@ -54,10 +54,11 @@
   outline-offset: var(--nc-control-focus-offset, 2px);
 }
 
-/* focusRing control/block/none: niente anello sul campo (con block neanche sul pulsante, l'anello è del form) (neanche quello :focus-visible del tema, in un layer sotto); con control va sul contenitore. */
+/* focusRing control/block/none: niente anello sul campo (con block neanche sul pulsante e sulla ×, l'anello è del form) (neanche quello :focus-visible del tema, in un layer sotto); con control va sul contenitore. */
 .nc-search--focus-control .nc-search__field:focus-visible,
 .nc-search--focus-block .nc-search__field:focus-visible,
 .nc-search--focus-block .nc-search__button:focus-visible,
+.nc-search--focus-block .nc-search__clear:focus-visible,
 .nc-search--focus-none .nc-search__field:focus-visible {
   outline: none;
 }
