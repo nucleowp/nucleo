@@ -198,6 +198,8 @@ final class Plugin
         self::call('Nucleo\\Forms\\FormFiles');
         // File CSV caricati per l'import dei contenuti: pulizia giornaliera di quelli più vecchi di 24 ore (cron).
         self::call('Nucleo\\Content\\Csv\\CsvJobs');
+        // Fonti remote: esecuzione pianificata (wp-cron) delle fonti definite in sources/.
+        self::call('Nucleo\\Content\\Sources\\SourceSchedule');
         self::call('Nucleo\\Content\\FieldsMetaBox');
         // Impostazioni Nucleo della pagina (layout per area, titolo, larghezza) e passaggio tra editor Nucleo e WordPress.
         self::call('Nucleo\\Content\\PageSettings');

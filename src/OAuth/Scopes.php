@@ -101,6 +101,9 @@ final class Scopes
         'content-csv-export' => self::READ,
         'content-csv-open' => self::WRITE,
         'content-csv-import' => self::WRITE,
+        'sources-list' => self::READ,
+        'sources-set' => self::DESIGN,
+        'sources-run' => self::WRITE,
         'guide' => self::READ,
         'wpml-check' => self::READ,
     ];

@@ -46,6 +46,7 @@ final class AbilityRegistrar
             'Write\\MediaUpload', 'Read\\MenuList', 'Write\\MenuSet', 'Write\\SiteCssSet', 'Read\\SiteCssGet', 'Write\\SiteOptionsSet', 'Write\\IconsSet', 'Write\\GapReport', 'Write\\MediaFormats', 'Read\\GapList', 'Read\\ComponentsList',
             'Read\\ContentList', 'Read\\ContentGet', 'Write\\ContentUpsert', 'Read\\TermsGet', 'Write\\TermsSet',
             'Read\\ContentCsvColumns', 'Read\\ContentCsvExport', 'Write\\ContentCsvOpen', 'Write\\ContentCsvImport',
+            'Read\\SourcesList', 'Write\\SourcesSet', 'Write\\SourcesRun',
             'Read\\Guide', 'Read\\WpmlCheck', 'Write\\WooCheckoutFieldsSet', 'Write\\WooCheckoutPartsSet'];
         // Solo Pro: attivazione di plugin da remoto e servizio esterno di critical CSS. I due Free non le contengono.
         // Script del sito: non nel pacchetto per WordPress.org.

@@ -20,6 +20,9 @@ use Nucleo\Content\ContentWriter;
 use Nucleo\Content\ModelDiff;
 use Nucleo\Content\ModelRegistrar;
 use Nucleo\Content\ModelRepository;
+use Nucleo\Content\Sources\Source;
+use Nucleo\Content\Sources\SourceSchedule;
+use Nucleo\Content\Sources\SourceStore;
 use Nucleo\Content\TermItems;
 use Nucleo\Guide\RuleCodes;
 use Nucleo\Layout\LayoutConditions;
@@ -120,6 +123,8 @@ final class SiteImporter
     private array $pushedSections = [];
     /** @var list<int> ID dei documenti già sul sito che questo push riscrive */
     private array $pushedPosts = [];
+    /** Fonti salvate da questo import: con almeno una si riallineano le pianificazioni. */
+    private int $sourcesWritten = 0;
 
     /**
      * @param array<string,list<array{rule:string,node:string,reason:string}>> $acknowledge percorso → consensi dati da un umano
@@ -167,6 +172,9 @@ final class SiteImporter
         } else {
             $importer->run($files);
             $importer->drainQueue();
+            if ($importer->sourcesWritten > 0) {
+                SourceSchedule::sync();
+            }
         }
 
         $report = [
@@ -281,6 +289,13 @@ final class SiteImporter
             $this->guard('model/model.json', fn () => $this->model($json));
         }
 
+        // Fonti: sources/<id>.json. Il proprietario è chi importa, il file non lo porta.
+        foreach ($files as $path => $json) {
+            if (str_starts_with((string) $path, 'sources/')) {
+                $this->guard((string) $path, fn () => $this->source((string) $path, $json));
+            }
+        }
+
         if ($this->plannedTokens === null) {
             $this->content($files);
 
@@ -298,6 +313,26 @@ final class SiteImporter
             remove_filter('pre_option_nucleo_tokens', $filter);
             Services::reset();
         }
+    }
+
+    /**
+     * Legge una fonte da sources/<id>.json: l'id è il nome del file. Fuori dal dry-run la salva per l'utente che importa.
+     */
+    private function source(string $file, string $json): void
+    {
+        $data = $this->decode($file, $json);
+        if ($data === null) {
+            return;
+        }
+
+        $id = substr($file, strlen('sources/'), -strlen('.json'));
+        $source = Source::fromArray($id, $data, get_current_user_id());
+        if ($this->dryRun) {
+            return;
+        }
+
+        SourceStore::put($source);
+        $this->sourcesWritten++;
     }
 
     /**

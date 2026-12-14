@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Assets\RulesPublisher;
 use Nucleo\Content\ContentReader;
 use Nucleo\Content\ModelRepository;
+use Nucleo\Content\Sources\SourceStore;
 use Nucleo\Content\TermItems;
 use Nucleo\Services;
 use Nucleo\Support\Optional;
@@ -102,6 +103,11 @@ final class SiteExporter
         // Un file per menu: il nome del file è lo slug del menu, che è anche la chiave per ritrovarlo all'import.
         foreach (Menus::export($skipped) as $slug => $menu) {
             $files['menus/' . $slug . '.json'] = self::json($menu);
+        }
+
+        // Una fonte per file, senza owner: l'owner è di chi importa.
+        foreach (SourceStore::all() as $id => $source) {
+            $files['sources/' . $id . '.json'] = self::json($source->toArray());
         }
 
         // Contenuti e termini nel formato di content-pull: un elemento di page o post già esportato come documento non si ripete.

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.8
+Stable tag: 0.8.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,11 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.0 =
+
+* New: remote sources. A source fetches a JSON or CSV list from an https URL on a schedule and writes the values into the model fields of existing content, matched by key. It never creates or deletes content; if the call fails or the response is empty, the values stay. Allowed hosts, no redirects, size and row limits, a minimum interval between calls. Define them with `sources/<id>.json` files in the site folder or with `nucleo/sources-set`; `nucleo/sources-list` shows the outcome of the last run, `nucleo/sources-run` runs them now.
+* Other: Documentation updates.
 
 = 0.7.8 =
 
