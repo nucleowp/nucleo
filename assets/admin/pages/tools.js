@@ -1,5 +1,6 @@
 /**
  * Strumenti (4.13, slug nucleo-tools): esporta e importa il sito come zip, rigenera la cache, stato del sistema.
+ * Scheda CSV: import ed export dei contenuti, componenti di tools-csv-import.js e tools-csv-export.js.
  * Nei test (node --test) si esportano le funzioni pure dello zip; nel browser la pagina è window.nucleoPages['nucleo-tools'].
  */
 ( function () {
@@ -214,7 +215,7 @@
 
 	if ( root.wp && root.wp.element && root.nucleoUI ) {
 		const { createElement: h, useState } = root.wp.element;
-		const { Page, Card, Notice, Table, Confirm, Skeleton, Empty, ErrorBox, useLoad, call } = root.nucleoUI;
+		const { Page, Card, Notice, Table, Confirm, Skeleton, Empty, ErrorBox, Tabs, useLoad, call, tabFromSearch } = root.nucleoUI;
 		const { __ } = ( root.wp && root.wp.i18n ) || { __: ( text ) => text };
 		const fmt = ( s, ...args ) => root.wp.i18n.sprintf( s, ...args );
 
@@ -263,6 +264,8 @@
 			h( 'span', { className: 'nc-muted' }, label ),
 			h( 'span', null, value ) );
 
+		const TABS = [ 'site', 'csv' ];
+
 		const exportColumns = [
 			{ key: 'file', label: __( 'File', 'nucleo' ), render: ( v ) => h( 'span', { className: 'nc-code' }, v ) },
 			{ key: 'result', label: __( 'Result', 'nucleo' ) },
@@ -281,6 +284,7 @@
 			const [ askForce, setAskForce ] = useState( false );
 			const [ dragging, setDragging ] = useState( false );
 			const [ status, reloadStatus ] = useLoad( () => call( 'nucleo/status', {} ), [] );
+			const [ tab, setTab ] = useState( () => tabFromSearch( root.location && root.location.search, TABS, 'site' ) );
 
 			const onExport = () => {
 				setBusy( 'export' );
@@ -493,8 +497,15 @@
 
 			const col = ( card ) => h( 'div', { className: 'nc-col-6' }, card );
 
+			// Scheda CSV: componenti di tools-csv-import.js e tools-csv-export.js (window.nucleoToolsCsv).
+			const csv = root.nucleoToolsCsv || {};
+			const csvTab = h( 'div', { className: 'nc-stack' },
+				csv.ImportWizard && h( csv.ImportWizard ),
+				csv.ExportCard && h( csv.ExportCard ) );
+
 			return h( Page, { title: __( 'Tools', 'nucleo' ), subtitle: __( 'Export, import and maintenance of the site.', 'nucleo' ) },
-				h( 'div', { className: 'nc-stack' },
+				h( Tabs, { tabs: [ { id: 'site', label: __( 'Site', 'nucleo' ) }, { id: 'csv', label: 'CSV' } ], active: tab, onChange: setTab } ),
+				tab === 'csv' ? csvTab : h( 'div', { className: 'nc-stack' },
 					h( 'div', { className: 'nc-grid' }, col( exportCard ), col( cacheCard ) ),
 					importCard,
 					h( 'div', { className: 'nc-grid' }, col( statusCard ), col( docsCard ) ) ),

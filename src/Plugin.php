@@ -115,6 +115,7 @@ final class Plugin
         if ($context === Context::Cli) {
             self::call('Nucleo\\Cli\\Commands');
             self::call('Nucleo\\Cli\\SiteCommands');
+            self::call('Nucleo\\Cli\\CsvCommands');
             self::call('Nucleo\\Cli\\DocsCommand');
 
             return;
@@ -195,6 +196,8 @@ final class Plugin
         self::call('Nucleo\\Forms\\DevMail');
         // File dei campi file dei moduli: pulizia dell'area temporanea (cron) e download protetto degli allegati.
         self::call('Nucleo\\Forms\\FormFiles');
+        // File CSV caricati per l'import dei contenuti: pulizia giornaliera di quelli più vecchi di 24 ore (cron).
+        self::call('Nucleo\\Content\\Csv\\CsvJobs');
         self::call('Nucleo\\Content\\FieldsMetaBox');
         // Impostazioni Nucleo della pagina (layout per area, titolo, larghezza) e passaggio tra editor Nucleo e WordPress.
         self::call('Nucleo\\Content\\PageSettings');

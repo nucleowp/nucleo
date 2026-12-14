@@ -34,3 +34,46 @@
 :is(.nucleo-admin, .nucleo-admin-portal) .nc-dropzone__input:disabled {
 	cursor: default;
 }
+
+/* Scheda CSV: passi del wizard di import, riga dei pulsanti, conteggi dell'anteprima. */
+:is(.nucleo-admin, .nucleo-admin-portal) .nc-steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--nc-space-2);
+	margin: 0 0 var(--nc-space-4);
+	padding: 0;
+	list-style: none;
+	counter-reset: nc-step;
+}
+:is(.nucleo-admin, .nucleo-admin-portal) .nc-steps li {
+	counter-increment: nc-step;
+	padding: var(--nc-space-1) var(--nc-space-3);
+	border: 1px solid var(--nc-border);
+	border-radius: var(--nc-r-pill);
+	color: var(--nc-text-muted);
+	font: var(--nc-text-small);
+}
+:is(.nucleo-admin, .nucleo-admin-portal) .nc-steps li::before {
+	content: counter(nc-step) ". ";
+}
+:is(.nucleo-admin, .nucleo-admin-portal) .nc-steps li[aria-current="step"] {
+	border-color: var(--nc-accent);
+	background: var(--nc-accent-bg);
+	color: var(--nc-text);
+}
+:is(.nucleo-admin, .nucleo-admin-portal) .nc-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--nc-space-2);
+	margin-top: var(--nc-space-4);
+}
+:is(.nucleo-admin, .nucleo-admin-portal) .nc-counts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--nc-space-2) var(--nc-space-4);
+	margin: var(--nc-space-3) 0;
+	padding: 0;
+	list-style: none;
+	font-variant-numeric: tabular-nums;
+}

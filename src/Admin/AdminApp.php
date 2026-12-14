@@ -130,6 +130,15 @@ final class AdminApp
         if ($key === 'tools') {
             wp_register_script('nucleo-admin-copy', $base . 'assets/admin/copy.js', [], Editor::assetVersion('assets/admin/copy.js'), true);
             $handles[] = 'nucleo-admin-copy';
+            // Scheda CSV: funzioni pure (window.nucleoToolsCsv), poi il wizard di import e la card di export.
+            $csv = 'assets/admin/pages/tools-csv.js';
+            wp_register_script('nucleo-tools-csv', $base . $csv, ['nucleo-ui'], Editor::assetVersion($csv), true);
+            $handles[] = 'nucleo-tools-csv';
+            foreach (['import', 'export'] as $part) {
+                $file = 'assets/admin/pages/tools-csv-' . $part . '.js';
+                wp_register_script('nucleo-tools-csv-' . $part, $base . $file, ['nucleo-tools-csv'], Editor::assetVersion($file), true);
+                $handles[] = 'nucleo-tools-csv-' . $part;
+            }
         }
         // La Panoramica riusa le etichette delle azioni di Attività AI (window.nucleoActivity).
         if ($key === 'overview') {

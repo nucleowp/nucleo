@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.7.4
+Stable tag: 0.7.5
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,14 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.7.5 =
+
+* New: CSV import and export for content. In Tools › CSV, a five-step wizard imports a file by matching each column to a field of the content type (core fields, taxonomies, custom fields), with a preview that writes nothing and per-row errors you can download as CSV.
+* New: The CSV export picks columns by group (core, taxonomies, fields) and filters by status, term and date range.
+* New: `wp nucleo csv export <type>` and `wp nucleo csv import <file>` commands, with `--map-file`, `--map` and `--dry-run`.
+* New: `content-csv-columns`, `content-csv-open`, `content-csv-import` and `content-csv-export` abilities, also available over MCP.
+* Other: Documentation updates.
 
 = 0.7.4 =
 

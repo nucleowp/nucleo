@@ -97,6 +97,10 @@ final class Scopes
         'terms-get' => self::READ,
         'content-upsert' => self::WRITE,
         'terms-set' => self::WRITE,
+        'content-csv-columns' => self::READ,
+        'content-csv-export' => self::READ,
+        'content-csv-open' => self::WRITE,
+        'content-csv-import' => self::WRITE,
         'guide' => self::READ,
         'wpml-check' => self::READ,
     ];

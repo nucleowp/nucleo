@@ -13,7 +13,7 @@ defined('ABSPATH') || exit;
 final class AbilityCommands
 {
     /** Comandi e gruppi già occupati da Commands, SiteCommands e DocsCommand. */
-    private const RESERVED = ['status', 'export', 'import', 'sync', 'docs', 'mcp', 'ability'];
+    private const RESERVED = ['status', 'export', 'import', 'sync', 'docs', 'mcp', 'ability', 'csv'];
 
     private const QUALITY_SCAN = 'nucleo/quality-scan';
 
