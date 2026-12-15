@@ -221,20 +221,34 @@ final class BindingResolver
         };
     }
 
-    /** Campo del modello sulla tassonomia del termine: null se non esiste o non ha un valore salvato. */
+    /**
+     * Campo del modello sulla tassonomia del termine: null se non esiste o non ha un valore salvato.
+     * Come per i post, <immagine>.alt è il testo alternativo e <file>.<parte> una parte del file.
+     */
     private static function termField(WP_Term $term, string $field): ?string
     {
+        $parts = explode('.', $field, 2);
+        $key = $parts[0];
+        $rest = $parts[1] ?? null;
         foreach (FieldValues::fieldsFor(['taxonomy' => $term->taxonomy]) as $def) {
-            if (($def['key'] ?? null) !== $field) {
+            if (($def['key'] ?? null) !== $key) {
                 continue;
             }
-            if (!metadata_exists('term', $term->term_id, $field)) {
+            if (!metadata_exists('term', $term->term_id, $key)) {
                 return null;
             }
+            $raw = get_term_meta($term->term_id, $key, true);
 
             // Il modello è già validato: ogni campo ha key, type e label.
             /** @var array{key: string, type: string, label: string, options?: list<array{value: string, label: string}>, fields?: list<array{key: string, type: string, label: string, options?: list<array{value: string, label: string}>}>} $def */
-            return self::nucleoValue($def, get_term_meta($term->term_id, $field, true));
+            if ($rest === null) {
+                return self::nucleoValue($def, $raw);
+            }
+            if ($def['type'] === 'image' && $rest === 'alt') {
+                return self::imageAlt($raw);
+            }
+
+            return $def['type'] === 'file' ? self::fileValue($raw, $rest) : null;
         }
 
         return null;

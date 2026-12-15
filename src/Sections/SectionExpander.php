@@ -528,8 +528,8 @@ final class SectionExpander
         $transformed = array_key_exists('format', $bind) || array_key_exists('equals', $bind) || array_key_exists('map', $bind);
         // empty: true su visible inverte la condizione (il nodo si vede quando il dato è vuoto).
         $empty = $key === 'visible' && ($bind['empty'] ?? null) === true;
-        // Sotto-campo alt: testo alternativo di un'immagine (post con campo image, o campo nucleo).
-        $alt = $key !== 'visible' && $sub === 'alt' && (($data['source'] ?? null) === 'nucleo' || (($data['source'] ?? null) === 'post' && ($data['field'] ?? null) === 'image'));
+        // Sotto-campo alt: testo alternativo di un'immagine (post con campo image, campo nucleo o campo del termine).
+        $alt = $key !== 'visible' && $sub === 'alt' && (in_array($data['source'] ?? null, ['nucleo', 'term'], true) || (($data['source'] ?? null) === 'post' && ($data['field'] ?? null) === 'image'));
         $allowed = $key === 'visible' || preg_match('/^(content|settings)\./', $key) === 1;
         // Un booleano collegato ai dati governa solo la visibilità.
         if (($ctx['types'][$parts[0]] ?? null) === 'boolean' && $key !== 'visible') {
