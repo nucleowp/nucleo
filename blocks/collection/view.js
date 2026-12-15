@@ -73,6 +73,24 @@
 		return current.pathname + (qs ? '?' + qs : '') + current.hash;
 	}
 
+	// Archivio di termine: null se il filtro archivio è l'unico valore (o manca), altrimenti l'URL dell'archivio con i parametri.
+	function archiveTarget(archive, params) {
+		if (!archive) return null;
+		const values = params.getAll(archive.name);
+		if (values.length === 1 && values[0] === archive.value) return null;
+		return endpointUrl(archive.url, params);
+	}
+
+	// Copia dei parametri senza la coppia del filtro archivio.
+	function withoutArchive(params, archive) {
+		const out = new URLSearchParams();
+		for (const [name, value] of params) {
+			if (archive && name === archive.name && value === archive.value) continue;
+			out.append(name, value);
+		}
+		return out;
+	}
+
 	// Forma compilata di un messaggio (docs/contracts/messages.md): JSON di segmenti, da un testo che inizia con "[".
 	// Restituisce la lista, o null se il testo è di un altro tipo o il JSON non è valido.
 	function compiledSegments(text) {
@@ -378,7 +396,7 @@
 		}
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, archiveTarget, withoutArchive, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -386,6 +404,11 @@
 		const doc = root.getAttribute('data-doc');
 		const node = root.getAttribute('data-nc-collection');
 		const ownParams = (root.getAttribute('data-params') || '').split(' ').filter(Boolean);
+		// Archivio di termine: nome, valore e URL insieme, altrimenti niente.
+		const archiveName = root.getAttribute('data-archive-name');
+		const archiveValue = root.getAttribute('data-archive-value');
+		const archiveUrl = root.getAttribute('data-archive-url');
+		const archive = archiveName && archiveValue && archiveUrl ? { name: archiveName, value: archiveValue, url: archiveUrl } : null;
 		// Pezzi fuori dalla radice: [data-nc-for="<nodo>"] nel documento (ADR-017 6). Quelli dentro la radice li trova la radice.
 		const parts = node ? Array.from(document.querySelectorAll('[data-nc-for]')).filter((el) => el.getAttribute('data-nc-for') === node && !root.contains(el)) : [];
 		// Ricerca nella radice e nei pezzi fuori.
@@ -435,6 +458,13 @@
 		};
 		const isDrawerOpen = () => !!panel && panel.classList.contains('is-open');
 		const currentParams = () => paramsFromEntries(new FormData(form));
+		// Se l'archivio di termine cambia la pagina, va all'archivio e non richiede nulla qui.
+		const toArchive = (params) => {
+			const url = archiveTarget(archive, params);
+			if (url === null) return false;
+			location.assign(url);
+			return true;
+		};
 		const loading = (kind) => setLoading(root, results, within('.nc-collection__more'), kind);
 		const load = async (url) => {
 			const headers = { Accept: 'application/json' };
@@ -724,7 +754,9 @@
 
 		// Ricarica i risultati con lo stato del modulo. Errore: invio GET senza script.
 		async function refresh() {
-			const params = currentParams();
+			const raw = currentParams();
+			if (toArchive(raw)) return;
+			const params = withoutArchive(raw, archive);
 			if (!emit(root, 'nc-collection:beforeupdate', { params }, true)) return;
 			const mine = ++seq;
 			loading('results');
@@ -747,7 +779,9 @@
 
 		// Anteprima (modalità differita): conteggi, badge, filtri, testi e chip. Risultati e URL non cambiano.
 		async function preview() {
-			const params = currentParams();
+			const raw = currentParams();
+			if (toArchive(raw)) return;
+			const params = withoutArchive(raw, archive);
 			// Contatore proprio: un'anteprima non scarta i risultati di un aggiornamento già partito.
 			const mine = ++previewSeq;
 			const commit = seq;
@@ -766,12 +800,14 @@
 		async function goToPage(link, more) {
 			const url = new URL(link.getAttribute('href'), location.href);
 			const page = url.searchParams.get(prefix + '_page');
-			const params = currentParams();
+			const raw = currentParams();
+			if (page) raw.set(prefix + '_page', page);
+			if (toArchive(raw)) return;
 			if (!page) {
 				location.assign(url.href);
 				return;
 			}
-			params.set(prefix + '_page', page);
+			const params = withoutArchive(raw, archive);
 			const mine = ++seq;
 			loading(more ? 'more' : 'results');
 			let data;

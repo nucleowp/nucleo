@@ -48,6 +48,7 @@ final class Slots
         'nc/collection-part' => 'Nucleo\\Runtime\\Collection\\CollectionPartSlot',
         'nc/native-form' => 'Nucleo\\Forms\\NativeFormSlot',
         'nc/repeater' => 'Nucleo\\Blocks\\Core\\RepeaterRenderer',
+        'nc/accordion' => 'Nucleo\\Blocks\\Core\\AccordionRenderer',
         'nc/query' => 'Nucleo\\Blocks\\Core\\QueryRenderer',
         // Solo Pro: senza il modulo multilingua il selettore non mostra nulla. I due Free non lo contengono.
         // Phase 1 names, kept for documents compiled before Phase 2.

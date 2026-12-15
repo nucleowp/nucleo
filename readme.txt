@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.2
+Stable tag: 0.8.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.3 =
+
+* New: nc/accordion can take its items from a repeater field of the post: `settings.field` names the field, `titleField` and `htmlField` the sub-fields (default `title` and `html`). The items are read at every request, and `faq` also produces the FAQPage data from them.
+* New: in a term archive, nc/collection with `archive` shows the term as chosen in the filter of its taxonomy: checked and among the active filters. Removing it or choosing another one leads to the archive of the content type with the chosen filters.
+* Other: Documentation updates.
 
 = 0.8.2 =
 

@@ -78,12 +78,32 @@ final class CollectionView
             $attrs .= ' data-endpoint="' . self::e($endpoint) . '"';
         }
 
+        // Archivio di un termine: il filtro del termine mostra il valore come scelto (solo filtri e chip), il reset porta all'archivio.
+        $view = null;
+        $reset = '';
+        $archive = $context !== null ? self::archive($config, $context) : null;
+        if ($archive !== null) {
+            $filter = $archive['filter'];
+            $key = $filter['key'];
+            $values = self::chosen($state, $key);
+            if (!in_array($archive['value'], $values, true)) {
+                $values[] = $archive['value'];
+            }
+            $view = new CollectionState(array_merge($state->values, [$key => $values]), $state->sort, $state->page);
+            $query = $state->query($config);
+            unset($query[$config->filterName($filter)]);
+            $reset = self::e(add_query_arg($query, $archive['url']));
+            $attrs .= ' data-archive-name="' . self::e($config->filterName($filter)) . '"'
+                . ' data-archive-value="' . self::e($archive['value']) . '"'
+                . ' data-archive-url="' . self::e($archive['url']) . '"';
+        }
+
         // Corpo del form: l'albero del preset, oppure i pezzi nel layout della composizione.
         $body = $composed
-            ? self::composed($data, $config, $state, $page)
+            ? self::composed($data, $config, $state, $page, $view, $reset)
             : CollectionExpander::render(
                 CollectionExpander::tree($config, $data),
-                fn (array $part): string => self::part($part, $data, $config, $state, $page)
+                fn (array $part): string => self::part($part, $data, $config, $state, $page, '', $view, $reset)
             );
 
         return '<div class="' . self::e($class) . '"' . $attrs . '>'
@@ -103,8 +123,10 @@ final class CollectionView
      * con $for (pezzo fuori dalla collection), data-nc-for sulla radice. Vuoto se il pezzo non ha nulla da mostrare.
      * @param array<string,mixed> $part
      * @param array<string,mixed> $data dati dello slot della collection
+     * @param CollectionState|null $view stato con il valore dell'archivio: solo per filtri e chip; null = $state
+     * @param string $reset href (già escapato) del link di reset; vuoto = "?"
      */
-    public static function part(array $part, array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, string $for = ''): string
+    public static function part(array $part, array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, string $for = '', ?CollectionState $view = null, string $reset = ''): string
     {
         $name = is_string($part['part'] ?? null) ? $part['part'] : '';
         $key = is_string($part['key'] ?? null) ? $part['key'] : '';
@@ -112,13 +134,13 @@ final class CollectionView
         // Icone del pezzo (CollectionPartRenderer::data), solo se il pezzo ha settings.icons.
         $icons = is_array($part['icons'] ?? null) ? $part['icons'] : [];
         $html = match ($name) {
-            'filter' => self::filterPart($key, $icons, $data, $config, $state, $page),
+            'filter' => self::filterPart($key, $icons, $data, $config, $view ?? $state, $page),
             'sort' => self::sortControl($data, $config, $state),
-            'active' => self::activeChips($data, $config, $state, $page),
+            'active' => self::activeChips($data, $config, $view ?? $state, $page),
             'apply' => '<button type="submit" class="nc-collection__apply">' . self::applyContent($data, 'apply', $config, $page, $icons) . '</button>',
             'views' => self::viewControl($data, $config),
             'count' => self::countPart($part, $data, $config, $state, $page),
-            'reset' => self::resetPart($part),
+            'reset' => self::resetPart($part, $reset),
             default => '',
         };
 
@@ -130,15 +152,39 @@ final class CollectionView
      * Il composto: i pezzi nei segnaposto del layout (CardRenderer::parts); un id sconosciuto non stampa nulla.
      * @param array<string,mixed> $data
      */
-    private static function composed(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
+    private static function composed(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, ?CollectionState $view, string $reset): string
     {
         $parts = is_array($data['parts'] ?? null) ? $data['parts'] : [];
 
         return preg_replace_callback(
             CollectionPart::MARKER_RE,
-            fn (array $m): string => is_array($parts[$m[1]] ?? null) ? self::part($parts[$m[1]], $data, $config, $state, $page) : '',
+            fn (array $m): string => is_array($parts[$m[1]] ?? null) ? self::part($parts[$m[1]], $data, $config, $state, $page, '', $view, $reset) : '',
             CardRenderer::parts($data['layout'])
         ) ?? '';
+    }
+
+    /**
+     * Il filtro di tassonomia del termine dell'archivio, il suo slug e l'URL dell'archivio del tipo.
+     * Null se manca uno dei tre: in quel caso l'archivio non cambia nulla.
+     * @param array{taxonomy: string, term: int} $context
+     * @return array{filter: array<string,mixed>, value: string, url: string}|null
+     */
+    private static function archive(CollectionConfig $config, array $context): ?array
+    {
+        $filter = null;
+        foreach ($config->filters as $candidate) {
+            if ($candidate['type'] === 'taxonomy' && $candidate['taxonomy'] === $context['taxonomy']) {
+                $filter = $candidate;
+                break;
+            }
+        }
+        $term = get_term($context['term'], $context['taxonomy']);
+        $url = get_post_type_archive_link($config->postType);
+        if ($filter === null || !$term instanceof \WP_Term || !is_string($url) || $url === '') {
+            return null;
+        }
+
+        return ['filter' => $filter, 'value' => $term->slug, 'url' => $url];
     }
 
     /**
@@ -202,11 +248,11 @@ final class CollectionView
     }
 
     /** @param array<string,mixed> $part */
-    private static function resetPart(array $part): string
+    private static function resetPart(array $part, string $href): string
     {
         $text = is_string($part['reset'] ?? null) ? $part['reset'] : '';
 
-        return '<a class="' . self::e(self::className($part, 'class', 'nc-collection-reset')) . '" href="?">' . self::e($text !== '' ? $text : __('Reset filters', 'nucleo')) . '</a>';
+        return '<a class="' . self::e(self::className($part, 'class', 'nc-collection-reset')) . '" href="' . ($href !== '' ? $href : '?') . '">' . self::e($text !== '' ? $text : __('Reset filters', 'nucleo')) . '</a>';
     }
 
     /**

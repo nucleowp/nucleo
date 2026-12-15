@@ -4,7 +4,7 @@
   "title": "Accordion",
   "category": "interactive",
   "description": "List of expandable sections based on details and summary.",
-  "aiHints": "Each item has a short title and text content, either in content.items or as nc/accordion-item children, never both. Use children when the panel holds blocks, for example nc/menu. Use openFirst only if the first item is the most important. collapseBelow md, with nc/accordion-item children holding nc/menu, is the footer link column that folds on mobile: from md up every panel is open and the summary has no icon, below it works as usual; style display {md: grid} and columns {md: 3} put the columns side by side. Its parts for style.parts are item, summary and panel, for example style.parts.summary.fontWeight 600.",
+  "aiHints": "Each item has a short title and text content, either in content.items or as nc/accordion-item children, never both. For questions stored in a repeater field of the post, set settings.field to that field, with titleField and htmlField naming its sub-fields: the items are read at request time and faq works with them. Use children when the panel holds blocks, for example nc/menu. Use openFirst only if the first item is the most important. collapseBelow md, with nc/accordion-item children holding nc/menu, is the footer link column that folds on mobile: from md up every panel is open and the summary has no icon, below it works as usual; style display {md: grid} and columns {md: 3} put the columns side by side. Its parts for style.parts are item, summary and panel, for example style.parts.summary.fontWeight 600.",
   "content": {
     "items": {
       "type": "array",
@@ -18,6 +18,9 @@
   "settings": {
     "openFirst": { "type": "boolean", "default": false },
     "faq": { "type": "boolean", "default": false },
+    "field": { "type": "string", "description": "Key of a repeater field of the current post: one item per row, read at request time. Excludes content.items and children." },
+    "titleField": { "type": "string", "default": "title", "description": "Row sub-field used as the item title." },
+    "htmlField": { "type": "string", "default": "html", "description": "Row sub-field used as the item text." },
     "icon": { "type": "string", "enum": ["chevron", "plus"], "default": "chevron", "description": "Preset of settings.icons.summary.name." },
     "collapseBelow": { "type": "string", "enum": ["none", "md", "lg", "xl"], "default": "none" }
   },

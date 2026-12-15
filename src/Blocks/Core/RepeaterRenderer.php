@@ -75,7 +75,7 @@ final class RepeaterRenderer implements Renderer, DynamicRenderer, NodeValidator
      *
      * @return array<mixed>|null
      */
-    private static function rows(string $field): ?array
+    public static function rows(string $field): ?array
     {
         $item = Loop::item();
         if ($item !== null && array_key_exists($field, $item)) {

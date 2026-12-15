@@ -6,15 +6,20 @@ namespace Nucleo\Blocks\Core;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Blocks\DynamicRenderer;
 use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
 use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Compiler\RichText;
 use Nucleo\Schema\ValidationError;
 
-/** Basato su details/summary: nessuno script di apertura; collapseBelow usa view.js. */
-final class AccordionRenderer implements Renderer, NodeValidator
+/**
+ * Basato su details/summary: nessuno script di apertura; collapseBelow usa view.js.
+ * Con settings.field le voci vengono dalle righe di un campo ripetitore, lette a ogni richiesta.
+ */
+final class AccordionRenderer implements Renderer, DynamicRenderer, NodeValidator
 {
     /** Valori di collapseBelow con la classe nc-accordion--collapse-<bp>. */
     private const COLLAPSE = ['md', 'lg', 'xl'];
@@ -25,6 +30,27 @@ final class AccordionRenderer implements Renderer, NodeValidator
         // Icona del summary: plus e chevron (predefinita) restano disegnati dal CSS; un'altra icona con svg è uno span a fine summary.
         $icon = IconSlot::resolve('nc/accordion', $node->settings, 'summary')['name'];
         $iconSpan = $icon === '' || $icon === 'plus' || $icon === 'chevron' ? '' : IconSlot::span($icon, 'nc-accordion__icon');
+
+        // Icona a destra del summary: il CSS la disegna, il marcatore nativo e nascosto; con un'icona propria il marcatore si nasconde.
+        $modifier = $icon === 'plus' ? ' nc-accordion--plus' : ($iconSpan !== '' ? ' nc-accordion--icon' : '');
+        $below = $node->settings['collapseBelow'] ?? null;
+        $collapse = is_string($below) && in_array($below, self::COLLAPSE, true)
+            ? ' nc-accordion--collapse-' . $below
+            : '';
+        $classes = $ctx->classes($node) . $modifier . $collapse;
+
+        $field = is_string($node->settings['field'] ?? null) ? $node->settings['field'] : '';
+        if ($field !== '') {
+            return $ctx->slot('nc/accordion', [
+                'class' => $classes,
+                'openFirst' => $openFirst,
+                'icon' => $iconSpan,
+                'faq' => ($node->settings['faq'] ?? false) === true,
+                'field' => $field,
+                'titleField' => self::name($node->settings['titleField'] ?? null, 'title'),
+                'htmlField' => self::name($node->settings['htmlField'] ?? null, 'html'),
+            ], '');
+        }
 
         $items = $node->content['items'] ?? [];
         $items = is_array($items) ? $items : [];
@@ -46,42 +72,68 @@ final class AccordionRenderer implements Renderer, NodeValidator
                 $html = preg_replace('/<details(?=[\s>])/', '<details open', $html, 1) ?? $html;
             }
         } else {
-            $index = 0;
+            $list = [];
             foreach ($items as $item) {
                 if (!is_array($item)) {
                     continue;
                 }
 
-                $title = is_string($item['title'] ?? null) ? $item['title'] : '';
-                $body = is_string($item['html'] ?? null) ? $item['html'] : '';
-                $open = $openFirst && $index === 0 ? ' open' : '';
-                $index++;
-
-                $html .= '<details class="nc-accordion__item"' . $open . '>'
-                    . '<summary>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . $iconSpan . '</summary>'
-                    . '<div class="nc-accordion__panel">' . $ctx->richText($body) . '</div>'
-                    . '</details>';
+                $list[] = [
+                    'title' => is_string($item['title'] ?? null) ? $item['title'] : '',
+                    'html' => is_string($item['html'] ?? null) ? $item['html'] : '',
+                ];
             }
+            $html = self::itemsHtml($list, $openFirst, $iconSpan, static fn (string $body): string => $ctx->richText($body));
         }
-
-        // Icona a destra del summary: il CSS la disegna, il marcatore nativo e nascosto; con un'icona propria il marcatore si nasconde.
-        $modifier = $icon === 'plus' ? ' nc-accordion--plus' : ($iconSpan !== '' ? ' nc-accordion--icon' : '');
-        $below = $node->settings['collapseBelow'] ?? null;
-        $collapse = is_string($below) && in_array($below, self::COLLAPSE, true)
-            ? ' nc-accordion--collapse-' . $below
-            : '';
-        $class = htmlspecialchars($ctx->classes($node) . $modifier . $collapse, ENT_QUOTES, 'UTF-8');
 
         $schema = '';
         if (($node->settings['faq'] ?? false) === true && (bool) apply_filters('nucleo/faq_schema', true)) {
             $schema = self::faqSchema($items);
         }
 
-        return '<div class="' . $class . '">' . $html . '</div>' . $schema;
+        return '<div class="' . htmlspecialchars($classes, ENT_QUOTES, 'UTF-8') . '">' . $html . '</div>' . $schema;
+    }
+
+    /** @param array<string,mixed> $data */
+    public function renderSlot(array $data): string
+    {
+        $field = is_string($data['field'] ?? null) ? $data['field'] : '';
+        $titleField = self::name($data['titleField'] ?? null, 'title');
+        $htmlField = self::name($data['htmlField'] ?? null, 'html');
+
+        $items = [];
+        foreach (RepeaterRenderer::rows($field) ?? [] as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $title = is_string($row[$titleField] ?? null) ? $row[$titleField] : '';
+            if (trim($title) === '') {
+                continue;
+            }
+            $items[] = [
+                'title' => $title,
+                'html' => is_string($row[$htmlField] ?? null) ? $row[$htmlField] : '',
+            ];
+        }
+        if ($items === []) {
+            return '';
+        }
+
+        $class = is_string($data['class'] ?? null) ? $data['class'] : '';
+        $iconSpan = is_string($data['icon'] ?? null) ? $data['icon'] : '';
+        $html = self::itemsHtml($items, ($data['openFirst'] ?? false) === true, $iconSpan, [RichText::class, 'clean']);
+
+        $schema = '';
+        if (($data['faq'] ?? false) === true && (bool) apply_filters('nucleo/faq_schema', true)) {
+            $schema = self::faqSchema($items);
+        }
+
+        return '<div class="' . htmlspecialchars($class, ENT_QUOTES, 'UTF-8') . '">' . $html . '</div>' . $schema;
     }
 
     /**
-     * Items e figli si escludono; senza nessuno l'accordion è vuoto. Il FAQ JSON-LD legge content.items.
+     * Items e figli si escludono; con settings.field le voci vengono dal campo e non servono né items né figli.
+     * Il FAQ JSON-LD legge le voci (content.items o righe del campo).
      */
     public function validateNode(array $node, string $path): array
     {
@@ -91,6 +143,29 @@ final class AccordionRenderer implements Renderer, NodeValidator
         $settings = is_array($node['settings'] ?? null) ? $node['settings'] : [];
         $errors = [];
 
+        $hasField = array_key_exists('field', $settings);
+        $field = $settings['field'] ?? null;
+        $fieldSet = is_string($field) && $field !== '';
+        if ($hasField && !$fieldSet) {
+            $errors[] = new ValidationError(
+                "$path/settings/field",
+                __('nc/accordion field must be the key of a repeater field of the post', 'nucleo'),
+                $field,
+                [],
+                __('set the repeater field key, or remove settings.field', 'nucleo'),
+                'field_missing',
+            );
+        }
+        if ($fieldSet && ($items !== [] || $children !== [])) {
+            $errors[] = new ValidationError(
+                "$path/settings/field",
+                __('nc/accordion reads its items from settings.field, not from content.items or children', 'nucleo'),
+                $field,
+                [],
+                __('remove content.items and children, or remove settings.field', 'nucleo'),
+                'field_and_items',
+            );
+        }
         if ($items !== [] && $children !== []) {
             $errors[] = new ValidationError(
                 "$path/children",
@@ -101,7 +176,7 @@ final class AccordionRenderer implements Renderer, NodeValidator
                 'items_and_children',
             );
         }
-        if ($items === [] && $children === []) {
+        if ($items === [] && $children === [] && !$hasField) {
             $errors[] = new ValidationError(
                 "$path/children",
                 __('nc/accordion needs content.items or nc/accordion-item children', 'nucleo'),
@@ -123,6 +198,31 @@ final class AccordionRenderer implements Renderer, NodeValidator
         }
 
         return $errors;
+    }
+
+    /**
+     * Markup delle voci: titolo escapato, pannello passato da $panel (già pulito). Con $openFirst apre la prima.
+     * @param list<array{title:string,html:string}> $items
+     */
+    private static function itemsHtml(array $items, bool $openFirst, string $iconSpan, callable $panel): string
+    {
+        $html = '';
+        foreach ($items as $index => $item) {
+            $open = $openFirst && $index === 0 ? ' open' : '';
+
+            $html .= '<details class="nc-accordion__item"' . $open . '>'
+                . '<summary>' . htmlspecialchars($item['title'], ENT_QUOTES, 'UTF-8') . $iconSpan . '</summary>'
+                . '<div class="nc-accordion__panel">' . $panel($item['html']) . '</div>'
+                . '</details>';
+        }
+
+        return $html;
+    }
+
+    /** Nome di un sottocampo: stringa non vuota, altrimenti il default. */
+    private static function name(mixed $value, string $default): string
+    {
+        return is_string($value) && $value !== '' ? $value : $default;
     }
 
     /**

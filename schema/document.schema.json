@@ -4886,6 +4886,18 @@
             "faq": {
               "type": "boolean"
             },
+            "field": {
+              "description": "Key of a repeater field of the current post: one item per row, read at request time. Excludes content.items and children.",
+              "type": "string"
+            },
+            "titleField": {
+              "description": "Row sub-field used as the item title.",
+              "type": "string"
+            },
+            "htmlField": {
+              "description": "Row sub-field used as the item text.",
+              "type": "string"
+            },
             "icon": {
               "enum": [
                 "chevron",
@@ -5020,6 +5032,9 @@
                   "content.items",
                   "settings.openFirst",
                   "settings.faq",
+                  "settings.field",
+                  "settings.titleField",
+                  "settings.htmlField",
                   "settings.icon",
                   "settings.collapseBelow"
                 ]
