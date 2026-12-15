@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.1
+Stable tag: 0.8.2
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.2 =
+
+* New: nc/collection shows when it is loading. During a request for filters, pages or "Load more" the root has `aria-busy="true"` and `data-loading` (`results` or `more`), the results have `aria-busy="true"` and the "Load more" link is disabled, so repeated clicks are ignored. By default the results being updated are dimmed and "Load more" shows a spinning indicator.
+* New: `style.custom` has the `busy` state (`[aria-busy="true"]`) to style a block while it loads.
+* Other: Documentation updates.
 
 = 0.8.1 =
 

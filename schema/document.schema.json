@@ -579,6 +579,7 @@
                     "current",
                     "selected",
                     "pressed",
+                    "busy",
                     "invalid",
                     "required",
                     "placeholder-shown",
@@ -595,7 +596,7 @@
                 },
                 {
                   "type": "string",
-                  "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
+                  "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|busy|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
                 }
               ]
             },
@@ -622,6 +623,7 @@
                       "current",
                       "selected",
                       "pressed",
+                      "busy",
                       "invalid",
                       "required",
                       "placeholder-shown",
@@ -638,7 +640,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
+                    "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|busy|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
                   }
                 ]
               }
@@ -828,6 +830,7 @@
                     "current",
                     "selected",
                     "pressed",
+                    "busy",
                     "invalid",
                     "required",
                     "placeholder-shown",
@@ -844,7 +847,7 @@
                 },
                 {
                   "type": "string",
-                  "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
+                  "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|busy|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
                 }
               ]
             },
@@ -871,6 +874,7 @@
                       "current",
                       "selected",
                       "pressed",
+                      "busy",
                       "invalid",
                       "required",
                       "placeholder-shown",
@@ -887,7 +891,7 @@
                   },
                   {
                     "type": "string",
-                    "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
+                    "pattern": "^not:(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|busy|invalid|required|placeholder-shown|target|is:[a-z][a-z0-9-]{0,30}|has:(?:a|li|ul|ol|p|span|img|svg|path|legend|label|input|select|textarea|button|h1|h2|h3|h4|h5|h6|strong|em|figure|figcaption|table|tr|td|th|summary|details|nav|header|footer|picture|video|iframe|blockquote|hr|small|code|\\.nc-[a-z0-9]+(?:-[a-z0-9]+)*(?:__[a-z0-9-]+)?(?:--[a-z0-9-]+)?|\\.u-[a-z][a-z0-9-]{0,40}))$"
                   }
                 ]
               }
@@ -1369,7 +1373,7 @@
       "$comment": "Generated by bin/schema-build from Nucleo\\Css\\RoleStyles: do not edit by hand.",
       "type": "object",
       "patternProperties": {
-        "^(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|invalid|required|placeholder-shown|target)$": {
+        "^(?:hover|focus|focus-visible|focus-within|active|visited|checked|disabled|open|expanded|opened|empty|current|selected|pressed|busy|invalid|required|placeholder-shown|target)$": {
           "type": "object",
           "propertyNames": {
             "anyOf": [

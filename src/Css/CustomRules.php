@@ -40,6 +40,8 @@ final class CustomRules
         'current' => '.is-current',
         'selected' => '[aria-selected="true"]',
         'pressed' => '[aria-pressed="true"]',
+        // Contenitore che sta caricando (nc/collection durante una richiesta): aria-busy vero.
+        'busy' => '[aria-busy="true"]',
         'invalid' => ':is(:user-invalid,[aria-invalid="true"])',
         'required' => ':required',
         'placeholder-shown' => ':placeholder-shown',

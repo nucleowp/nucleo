@@ -584,6 +584,48 @@
   align-items: center;
 }
 
+/* Caricamento (view.js): aria-busy sulla radice, data-loading="results" mentre i risultati si aggiornano,
+   "Carica altri" con aria-disabled e is-loading finché arriva la risposta. Si cambia con style.custom, stato busy. */
+.nc-collection[data-loading="results"] .nc-collection__results {
+  opacity: 0.6;
+  transition: opacity 0.15s;
+}
+
+.nc-collection__more[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.nc-collection__more.is-loading {
+  gap: 0.5em;
+}
+
+.nc-collection__more.is-loading::after {
+  content: "";
+  width: 1em;
+  height: 1em;
+  box-sizing: border-box;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: nc-collection-spin 0.7s linear infinite;
+}
+
+@keyframes nc-collection-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-collection[data-loading="results"] .nc-collection__results {
+    transition: none;
+  }
+
+  .nc-collection__more.is-loading::after {
+    animation-duration: 2s;
+  }
+}
+
 /* Icona del pulsante Applica: un cerchio con il simbolo dentro. */
 .nc-collection__apply-icon {
   display: inline-flex;

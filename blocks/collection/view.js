@@ -362,7 +362,23 @@
 		liveTimer = setTimeout(refreshLive, LIVE_DELAY);
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter };
+	// Stato di caricamento (kind: 'results', 'more' o null): aria-busy sulla radice e sui risultati, data-loading con il
+	// tipo sulla radice, link "Carica altri" disattivati (aria-disabled) e, se la richiesta è loro, con la classe is-loading.
+	function setLoading(root, results, moreLinks, kind) {
+		for (const el of [root, results]) {
+			if (kind) el.setAttribute('aria-busy', 'true');
+			else el.removeAttribute('aria-busy');
+		}
+		if (kind) root.setAttribute('data-loading', kind);
+		else root.removeAttribute('data-loading');
+		for (const link of moreLinks) {
+			if (kind) link.setAttribute('aria-disabled', 'true');
+			else link.removeAttribute('aria-disabled');
+			link.classList.toggle('is-loading', kind === 'more');
+		}
+	}
+
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -419,6 +435,7 @@
 		};
 		const isDrawerOpen = () => !!panel && panel.classList.contains('is-open');
 		const currentParams = () => paramsFromEntries(new FormData(form));
+		const loading = (kind) => setLoading(root, results, within('.nc-collection__more'), kind);
 		const load = async (url) => {
 			const headers = { Accept: 'application/json' };
 			if (root.dataset.restNonce) headers['X-WP-Nonce'] = root.dataset.restNonce;
@@ -710,6 +727,7 @@
 			const params = currentParams();
 			if (!emit(root, 'nc-collection:beforeupdate', { params }, true)) return;
 			const mine = ++seq;
+			loading('results');
 			let data;
 			try {
 				data = await load(endpointUrl(endpoint, params));
@@ -717,8 +735,10 @@
 				form.submit();
 				return;
 			}
+			// Una richiesta più recente tiene lo stato di caricamento e lo toglie quando finisce.
 			if (mine !== seq) return;
 			results.innerHTML = data.html;
+			loading(null);
 			applyResponse(data);
 			history.replaceState(null, '', mergeUrl(location.href, prefix, params, ownParams));
 			scheduleLive();
@@ -753,6 +773,7 @@
 			}
 			params.set(prefix + '_page', page);
 			const mine = ++seq;
+			loading(more ? 'more' : 'results');
 			let data;
 			try {
 				data = await load(endpointUrl(endpoint, params, more ? { append: '1' } : null));
@@ -763,11 +784,13 @@
 			if (mine !== seq) return;
 			if (more) {
 				const added = appendItems(data.html);
+				loading(null);
 				applyResponse(data);
 				focusFirst(added);
 				return;
 			}
 			results.innerHTML = data.html;
+			loading(null);
 			applyResponse(data);
 			history.pushState(null, '', mergeUrl(location.href, prefix, params, ownParams));
 			results.focus();
@@ -908,6 +931,8 @@
 			const pagerLink = hit(event.target, '.nc-collection__pager a');
 			if (pagerLink) {
 				event.preventDefault();
+				// Link disattivato durante una richiesta: niente doppi clic.
+				if (pagerLink.getAttribute('aria-disabled') === 'true') return;
 				goToPage(pagerLink, pagerLink.classList.contains('nc-collection__more'));
 				return;
 			}
