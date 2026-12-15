@@ -101,7 +101,14 @@ final class TokenSet implements TokenResolver, KeyframeSource
             'min' => 360,
             'max' => 1920,
         ],
+        // Resa del testo: nessuna variabile CSS e nessuna voce in theme.json. antialiased scrive una regola su body.
+        'rendering' => [
+            'smoothing' => 'auto',
+        ],
     ];
+
+    /** Valori di rendering.smoothing: auto lascia la resa del sistema. */
+    private const SMOOTHING = ['auto', 'antialiased'];
 
     /**
      * @param array<string, array<int|string, mixed>> $groups
@@ -145,6 +152,11 @@ final class TokenSet implements TokenResolver, KeyframeSource
                 if ($group === 'fluid' && !in_array($key, ['min', 'max'], true)) {
                     // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
                     throw new InvalidArgumentException(sprintf(/* translators: %s: token key. */ __('Invalid fluid key: %s (allowed: min, max)', 'nucleo'), $key));
+                }
+                // Il gruppo rendering ha solo smoothing.
+                if ($group === 'rendering' && $key !== 'smoothing') {
+                    // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                    throw new InvalidArgumentException(sprintf(/* translators: %s: token key. */ __('Invalid rendering key: %s (allowed: smoothing)', 'nucleo'), $key));
                 }
                 // Chiavi nuove ammesse (space.20, color.brand): i documenti le citano come $gruppo.chiave.
                 if (!array_key_exists($key, self::DEFAULTS[$group]) && preg_match(self::KEY_PATTERN, (string) $key) !== 1) {
@@ -227,15 +239,19 @@ final class TokenSet implements TokenResolver, KeyframeSource
     {
         $decls = [];
         foreach ($this->groups as $group => $values) {
-            if ($group === 'fluid') {
+            if ($group === 'fluid' || $group === 'rendering') {
                 continue;
             }
             foreach ($values as $key => $value) {
                 $decls[] = "--nc-$group-$key:" . $this->cssValue($group, $value);
             }
         }
+        // auto: nessuna regola, il browser usa la resa del sistema.
+        $body = $this->groups['rendering']['smoothing'] === 'antialiased'
+            ? 'body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}'
+            : '';
 
-        return ':root{' . implode(';', $decls) . '}';
+        return ':root{' . implode(';', $decls) . '}' . $body;
     }
 
     /** @return array<string, mixed> */
@@ -287,8 +303,8 @@ final class TokenSet implements TokenResolver, KeyframeSource
             return null;
         }
         [$group, $key] = explode('.', substr($token, 1), 2);
-        // Il gruppo fluid non scrive variabili CSS: $fluid.min non si può citare nei documenti.
-        if ($group === 'fluid') {
+        // I gruppi fluid e rendering non scrivono variabili CSS: $fluid.min non si può citare nei documenti.
+        if ($group === 'fluid' || $group === 'rendering') {
             return null;
         }
 
@@ -360,6 +376,13 @@ final class TokenSet implements TokenResolver, KeyframeSource
             if (!is_int($value) || $value < self::FLUID_LIMIT_MIN || $value > self::FLUID_LIMIT_MAX) {
                 // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
                 throw $bad(__('expected an integer in px from 240 to 3840', 'nucleo'));
+            }
+            return $value;
+        }
+        if ($group === 'rendering') {
+            if (!in_array($value, self::SMOOTHING, true)) {
+                // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- messaggio per JSON e WP_Error, escapato da chi lo stampa in HTML.
+                throw $bad(__('expected "auto" or "antialiased"', 'nucleo'));
             }
             return $value;
         }
