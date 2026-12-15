@@ -431,6 +431,7 @@ final class WpDataReader implements DataReader
             'description' => $term->description,
             'url' => $this->termUrl($term),
             'count' => (int) $term->count,
+            'taxonomy' => $term->taxonomy,
             default => $this->termModelValue($term, $name),
         };
     }

@@ -196,6 +196,7 @@ final class ScopeFactory
                 'description' => $this->plain(TypeKind::Text),
                 'url' => $this->plain(TypeKind::Url),
                 'count' => $this->plain(TypeKind::Number),
+                'taxonomy' => $this->plain(TypeKind::Text),
             ];
             foreach ($this->fieldsOf('taxonomy', $taxonomy) as $key => $info) {
                 $fields[$key] ??= $info;
