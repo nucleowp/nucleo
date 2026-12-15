@@ -64,6 +64,9 @@ final class Areas
                 continue;
             }
             $rt = is_array($layout['rt'] ?? null) ? $layout['rt'] : [];
+            if (isset($rt['noindex'])) {
+                \Nucleo\Seo\Noindex::apply($rt['noindex']);
+            }
             Frontend::ensureTokens();
             self::enqueue($rt);
             Slots::setDocument((int) $hit['layout']);

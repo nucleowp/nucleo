@@ -970,6 +970,12 @@ final class DocumentService
             'siteScripts' => $compiled->assets['siteScripts'] ?? [],
         ];
 
+        // meta.seo.noindex: true o espressione compilata, valutata a ogni richiesta (Seo\\Noindex).
+        $noindex = \Nucleo\Seo\Noindex::compile($document);
+        if ($noindex !== false) {
+            $runtime['noindex'] = $noindex;
+        }
+
         // meta.seo solo se il documento ne ha: senza, il frontend non carica il modulo SEO.
         $seo = $document['meta']['seo'] ?? null;
         if (is_array($seo) && $seo !== []) {

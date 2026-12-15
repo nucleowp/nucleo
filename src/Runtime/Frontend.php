@@ -111,6 +111,10 @@ final class Frontend
             return;
         }
 
+        // noindex come espressione: HeadMeta stampa solo il valore true.
+        if (is_array($rt['noindex'] ?? null)) {
+            \Nucleo\Seo\Noindex::apply($rt['noindex']);
+        }
         // meta.seo del documento: solo se presente, così le pagine senza SEO non caricano il modulo.
         $seo = $rt['seo'] ?? null;
         if (is_array($seo) && $seo !== []) {

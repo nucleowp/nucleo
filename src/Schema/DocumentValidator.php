@@ -105,6 +105,10 @@ final class DocumentValidator
         if (is_array($doc['root'] ?? null)) {
             $this->walk($doc['root'], '/root', null, $ids, $walked, ExprScopes::root($doc));
         }
+        $noindex = $doc['meta']['seo']['noindex'] ?? null;
+        if (is_array($noindex)) {
+            $this->checkExprForm($noindex, '/meta/seo/noindex', Destination::for('visible'), ExprScopes::root($doc), [], $walked);
+        }
 
         // Un id o un className che la regola rifiuta lo segnala walk() con la regola e la proposta: l'errore dello schema sullo stesso campo si toglie.
         $idPaths = [];

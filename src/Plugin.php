@@ -168,6 +168,7 @@ final class Plugin
         // Solo le richieste della sitemap: le altre pagine non caricano il modulo né il filtro.
         if (str_contains($uri, 'sitemap')) {
             StructuredData::registerSitemap();
+            \Nucleo\Seo\Noindex::registerSitemap();
         }
     }
 

@@ -33,7 +33,13 @@
             "title": { "type": "string", "maxLength": 70 },
             "description": { "type": "string", "maxLength": 170 },
             "image": { "type": "string", "format": "uri" },
-            "noindex": { "type": "boolean" },
+            "noindex": {
+              "description": "true: pagina fuori dagli indici. {expr}: condizione valutata a ogni richiesta (per esempio term.count < 2 in un layout di archivio); vale anche per la sitemap dei termini.",
+              "oneOf": [
+                { "type": "boolean" },
+                { "type": "object", "required": ["expr"], "additionalProperties": false, "properties": { "expr": { "type": "string", "minLength": 1 } } }
+              ]
+            },
             "breadcrumbs": { "type": "boolean", "description": "false: niente BreadcrumbList automatico su questa pagina." },
             "schema": {
               "description": "Nodi schema.org della pagina (Service, Product, ContactPage...). Il valore \"@business\" rimanda all'azienda del sito.",

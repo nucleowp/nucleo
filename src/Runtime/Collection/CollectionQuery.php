@@ -977,10 +977,15 @@ final class CollectionQuery
     private static function counts(CollectionConfig $config, CollectionState $state, array $options, ?array $context): array
     {
         $counts = [];
+        // Archivio di termine con l'archivio del tipo: il filtro della stessa tassonomia porta a quell'archivio
+        // (CollectionView::archive), quindi le sue opzioni contano i contenuti senza il termine corrente.
+        $free = $context !== null && is_string(get_post_type_archive_link($config->postType));
         foreach ($config->filters as $filter) {
             $key = $filter['key'];
             if ($filter['type'] === 'taxonomy') {
-                $ids = self::matchingIds($config, $state->without($key), $context);
+                $own = $free && $context !== null && $filter['taxonomy'] === $context['taxonomy'];
+                $free = $free && !$own;
+                $ids = self::matchingIds($config, $state->without($key), $own ? null : $context);
                 $counts[$key] = self::termCounts($ids, $filter['taxonomy']);
             } elseif ($filter['type'] === 'field' && in_array($filter['fieldType'], ['select', 'boolean', 'relation'], true)) {
                 $ids = self::matchingIds($config, $state->without($key), $context);
