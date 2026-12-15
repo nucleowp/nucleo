@@ -211,6 +211,13 @@ final class BindingResolver
             return null;
         }
 
+        if (str_starts_with($field, 'counts.')) {
+            // Contenuti di un solo tipo collegati al termine; count di WordPress li somma tutti.
+            $type = substr($field, 7);
+
+            return CollectionQuery::postTypeAllowed($type) ? (string) TermCounts::count($term->term_id, $term->taxonomy, $type) : null;
+        }
+
         return match ($field) {
             'name' => self::scalar($term->name),
             'description' => self::scalar($term->description),

@@ -77,12 +77,19 @@ final class FieldCatalog
 
     private static function term(string $field): ?string
     {
-        if (in_array($field, self::FIXED['term'], true) || ModelRepository::model()['fieldGroups'] === []) {
+        if (in_array($field, self::FIXED['term'], true)) {
+            return null;
+        }
+        if (str_starts_with($field, 'counts.')) {
+            // counts.<tipo>: il tipo deve essere ammesso nelle collezioni; la tassonomia del termine non si conosce qui.
+            return CollectionQuery::postTypeAllowed(substr($field, 7)) ? null : self::unknown('term', $field, [...self::FIXED['term'], 'counts.<type>']);
+        }
+        if (ModelRepository::model()['fieldGroups'] === []) {
             return null;
         }
         $fields = self::fieldsOf('taxonomy');
 
-        return self::inFields($fields, $field, 'term', [...self::FIXED['term'], ...self::keys($fields)]);
+        return self::inFields($fields, $field, 'term', [...self::FIXED['term'], 'counts.<type>', ...self::keys($fields)]);
     }
 
     private static function nucleo(string $field): ?string

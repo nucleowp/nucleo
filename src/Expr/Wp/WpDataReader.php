@@ -8,6 +8,7 @@ defined('ABSPATH') || exit;
 
 use Nucleo\Bindings\BindingResolver;
 use Nucleo\Bindings\RefCounts;
+use Nucleo\Bindings\TermCounts;
 use Nucleo\Content\FieldValues;
 use Nucleo\Expr\DataReader;
 use Nucleo\Expr\Entity;
@@ -422,6 +423,20 @@ final class WpDataReader implements DataReader
         $term = get_term($id);
         if (!$term instanceof \WP_Term || $this->schemas->termSchema($term->taxonomy)->field($name) === null) {
             return null;
+        }
+
+        if (str_starts_with($name, 'counts.')) {
+            return TermCounts::count($term->term_id, $term->taxonomy, substr($name, 7));
+        }
+        if ($name === 'counts') {
+            // term.counts.<tipo>: mappa tipo → contenuti di quel tipo, per i tipi che lo schema elenca.
+            $counts = [];
+            $row = $this->schemas->termSchema($term->taxonomy)->field('counts')?->type->schema;
+            foreach ($row !== null ? $row->fieldNames() : [] as $type) {
+                $counts[$type] = TermCounts::count($term->term_id, $term->taxonomy, $type);
+            }
+
+            return $counts;
         }
 
         return match ($name) {

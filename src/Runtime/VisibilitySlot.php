@@ -19,6 +19,8 @@ use Nucleo\Expr\Wp\RuntimeContext;
  */
 final class VisibilitySlot implements DynamicRenderer
 {
+    /** Valori salvati che contano come falso per una condizione uguale a true. */
+    private const FALSY = ['', '0', 'false'];
     private const ROLE_PATTERN = '/^role:([a-z0-9_-]+)$/D';
 
     private const NOT_ROLE_PATTERN = '/^not_role:([a-z0-9_-]+)$/D';
@@ -111,7 +113,11 @@ final class VisibilitySlot implements DynamicRenderer
         if (!is_scalar($value)) {
             return false;
         }
-        $held = in_array(self::text($value), $stored, true);
+        // Uguale a true: il campo ha un valore e non è falso. Vale per un sì/no ("1") e per qualunque campo
+        // pieno (immagine, testo), così un parametro booleano di sezione si collega anche a un campo non booleano.
+        $held = $value === true
+            ? array_diff($stored, self::FALSY) !== []
+            : in_array(self::text($value), $stored, true);
 
         return $is === 'equals' ? $held : !$held;
     }

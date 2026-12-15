@@ -42,6 +42,9 @@ final class ScopeFactory
     /** @var \Closure(?string): list<string> */
     private readonly \Closure $publicTaxonomies;
 
+    /** @var \Closure(?string): list<string> */
+    private readonly \Closure $taxonomyTypes;
+
     /** @var array<string,EntitySchema> */
     private array $cache = [];
 
@@ -51,6 +54,7 @@ final class ScopeFactory
      * @param (callable(string, string): list<string>)|null    $exposedMeta    chiavi meta esposte in lettura (objectType, subtype); null = nessuna
      * @param (callable(string, string): list<string>)|null    $externalNames  nomi registrati dalla fonte esterna (source, postType); null = nessuno
      * @param (callable(?string): list<string>)|null           $publicTaxonomies tassonomie pubbliche del tipo registrate in WordPress (null = di ogni tipo); null = nessuna
+     * @param (callable(?string): list<string>)|null           $taxonomyTypes  tipi di contenuto ammessi che usano la tassonomia (null = di ogni tassonomia); null = nessuno
      */
     public function __construct(
         array $model,
@@ -58,6 +62,7 @@ final class ScopeFactory
         ?callable $exposedMeta = null,
         ?callable $externalNames = null,
         ?callable $publicTaxonomies = null,
+        ?callable $taxonomyTypes = null,
     ) {
         $this->groups = self::entries($model['fieldGroups'] ?? []);
         $this->taxonomies = self::entries($model['taxonomies'] ?? []);
@@ -65,6 +70,7 @@ final class ScopeFactory
         $this->exposedMeta = \Closure::fromCallable($exposedMeta ?? static fn (string $objectType, string $subtype): array => []);
         $this->externalNames = \Closure::fromCallable($externalNames ?? static fn (string $source, string $postType): array => []);
         $this->publicTaxonomies = \Closure::fromCallable($publicTaxonomies ?? static fn (?string $postType): array => []);
+        $this->taxonomyTypes = \Closure::fromCallable($taxonomyTypes ?? static fn (?string $taxonomy): array => []);
     }
 
     /** Istanza sul modello pubblicato e sui tipi di WordPress (CollectionQuery::postTypeAllowed, meta e fonti esterne). */
@@ -76,6 +82,7 @@ final class ScopeFactory
             static fn (string $objectType, string $subtype): array => self::wpExposedMeta($objectType, $subtype),
             static fn (string $source, string $postType): array => self::wpExternalNames($source, $postType),
             static fn (?string $postType): array => self::wpPublicTaxonomies($postType),
+            static fn (?string $taxonomy): array => self::wpTaxonomyTypes($taxonomy),
         );
     }
 
@@ -198,6 +205,13 @@ final class ScopeFactory
                 'count' => $this->plain(TypeKind::Number),
                 'taxonomy' => $this->plain(TypeKind::Text),
             ];
+            // counts.<tipo>: contenuti di un solo tipo collegati al termine (count li somma tutti).
+            $counts = [];
+            foreach ($this->countTypes($taxonomy) as $type) {
+                $counts[$type] = $this->plain(TypeKind::Number);
+                $fields['counts.' . $type] = $counts[$type];
+            }
+            $fields['counts'] = new FieldInfo(Type::of(TypeKind::Row, new FieldMap($counts)));
             foreach ($this->fieldsOf('taxonomy', $taxonomy) as $key => $info) {
                 $fields[$key] ??= $info;
             }
@@ -471,6 +485,54 @@ final class ScopeFactory
         }
 
         return $slugs;
+    }
+
+    /**
+     * Tipi di contenuto che usano la tassonomia: quelli del modello e quelli registrati in WordPress.
+     * Senza tassonomia, i tipi di ogni tassonomia.
+     *
+     * @return list<string>
+     */
+    private function countTypes(?string $taxonomy): array
+    {
+        $types = [];
+        foreach ($this->taxonomies as $entry) {
+            if ($taxonomy === null || ($entry['slug'] ?? null) === $taxonomy) {
+                $types = [...$types, ...array_filter((array) ($entry['postTypes'] ?? []), 'is_string')];
+            }
+        }
+        $types = [...$types, ...($this->taxonomyTypes)($taxonomy)];
+        $out = [];
+        foreach ($types as $type) {
+            if ($type !== '' && !in_array($type, $out, true) && ($this->postTypeExists)($type)) {
+                $out[] = $type;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Tipi di contenuto ammessi che usano la tassonomia; senza tassonomia, quelli di ogni tassonomia pubblica.
+     *
+     * @return list<string>
+     */
+    private static function wpTaxonomyTypes(?string $taxonomy): array
+    {
+        $taxonomies = $taxonomy !== null ? [get_taxonomy($taxonomy)] : array_values(get_taxonomies(['public' => true], 'objects'));
+        $types = [];
+        foreach ($taxonomies as $object) {
+            if (!$object instanceof \WP_Taxonomy) {
+                continue;
+            }
+            foreach ($object->object_type as $type) {
+                if (is_string($type) && !in_array($type, $types, true) && CollectionQuery::postTypeAllowed($type)) {
+                    $types[] = $type;
+                }
+            }
+        }
+
+        return $types;
     }
 
     /**
