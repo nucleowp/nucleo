@@ -258,7 +258,8 @@
 	-webkit-appearance: none;
 	margin: 0;
 	display: inline-grid;
-	place-content: center;
+	/* Traccia piena: se fosse auto e centrata, il segno in percentuale misurerebbe 0. */
+	grid-template: 100% / 100%;
 	width: var(--nc-form-check-size, 1.15em);
 	height: var(--nc-form-check-size, 1.15em);
 	border: var(--nc-control-border, 1px solid #8a8a8a);
