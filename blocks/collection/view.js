@@ -78,6 +78,45 @@
 		return current.pathname + (qs ? '?' + qs : '') + current.hash;
 	}
 
+	// Parametri di una query che appartengono alla collezione: prefisso o urlParam condivisi. I valori vuoti non contano.
+	function ownParamsOf(search, prefix, names) {
+		const own = prefix + '_';
+		const out = new URLSearchParams();
+		for (const [name, value] of new URLSearchParams(search || '')) {
+			if (value !== '' && (name.startsWith(own) || (names || []).includes(name))) out.append(name, value);
+		}
+		return out;
+	}
+
+	// Stessi parametri in qualunque ordine, senza contare quelli vuoti.
+	function sameParams(a, b) {
+		const flat = (query) => JSON.stringify(Array.from(new URLSearchParams(query || '')).filter((pair) => pair[1] !== '').map((pair) => pair.join('=')).sort());
+		return flat(a) === flat(b);
+	}
+
+	// Porta un campo del modulo al valore dei parametri; assente = nessuna scelta. Il nome vale con e senza [].
+	function restoreField(field, params) {
+		const bare = field.name.replace(/\[\]$/, '');
+		const values = [...params.getAll(bare), ...params.getAll(bare + '[]')];
+		if (field.type === 'radio') field.checked = values.length ? values.includes(field.value) : field.value === '';
+		else if (field.type === 'checkbox') field.checked = values.includes(field.value);
+		else if (field.tagName === 'SELECT') {
+			field.selectedIndex = 0;
+			if (values.length) field.value = values[0];
+		} else if (['text', 'number', 'date', 'search'].includes(field.type)) field.value = values[0] || '';
+	}
+
+	// Un invio di nc/search comanda più collezioni: aggiunge una sola voce alla cronologia, le altre la aggiornano.
+	const pushedEvents = new WeakSet();
+	function writeHistory(url, event) {
+		if (event && !pushedEvents.has(event) && !sameParams(location.search, new URL(url, location.href).search)) {
+			pushedEvents.add(event);
+			history.pushState(null, '', url);
+		} else {
+			history.replaceState(null, '', url);
+		}
+	}
+
 	// Archivio di termine: null se il filtro archivio è l'unico valore (o manca), altrimenti l'URL dell'archivio con i parametri.
 	function archiveTarget(archive, params) {
 		if (!archive) return null;
@@ -439,7 +478,7 @@
 		}
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, optionEmpty, hasCountsFor, mergeUrl, archiveTarget, withoutArchive, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, optionEmpty, hasCountsFor, mergeUrl, ownParamsOf, sameParams, restoreField, writeHistory, archiveTarget, withoutArchive, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -489,6 +528,8 @@
 		let seq = 0;
 		let previewSeq = 0;
 		let timer = null;
+		// Parametri dei risultati mostrati o richiesti: a Indietro e Avanti dice se c'è qualcosa da ripristinare.
+		let shown = String(ownParamsOf(location.search, prefix, ownParams));
 		// Modalità differita: i cambi aggiornano solo l'anteprima, i risultati si aggiornano con Applica.
 		const deferred = root.getAttribute('data-apply') === 'deferred';
 		const mobile = window.matchMedia ? window.matchMedia('(max-width: 767px)') : null;
@@ -798,12 +839,14 @@
 		}
 
 		// Ricarica i risultati con lo stato del modulo. Errore: invio GET senza script.
-		async function refresh() {
+		// event: invio di nc/search, che aggiunge una voce alla cronologia; gli altri cambi aggiornano quella corrente.
+		async function refresh(event) {
 			const raw = currentParams();
 			if (toArchive(raw)) return;
 			const params = withoutArchive(raw, archive);
 			if (!emit(root, 'nc-collection:beforeupdate', { params }, true)) return;
 			const mine = ++seq;
+			shown = String(params);
 			loading('results');
 			let data;
 			try {
@@ -817,7 +860,47 @@
 			results.innerHTML = data.html;
 			loading(null);
 			applyResponse(data);
-			history.replaceState(null, '', mergeUrl(location.href, prefix, params, ownParams));
+			writeHistory(mergeUrl(location.href, prefix, params, ownParams), event);
+			scheduleLive();
+			root.dispatchEvent(new CustomEvent('nc-collection:update', { bubbles: true, detail: { params, data } }));
+		}
+
+		// Indietro e Avanti: modulo e risultati tornano allo stato dell'indirizzo, senza scrivere la cronologia.
+		// Un cambio del solo hash, o dei parametri di altri, non richiede nulla. Errore: la pagina si ricarica.
+		async function restore() {
+			const params = ownParamsOf(location.search, prefix, ownParams);
+			if (sameParams(shown, params)) return;
+			shown = String(params);
+			const mine = ++seq;
+			clearTimeout(timer);
+			const state = new URLSearchParams(params);
+			if (archive && !state.has(archive.name)) state.append(archive.name, archive.value);
+			for (const field of fields('input, select')) {
+				if (field.name) restoreField(field, state);
+			}
+			// Il modulo nc/search che comanda la collezione mostra lo stesso testo.
+			for (const targetForm of document.querySelectorAll('form[data-nc-target]')) {
+				const name = targetForm.getAttribute('data-nc-target');
+				if (!fields('input[type="search"]').some((el) => el.name === name)) continue;
+				for (const input of targetForm.querySelectorAll('input')) {
+					const value = params.get(name) || '';
+					if (input.name !== name || input.value === value) continue;
+					input.value = value;
+					input.dispatchEvent(new Event('input', { bubbles: true }));
+				}
+			}
+			loading('results');
+			let data;
+			try {
+				data = await load(endpointUrl(endpoint, params));
+			} catch (err) {
+				if (mine === seq) location.reload();
+				return;
+			}
+			if (mine !== seq) return;
+			results.innerHTML = data.html;
+			loading(null);
+			applyResponse(data);
 			scheduleLive();
 			root.dispatchEvent(new CustomEvent('nc-collection:update', { bubbles: true, detail: { params, data } }));
 		}
@@ -854,6 +937,7 @@
 			}
 			const params = withoutArchive(raw, archive);
 			const mine = ++seq;
+			if (!more) shown = String(params);
 			loading(more ? 'more' : 'results');
 			let data;
 			try {
@@ -1095,6 +1179,7 @@
 		};
 		listen('click', onClick);
 		listen('keydown', onKeydown);
+		window.addEventListener('popstate', restore);
 
 		// Form nc/search della pagina con data-nc-target: l'invio copia il valore nel campo della collezione.
 		const searchInputs = within('input[type="search"]');
@@ -1109,6 +1194,8 @@
 		for (const targetForm of document.querySelectorAll('form[data-nc-target]')) {
 			const target = targetForm.getAttribute('data-nc-target');
 			if (!api.matchesTarget(target, searchNames)) continue;
+			// Con navigate l'invio ricarica la pagina: lo gestisce solo nc/search, altrimenti la cronologia ha una voce doppia (#370).
+			if (targetForm.hasAttribute('data-navigate')) continue;
 			targetForm.addEventListener('submit', (event) => {
 				event.preventDefault();
 				const field = Array.from(targetForm.querySelectorAll('input')).find((el) => el.name === target);
@@ -1116,7 +1203,7 @@
 				if (!input) return;
 				input.value = field ? field.value : '';
 				clearTimeout(timer);
-				refresh();
+				refresh(event);
 			});
 		}
 

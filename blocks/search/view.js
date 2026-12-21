@@ -50,6 +50,15 @@
         }
         location.assign(url.href);
       });
+      // Tornando alla pagina il browser rimette il testo digitato prima di lasciarla: vale quello dell'indirizzo.
+      if (root.hasAttribute('data-navigate') && input.name) {
+        window.addEventListener('pageshow', (event) => {
+          const entry = performance.getEntriesByType('navigation')[0];
+          if (!event.persisted && !(entry && entry.type === 'back_forward')) return;
+          input.value = new URL(location.href).searchParams.get(input.name) || '';
+          sync();
+        });
+      }
     }
 
     root.ncSearch = {
