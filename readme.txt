@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.16
+Stable tag: 0.8.17
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.17 =
+
+* Fixed: In `nc/native-form` the texts written in the block, such as `sentMessage`, `successMessage` and the account email texts, replace placeholders like `{masked:email}`, `{field:x}` and `{link}` again.
+* Fixed: `lineClamp` and `aspectRatio` written as a number (`3`, `1.5`) no longer get `px`, which the browser discarded.
+* Other: Pages already saved get these two fixes with `nucleo-cache-rebuild`.
 
 = 0.8.16 =
 

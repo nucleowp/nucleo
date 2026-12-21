@@ -46,8 +46,9 @@ final class BlockMessages
                 $raw = str_starts_with($alias, self::SETTINGS_ALIAS)
                     ? self::nonEmpty($settings[substr($alias, strlen(self::SETTINGS_ALIAS))] ?? null)
                     : self::nonEmpty($content[$alias] ?? null);
-                $text = $raw === null
-                    ? null
+                // I testi dei moduli tengono la loro sintassi: fromLegacy proteggerebbe le graffe e fill() non le vedrebbe.
+                $text = $raw === null || ($spec['syntax'] ?? '') === 'form'
+                    ? $raw
                     : self::nonEmpty(MessageTemplate::fromLegacy($raw, $spec['placeholders'], $spec['legacy'] ?? 'text'));
             }
             $text ??= self::nonEmpty($site[$key] ?? null);

@@ -135,7 +135,7 @@ final class PropertyMap
     ];
 
     /** Proprietà CSS che prendono un numero senza unità; vale anche per ogni variabile che finisce in -weight. */
-    private const UNITLESS = ['font-weight', 'line-height', 'opacity', 'order', 'flex-grow', 'flex-shrink', 'z-index', 'column-count', 'grid-column', 'grid-row'];
+    private const UNITLESS = ['font-weight', 'line-height', 'opacity', 'order', 'flex-grow', 'flex-shrink', 'z-index', 'column-count', 'grid-column', 'grid-row', '-webkit-line-clamp', 'aspect-ratio'];
     /** Valore di gridColumn e gridRow: auto, una linea, span N, oppure inizio / fine (linee da -24 a 24, span da 1 a 24). */
     private const GRID_PLACE = '/^(?:auto|span (?:[1-9]|1\d|2[0-4])|-?(?:[1-9]|1\d|2[0-4])(?: \/ (?:-?(?:[1-9]|1\d|2[0-4])|span (?:[1-9]|1\d|2[0-4])))?)$/D';
 
