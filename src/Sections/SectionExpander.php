@@ -6,6 +6,7 @@ namespace Nucleo\Sections;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Css\Sheet\Limits;
 use Nucleo\Expr\Wp\Expr;
 use Nucleo\Expr\Wp\ScopeContext;
 use Nucleo\Schema\ValidationError;
@@ -452,12 +453,55 @@ final class SectionExpander
         if (array_key_exists('behaviors', $node)) {
             $expanded['behaviors'] = $node['behaviors'];
         }
-        // La lingua dell'istanza va sulla radice della sezione: vale per tutti i testi, parametri compresi.
+        // Lingua, script e classi dell'istanza vanno sulla radice della sezione. Lingua e script sostituiscono quelli
+        // della sezione; le classi si aggiungono.
+        $own = is_array($expanded['settings'] ?? null) ? $expanded['settings'] : [];
+        $passed = [];
         if (is_string($settings['lang'] ?? null) && $settings['lang'] !== '') {
-            $expanded['settings'] = ['lang' => $settings['lang']] + (is_array($expanded['settings'] ?? null) ? $expanded['settings'] : []);
+            $passed['lang'] = $settings['lang'];
+        }
+        if (isset($settings['script'])) {
+            $passed['script'] = $settings['script'];
+        }
+        if (isset($settings['className'])) {
+            $passed['className'] = self::mergedClasses($own['className'] ?? null, $settings['className']);
+            if ($passed['className'] === null) {
+                unset($passed['className']);
+                $this->err(
+                    $st,
+                    $ctx['override'],
+                    $path . '/settings/className',
+                    __('the classes of the reference and those of the section root together are more than 8', 'nucleo'),
+                    $settings['className'],
+                    [],
+                    __('remove a class from the reference or from the section root', 'nucleo'),
+                );
+            }
+        }
+        if ($passed !== []) {
+            $expanded['settings'] = $passed + $own;
         }
 
         return $expanded;
+    }
+
+    /**
+     * Classi della radice della sezione seguite da quelle del nc/section-ref, senza ripetizioni; null se insieme superano
+     * il massimo. Un valore del riferimento non valido resta com'è: il validatore vede solo il documento espanso e lo segnala lì.
+     */
+    private static function mergedClasses(mixed $own, mixed $given): mixed
+    {
+        $valid = static fn (mixed $value): bool => is_string($value) && preg_match(Limits::CLASS_NAME, $value) === 1;
+        if (!$valid($given) || !$valid($own)) {
+            return $given;
+        }
+        $names = explode(' ', $given);
+        if (count($names) !== count(array_unique($names))) {
+            return $given;
+        }
+        $merged = implode(' ', array_unique([...explode(' ', $own), ...$names]));
+
+        return $valid($merged) ? $merged : null;
     }
 
     /**
