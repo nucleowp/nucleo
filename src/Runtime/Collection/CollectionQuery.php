@@ -56,7 +56,8 @@ final class CollectionQuery
         if (!$terms && !self::postTypeAllowed($config->postType)) {
             return null;
         }
-        $fixed = SearchCorrection::correct($text, $terms ? '' : $config->postType, $taxonomies);
+        // Senza tipo di contenuto il vocabolario ha solo i nomi dei termini.
+        $fixed = SearchCorrection::correct($text, $terms || $filter['fuzzyWords'] === 'terms' ? '' : $config->postType, $taxonomies);
         if ($fixed === '') {
             return null;
         }

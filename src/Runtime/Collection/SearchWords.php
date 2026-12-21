@@ -13,6 +13,10 @@ final class SearchWords
 {
     /** Parola confrontabile dopo il ripiegamento: sole lettere latine a-z. */
     private const PATTERN = '/\A[a-z]{4,40}\z/';
+    /** Sotto questa lunghezza la parola cercata resta com'è: con 4 lettere un errore porta spesso a un'altra parola giusta. */
+    private const MIN_LENGTH = 5;
+    /** Da questa lunghezza anche l'iniziale può essere sbagliata. */
+    private const MIN_LENGTH_INITIAL = 6;
 
     /**
      * Lunghezza della parola ripiegata → parola ripiegata → [occorrenze, prima forma in minuscolo con accenti].
@@ -48,17 +52,29 @@ final class SearchWords
     {
         $folded = Builtins::foldText($word);
         $length = strlen($folded);
-        if (preg_match(self::PATTERN, $folded) !== 1 || isset($vocabulary[$length][$folded])) {
+        if ($length < self::MIN_LENGTH || preg_match(self::PATTERN, $folded) !== 1 || isset($vocabulary[$length][$folded])) {
             return null;
         }
 
         // Refusi ammessi: uno per le parole corte, due dalle 8 lettere in su.
-        $allowed = $length <= 7 ? 1 : 2;
+        $found = self::closest($folded, $vocabulary, $length <= 7 ? 1 : 2, true);
+        // Un'iniziale diversa vale solo senza parole vicine con la stessa iniziale, e con un errore solo.
+        if ($found === null && $length >= self::MIN_LENGTH_INITIAL) {
+            $found = self::closest($folded, $vocabulary, 1, false);
+        }
+
+        return $found;
+    }
+
+    /** @param array<int,array<string,array{0:int,1:string}>> $vocabulary */
+    private static function closest(string $folded, array $vocabulary, int $allowed, bool $sameInitial): ?string
+    {
+        $length = strlen($folded);
         $best = null;
         // Solo le lunghezze entro la distanza ammessa.
         for ($candidateLength = $length - $allowed; $candidateLength <= $length + $allowed; $candidateLength++) {
             foreach ($vocabulary[$candidateLength] ?? [] as $candidate => [$occurrences, $form]) {
-                if ($candidate[0] !== $folded[0]) {
+                if (($candidate[0] === $folded[0]) !== $sameInitial) {
                     continue;
                 }
                 $distance = self::distance($folded, $candidate);

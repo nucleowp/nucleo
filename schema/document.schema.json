@@ -6454,6 +6454,15 @@
                     "default": false,
                     "description": "Only for type search, sources posts and terms: when the text finds nothing, corrects its typos with the words of the titles and of the searchTax terms, and says so above the results (correctedLabel). Words that exist elsewhere on the site are never corrected."
                   },
+                  "fuzzyWords": {
+                    "type": "string",
+                    "enum": [
+                      "all",
+                      "terms"
+                    ],
+                    "default": "all",
+                    "description": "Only with fuzzy: words used for the corrections. all: titles and searchTax terms; terms: only the searchTax terms, for content whose titles are sentences, such as articles. Without searchTax, terms corrects nothing."
+                  },
                   "listMaxHeight": {
                     "type": "string",
                     "pattern": "^(none|\\d+(\\.\\d+)?(rem|em|px|vh|dvh|svh))$",

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.14
+Stable tag: 0.8.15
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,13 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.15 =
+
+* Improved: With `fuzzy`, searched words of 4 letters are no longer corrected: a single error was enough to turn them into another valid word.
+* Improved: `fuzzy` also corrects a wrong first letter, from 6 letters up, when no close word has the same initial.
+* New: `fuzzyWords: "terms"` on the `search` filters of `nc/collection`: corrections use only the `searchTax` terms, for content whose titles are sentences, such as articles.
+* Other: Documentation updates.
 
 = 0.8.14 =
 
