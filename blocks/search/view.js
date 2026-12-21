@@ -43,6 +43,14 @@
 
         event.preventDefault();
         const url = new URL(location.href);
+        // resetFilters: un testo diverso toglie i filtri delle collezioni comandate; il nome vale con e senza [].
+        if (root.hasAttribute('data-reset-filters') && input.value.trim() !== (url.searchParams.get(input.name) || '').trim()) {
+          for (const name of root.getAttribute('data-reset-filters').split(' ').filter(Boolean)) {
+            for (const key of Array.from(url.searchParams.keys())) {
+              if (key.replace(/\[\d*\]$/, '') === name) url.searchParams.delete(key);
+            }
+          }
+        }
         if (input.value === '') {
           url.searchParams.delete(input.name);
         } else {

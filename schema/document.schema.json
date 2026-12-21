@@ -12326,6 +12326,10 @@
               "description": "Invio verso la pagina corrente con il parametro target aggiornato, invece di aggiornare la collezione in pagina. Campo vuoto: il parametro si toglie dall'URL.",
               "type": "boolean"
             },
+            "resetFilters": {
+              "description": "Con target: un invio con un testo diverso azzera i filtri delle collezioni comandate, che ripartono dalla prima pagina. L'ordinamento resta. Lo stesso testo inviato di nuovo tiene i filtri.",
+              "type": "boolean"
+            },
             "buttonIcon": {
               "description": "Nome di un'icona (nc/icon) nel pulsante, prima del testo. Vuoto nessuna icona. Preset of settings.icons.button.name.",
               "type": "string"
@@ -12540,6 +12544,7 @@
                   "settings.focusRing",
                   "settings.target",
                   "settings.navigate",
+                  "settings.resetFilters",
                   "settings.buttonIcon",
                   "settings.buttonIconOnly",
                   "settings.inputIcon",

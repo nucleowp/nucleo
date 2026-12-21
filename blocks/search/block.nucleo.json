@@ -28,6 +28,11 @@
       "default": false,
       "description": "Invio verso la pagina corrente con il parametro target aggiornato, invece di aggiornare la collezione in pagina. Campo vuoto: il parametro si toglie dall'URL."
     },
+    "resetFilters": {
+      "type": "boolean",
+      "default": false,
+      "description": "Con target: un invio con un testo diverso azzera i filtri delle collezioni comandate, che ripartono dalla prima pagina. L'ordinamento resta. Lo stesso testo inviato di nuovo tiene i filtri."
+    },
     "buttonIcon": {
       "type": "string",
       "description": "Nome di un'icona (nc/icon) nel pulsante, prima del testo. Vuoto nessuna icona. Preset of settings.icons.button.name."

@@ -75,6 +75,40 @@ final class CollectionIndex
     }
 
     /**
+     * Parametri dei filtri e della pagina delle collection che la ricerca $target comanda, anche in sezioni non mostrate.
+     * Restano fuori la ricerca stessa e l'ordinamento.
+     * @return list<string>
+     */
+    public static function filterParamsOf(string $target): array
+    {
+        $names = [];
+        foreach (self::$slots as $entry) {
+            $raw = $entry['data']['config'] ?? null;
+            $config = is_array($raw) ? CollectionConfig::fromArray($raw) : null;
+            if ($config === null) {
+                continue;
+            }
+            $driven = false;
+            $own = [$config->param('page')];
+            foreach ($config->filters as $filter) {
+                $name = $config->filterName($filter);
+                if ($name === $target) {
+                    $driven = $filter['type'] === 'search';
+                    continue;
+                }
+                $own = $filter['ui'] === 'range'
+                    ? [...$own, $config->param($filter['key'] . '_min'), $config->param($filter['key'] . '_max')]
+                    : [...$own, $name, ...$filter['urlAliases']];
+            }
+            if ($driven) {
+                $names = [...$names, ...$own];
+            }
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
      * Nc/collection con quell'id di nodo: quello del documento richiesto, altrimenti il primo; null se non c'è.
      * @return array{doc:int,data:array<string,mixed>}|null
      */

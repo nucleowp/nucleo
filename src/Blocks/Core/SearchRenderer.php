@@ -12,6 +12,7 @@ use Nucleo\Blocks\Node;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
 use Nucleo\Messages\BlockMessages;
+use Nucleo\Runtime\Collection\CollectionIndex;
 
 final class SearchRenderer implements Renderer, DynamicRenderer
 {
@@ -41,6 +42,10 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             // Senza nome (impostazione vuota o icona non data) il pulsante di svuotamento resta con × come prima.
             'clearIcon' => $clear['name'] !== '' ? $clear['name'] : 'x',
         ];
+        // resetFilters: il dato c'e' solo se attivo, gli slot compilati prima restano uguali.
+        if (($node->settings['resetFilters'] ?? false) === true) {
+            $data['resetFilters'] = true;
+        }
         // focusRing: il dato c'e' solo se diverso da field, gli slot compilati prima restano uguali.
         $focusRing = $node->settings['focusRing'] ?? 'field';
         if (in_array($focusRing, ['control', 'block', 'none'], true)) {
@@ -82,6 +87,10 @@ final class SearchRenderer implements Renderer, DynamicRenderer
             || ($target !== 's' && preg_match(\Nucleo\Runtime\Collection\CollectionConfig::URL_PARAM_RE, $target) === 1);
         $action = $targeted ? '' : ' action="' . esc_url(home_url('/')) . '"';
         $targetAttr = $targeted ? ' data-nc-target="' . esc_attr($target) . '"' . (($data['navigate'] ?? false) === true ? ' data-navigate' : '') : '';
+        // Nomi dei filtri da togliere a ogni nuovo testo: li dà la richiesta, così valgono anche le collection non mostrate.
+        if ($targeted && ($data['resetFilters'] ?? false) === true) {
+            $targetAttr .= ' data-reset-filters="' . esc_attr(implode(' ', CollectionIndex::filterParamsOf($target))) . '"';
+        }
         $name = $targeted ? $target : 's';
         if ($targeted) {
             // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- valore di ricerca solo da mostrare nel campo, senza modificare dati.

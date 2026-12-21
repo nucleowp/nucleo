@@ -76,7 +76,14 @@ final class PhpFileStore implements ArtifactStore
             $this->writeFile($tmp, $code);
             $fs = Filesystem::direct();
             $fs->chmod($tmp, 0644);
-            if (!$fs->move($tmp, $file, true)) {
+            // Il nome contiene l'impronta: un file già uguale resta dov'è, così chi legge lo trova sempre.
+            // Due richieste insieme (per esempio dopo un aggiornamento): move() cancella prima di spostare e una può fallire, quindi riprova.
+            $done = false;
+            for ($try = 0; !$done && $try < 5; $try++) {
+                clearstatcache(true, $file);
+                $done = (is_file($file) && @file_get_contents($file) === $code) || $fs->move($tmp, $file, true);
+            }
+            if (!$done) {
                 throw new RuntimeException("Cannot move artifact into place: $file");
             }
         } finally {

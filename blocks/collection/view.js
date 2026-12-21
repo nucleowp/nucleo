@@ -88,6 +88,16 @@
 		return out;
 	}
 
+	// Indirizzo senza i parametri in names, con e senza []; quelli delle collezioni in pagina (prefixes) li scrive ognuna.
+	function withoutParams(href, names, prefixes) {
+		const url = new URL(href, 'http://localhost');
+		const drop = names.filter((name) => !prefixes.some((prefix) => name.startsWith(prefix + '_')));
+		for (const key of Array.from(url.searchParams.keys())) {
+			if (drop.includes(key.replace(/\[\d*\]$/, ''))) url.searchParams.delete(key);
+		}
+		return url.href;
+	}
+
 	// Stessi parametri in qualunque ordine, senza contare quelli vuoti.
 	function sameParams(a, b) {
 		const flat = (query) => JSON.stringify(Array.from(new URLSearchParams(query || '')).filter((pair) => pair[1] !== '').map((pair) => pair.join('=')).sort());
@@ -478,7 +488,7 @@
 		}
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, optionEmpty, hasCountsFor, mergeUrl, ownParamsOf, sameParams, restoreField, writeHistory, archiveTarget, withoutArchive, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, optionEmpty, hasCountsFor, mergeUrl, ownParamsOf, withoutParams, sameParams, restoreField, writeHistory, archiveTarget, withoutArchive, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -731,6 +741,17 @@
 			for (const select of fields('select')) select.selectedIndex = 0;
 		}
 
+		// Azzera solo i filtri: ordinamento e termine dell'archivio restano.
+		function clearFilters() {
+			const keep = new URLSearchParams();
+			const sort = currentParams().get(prefix + '_sort');
+			if (sort) keep.append(prefix + '_sort', sort);
+			if (archive) keep.append(archive.name, archive.value);
+			for (const field of fields('input, select')) {
+				if (field.name) restoreField(field, keep);
+			}
+		}
+
 		// Badge dei menu a tendina: numero di opzioni spuntate, nascosto a zero.
 		function refreshBadges() {
 			for (const badge of within('[data-badge]')) {
@@ -840,7 +861,8 @@
 
 		// Ricarica i risultati con lo stato del modulo. Errore: invio GET senza script.
 		// event: invio di nc/search, che aggiunge una voce alla cronologia; gli altri cambi aggiornano quella corrente.
-		async function refresh(event) {
+		// dropped: filtri azzerati dall'invio, da togliere dall'indirizzo anche per le collezioni che non sono in pagina.
+		async function refresh(event, dropped) {
 			const raw = currentParams();
 			if (toArchive(raw)) return;
 			const params = withoutArchive(raw, archive);
@@ -860,7 +882,9 @@
 			results.innerHTML = data.html;
 			loading(null);
 			applyResponse(data);
-			writeHistory(mergeUrl(location.href, prefix, params, ownParams), event);
+			const prefixes = Array.from(document.querySelectorAll('[data-nc-collection]'), (el) => el.getAttribute('data-prefix') || 'f');
+			const href = dropped ? withoutParams(location.href, dropped, prefixes) : location.href;
+			writeHistory(mergeUrl(href, prefix, params, ownParams), event);
 			scheduleLive();
 			root.dispatchEvent(new CustomEvent('nc-collection:update', { bubbles: true, detail: { params, data } }));
 		}
@@ -1201,9 +1225,16 @@
 				const field = Array.from(targetForm.querySelectorAll('input')).find((el) => el.name === target);
 				const input = searchInputs.find((el) => el.name === target);
 				if (!input) return;
-				input.value = field ? field.value : '';
+				const text = field ? field.value : '';
+				// resetFilters: un testo diverso azzera i filtri; restano l'ordinamento e il termine dell'archivio.
+				let dropped = null;
+				if (targetForm.hasAttribute('data-reset-filters') && text.trim() !== input.value.trim()) {
+					dropped = targetForm.getAttribute('data-reset-filters').split(' ').filter(Boolean);
+					clearFilters();
+				}
+				input.value = text;
 				clearTimeout(timer);
-				refresh(event);
+				refresh(event, dropped);
 			});
 		}
 
