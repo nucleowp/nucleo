@@ -33,6 +33,52 @@ final class CollectionQuery
      */
     public static function page(CollectionConfig $config, CollectionState $state, array $template, ?array $context = null): CollectionPage
     {
+        $page = self::searchPage($config, $state, $template, $context);
+
+        return $page->total > 0 ? $page : self::correctedPage($config, $state, $template, $context) ?? $page;
+    }
+
+    /**
+     * Ricerca senza risultati con filters[].fuzzy: la stessa pagina con i refusi corretti. Null se non c'è nulla da
+     * correggere o se neppure il testo corretto trova qualcosa, anche togliendo gli altri filtri.
+     * @param array<string,mixed> $template
+     * @param array{taxonomy: string, term: int}|null $context
+     */
+    private static function correctedPage(CollectionConfig $config, CollectionState $state, array $template, ?array $context): ?CollectionPage
+    {
+        $text = trim(CollectionView::searchText($config, $state));
+        $filter = array_values(array_filter($config->filters, static fn (array $f): bool => $f['type'] === 'search'))[0] ?? null;
+        if ($text === '' || $filter === null || !$filter['fuzzy'] || $config->source === 'component') {
+            return null;
+        }
+        $terms = $config->source === 'terms';
+        $taxonomies = array_values(array_filter($terms ? [$config->taxonomy] : $filter['searchTax'], [self::class, 'taxonomyAllowed']));
+        if (!$terms && !self::postTypeAllowed($config->postType)) {
+            return null;
+        }
+        $fixed = SearchCorrection::correct($text, $terms ? '' : $config->postType, $taxonomies);
+        if ($fixed === '') {
+            return null;
+        }
+        $fixedState = new CollectionState([$filter['key'] => [$fixed]] + $state->values, $state->sort, $state->page);
+        $page = self::searchPage($config, $fixedState, $template, $context);
+        if ($page->total === 0) {
+            // Zero per colpa degli altri filtri: la correzione vale lo stesso, e i conteggi mostrano dove sono i risultati.
+            $alone = new CollectionState([$filter['key'] => [$fixed]], $state->sort, 1);
+            if (count($state->values) < 2 || self::searchPage($config, $alone, $template, $context)->total === 0) {
+                return null;
+            }
+        }
+
+        return $page->withCorrected($fixed);
+    }
+
+    /**
+     * @param array<string,mixed> $template
+     * @param array{taxonomy: string, term: int}|null $context
+     */
+    private static function searchPage(CollectionConfig $config, CollectionState $state, array $template, ?array $context): CollectionPage
+    {
         // Le schede leggono il testo cercato con collection.search.
         Loop::enterCollection(trim(CollectionView::searchText($config, $state)));
         try {

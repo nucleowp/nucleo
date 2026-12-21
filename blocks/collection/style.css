@@ -404,6 +404,11 @@
   box-shadow: var(--nc-control-popover-shadow, 0 0.5rem 1.5rem color-mix(in srgb, currentColor 15%, transparent));
 }
 
+/* Riga sopra i risultati di una ricerca corretta (filters[].fuzzy). */
+.nc-collection__corrected {
+  margin: 0 0 0.75rem;
+}
+
 /* Lista delle voci del menu: con listMaxHeight scorre da sola, ricerca e azioni restano ferme. */
 .nc-collection__menu-list {
   display: grid;

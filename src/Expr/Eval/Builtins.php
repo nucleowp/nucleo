@@ -282,7 +282,7 @@ final class Builtins
     }
 
     /** Minuscole e senza accenti: remove_accents di WordPress, altrimenti una tabella di lettere accentate latine. */
-    private static function foldText(string $text): string
+    public static function foldText(string $text): string
     {
         $lower = mb_strtolower($text, 'UTF-8');
         if (function_exists('remove_accents')) {

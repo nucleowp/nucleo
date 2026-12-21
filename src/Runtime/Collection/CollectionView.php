@@ -244,7 +244,7 @@ final class CollectionView
 
         return '<p class="' . self::e($class) . '"'
             . ($hideZero ? ' data-hide-zero' : '') . ($hideZero && $page->total === 0 ? ' hidden' : '') . '>'
-            . self::e(self::countText(array_merge($data, $part), $page->total, self::searchText($config, $state), self::shownCount($page))) . '</p>';
+            . self::e(self::countText(array_merge($data, $part), $page->total, self::usedText($config, $state, $page), self::shownCount($page))) . '</p>';
     }
 
     /** @param array<string,mixed> $part */
@@ -262,6 +262,12 @@ final class CollectionView
     public static function results(array $data, CollectionConfig $config, CollectionState $state, CollectionPage $page, bool $append = false): string
     {
         $html = '';
+        if (!$append && $page->corrected !== '') {
+            $message = self::message($data, 'corrected');
+            $html .= '<p class="nc-collection__corrected">' . self::e(
+                $message !== null ? self::say($message, ['search' => $page->corrected]) : str_replace('{search}', $page->corrected, self::label($data, 'corrected'))
+            ) . '</p>';
+        }
         if ($config->group !== null && $page->groups !== []) {
             $html .= '<div class="nc-collection__groups">' . self::groups($data, $config, $state, $page, $config->group) . '</div>';
         } elseif ($page->items === []) {
@@ -505,6 +511,12 @@ final class CollectionView
         return '';
     }
 
+    /** Testo che ha dato i risultati: quello corretto (filters[].fuzzy), altrimenti quello cercato. */
+    public static function usedText(CollectionConfig $config, CollectionState $state, CollectionPage $page): string
+    {
+        return $page->corrected !== '' ? $page->corrected : self::searchText($config, $state);
+    }
+
     /** Schede mostrate nella pagina: gli elementi, o quelle dei gruppi. */
     public static function shownCount(CollectionPage $page): int
     {
@@ -599,6 +611,8 @@ final class CollectionView
             'allOptions' => __('All', 'nucleo'),
             'moreOptions' => __('+{count}', 'nucleo'),
             'index' => __('Initial letter', 'nucleo'),
+            /* translators: {search} is replaced by the corrected search text. */
+            'corrected' => __('Results for “{search}”', 'nucleo'),
             /* translators: number next to a group heading: singular|plural, %d is the number of results. */
             'groupCountLabel' => __('1 result|%d results', 'nucleo'),
             'groupMissingLabel' => __('Other', 'nucleo'),
@@ -637,7 +651,7 @@ final class CollectionView
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields?:list<string>,optionDetail?:string,facet?:string,index?:string,chosen?:bool,menuCount?:string,limit?:int,drawerUi?:string} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,listMaxHeight?:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string,optionFields?:list<string>,optionDetail?:string,facet?:string,index?:string,chosen?:bool,menuCount?:string,limit?:int,drawerUi?:string} $filter
      */
     private static function filterControl(array $data, array $filter, CollectionConfig $config, CollectionState $state, CollectionPage $page): string
     {
@@ -757,7 +771,13 @@ final class CollectionView
                     . '<button type="button" class="nc-collection__menu-apply">' . self::applyContent($data, 'menuApply', $config, $page) . '</button></div>'
                 : '';
 
-            $width = ($filter['popoverWidth'] ?? '') !== '' ? ' style="--nc-control-popover-width: ' . self::e($filter['popoverWidth']) . '"' : '';
+            $height = $filter['listMaxHeight'] ?? '';
+            $styles = array_filter([
+                ($filter['popoverWidth'] ?? '') !== '' ? '--nc-control-popover-width: ' . $filter['popoverWidth'] : '',
+                // Come la chiave di stile listMaxHeight (PropertyMap), solo per questo filtro.
+                $height !== '' ? "--nc-control-list-max-height: $height; --nc-control-menu-max: none; --nc-control-list-overflow: " . ($height === 'none' ? 'visible' : 'auto') : '',
+            ]);
+            $width = $styles !== [] ? ' style="' . self::e(implode('; ', $styles)) . '"' : '';
 
             return '<details class="nc-collection__dropdown' . $pills . '" data-filter="' . self::e($key) . '"' . $wrap . $width . $hidden . '><summary><span class="nc-collection__summary-label">' . $label . '</span>' . $badge . '</summary>'
                 . '<div class="nc-collection__menu">' . $search . $tools
@@ -897,7 +917,7 @@ final class CollectionView
 
     /**
      * @param array<string,mixed> $data
-     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string} $filter
+     * @param array{key:string,label:string,type:string,ui:string,multiple:bool,taxonomy:string,field:string,fieldType:string,param:string,listMaxHeight?:string,urlParam:string,empty:string,count:string,presets:list<string>,placeholder:string,hideLabel:bool,badge:bool,menuSearch:bool,actions:bool,icon:string} $filter
      */
     private static function rangeControl(array $data, array $filter, CollectionConfig $config, CollectionState $state): string
     {

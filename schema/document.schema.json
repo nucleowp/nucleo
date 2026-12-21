@@ -6094,6 +6094,10 @@
               "description": "Accessible name of the initial letter index of a filter with index alpha; defaults to Initial letter.",
               "type": "string"
             },
+            "correctedLabel": {
+              "description": "Line above the results when a search filter with fuzzy corrected the text; {search} is replaced by the corrected text; defaults to Results for “{search}”.",
+              "type": "string"
+            },
             "messages": {
               "description": "Texts of the block messages by key: see messages in catalog-get.",
               "type": "object"
@@ -6444,6 +6448,16 @@
                     "minimum": 1,
                     "maximum": 1000,
                     "description": "Taxonomy filters: options loaded. Default 100, or 1000 when the filter has menuSearch or index."
+                  },
+                  "fuzzy": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Only for type search, sources posts and terms: when the text finds nothing, corrects its typos with the words of the titles and of the searchTax terms, and says so above the results (correctedLabel). Words that exist elsewhere on the site are never corrected."
+                  },
+                  "listMaxHeight": {
+                    "type": "string",
+                    "pattern": "^(none|\\d+(\\.\\d+)?(rem|em|px|vh|dvh|svh))$",
+                    "description": "Ui dropdown only: maximum height of this filter's list of options, e.g. 20rem; none shows the whole list. Empty: style key listMaxHeight."
                   },
                   "presets": {
                     "type": "array",
@@ -6958,6 +6972,7 @@
                   "content.allOptionsLabel",
                   "content.moreOptionsLabel",
                   "content.indexLabel",
+                  "content.correctedLabel",
                   "content.messages",
                   "settings.source",
                   "settings.component",

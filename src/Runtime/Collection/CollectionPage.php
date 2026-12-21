@@ -15,6 +15,7 @@ final class CollectionPage
      * @param array<string,list<array{value:string,label:string}>> $options filtro → opzioni mostrate
      * @param list<array{value:string,label:string,url:string,count:int,items:list<string>,more:bool}> $groups
      *   gruppi della pagina (settings.group); con i gruppi $items resta vuoto. more: il gruppo ha più schede di quelle mostrate
+     * @param string $corrected testo corretto che ha dato i risultati (filters[].fuzzy), "" senza correzione; mai in cache, come ogni ricerca
      */
     public function __construct(
         public readonly array $items,
@@ -24,7 +25,14 @@ final class CollectionPage
         public readonly array $counts,
         public readonly array $options,
         public readonly array $groups = [],
+        public readonly string $corrected = '',
     ) {
+    }
+
+    /** Stessa pagina, trovata con il testo corretto. */
+    public function withCorrected(string $text): self
+    {
+        return new self($this->items, $this->total, $this->page, $this->pages, $this->counts, $this->options, $this->groups, $text);
     }
 
     /** @return array<string,mixed> */
