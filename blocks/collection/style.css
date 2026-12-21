@@ -74,6 +74,7 @@
   --nc-control-button-weight: initial;
   --nc-control-open-ring: initial;
   --nc-control-list-max-height: initial;
+  --nc-control-list-overflow: initial;
   --nc-control-apply-bg: initial;
   --nc-control-apply-color: initial;
   --nc-control-apply-border: initial;
@@ -950,9 +951,9 @@
     box-shadow: none;
   }
 
+  /* Con listMaxHeight la lista scorre da sola anche qui; senza, le voci si vedono tutte. */
   .nc-collection.nc-collection--drawer-expanded .nc-collection__panel.is-open .nc-collection__menu-list {
-    max-height: none;
-    overflow: visible;
+    overflow: var(--nc-control-list-overflow, visible);
   }
 
   /* Drawer a pillole: la voce è una pillola, la selezionata è attiva come .nc-collection__pill. */

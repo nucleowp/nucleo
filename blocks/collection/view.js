@@ -582,6 +582,8 @@
 			// Totale dei risultati: l'endpoint lo chiama count (found resta per i componenti che lo passano).
 			const found = typeof data.count === 'number' ? data.count : data.found;
 			if (typeof found === 'number') {
+				// L'anteprima non cambia l'elenco: data-found resta il totale dei risultati mostrati.
+				if (!preview) root.setAttribute('data-found', String(found));
 				for (const el of within('[data-hide-zero]')) el.hidden = found === 0;
 				// Solo i testi con {count} dei risultati: +N e il conteggio del menu hanno i loro valori.
 				for (const el of within('[data-template]:not(.nc-collection__more-options):not(.nc-collection__menu-count)')) {
