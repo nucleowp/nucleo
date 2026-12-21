@@ -46,6 +46,9 @@
 	--nc-form-error-color: initial;
 	--nc-form-textarea-min-height: initial;
 	--nc-form-check-radius: initial;
+	--nc-form-prefix-inset: initial;
+	--nc-form-prefix-size: initial;
+	--nc-form-prefix-gap: initial;
 }
 
 .nc-native-form {
@@ -632,7 +635,9 @@
 	outline-offset: 2px;
 }
 
-/* Icona di prefisso assoluta dentro il controllo; il controllo rientra per lasciarle spazio. */
+/* Icona di prefisso assoluta dentro il controllo; il controllo rientra per lasciarle spazio.
+   Tre misure, da scrivere sul ruolo controlWrap: --nc-form-prefix-inset (dal bordo all'icona),
+   --nc-form-prefix-size (lato dell'icona) e --nc-form-prefix-gap (dall'icona al testo). Il rientro è la loro somma. */
 .nc-native-form__control-wrap {
 	position: relative;
 	display: block;
@@ -641,11 +646,11 @@
 .nc-native-form__prefix {
 	position: absolute;
 	top: 50%;
-	left: 0.6rem;
+	inset-inline-start: var(--nc-form-prefix-inset, 0.6rem);
 	transform: translateY(-50%);
 	display: inline-flex;
-	width: 1.1rem;
-	height: 1.1rem;
+	width: var(--nc-form-prefix-size, 1.1rem);
+	height: var(--nc-form-prefix-size, 1.1rem);
 	pointer-events: none;
 	color: var(--nc-color-muted, currentColor);
 }
@@ -657,8 +662,14 @@
 
 /* Stessi :not della regola dei controlli: senza, il padding di base vince e il testo finisce sotto l'icona. */
 .nc-native-form .nc-native-form__control-wrap > input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),
+.nc-native-form .nc-native-form__control-wrap > .nc-native-form__select > select,
 .nc-native-form .nc-native-form__control-wrap > textarea {
-	padding-inline-start: 2.2rem;
+	padding-inline-start: calc(var(--nc-form-prefix-inset, 0.6rem) + var(--nc-form-prefix-size, 1.1rem) + var(--nc-form-prefix-gap, 0.5rem));
+}
+
+/* Posizionato, l'involucro della select viene dopo l'icona e la copre. La freccia usa control-wrap, che ha le stesse misure. */
+.nc-native-form__control-wrap > .nc-native-form__select {
+	position: static;
 }
 
 /* Testo di sola lettura: più piccolo e attenuato. */

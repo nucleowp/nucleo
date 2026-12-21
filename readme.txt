@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.20
+Stable tag: 0.8.21
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,11 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.21 =
+
+* New: In `nc/native-form`, the space of a field with an icon is set with `--nc-form-prefix-inset`, `--nc-form-prefix-size` and `--nc-form-prefix-gap` on the `controlWrap` role: the text is indented by their sum. Without these variables the text fields stay as before.
+* Fixed: In `nc/native-form`, the icon of a `select` is now visible and the text leaves room for it; before, the field covered it. With a right-to-left language the icon is on the right.
 
 = 0.8.20 =
 
