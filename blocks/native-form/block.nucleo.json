@@ -92,7 +92,7 @@
               "limit": { "type": "integer", "minimum": 1, "maximum": 200, "default": 100 }
             }
           },
-          "value": { "type": ["string", "number"] },
+          "value": { "type": ["string", "number"], "description": "Valore iniziale: text, email, tel, url, textarea, number, date, select, radio, checkboxes (il value di una sola opzione) e checkbox (1, true, yes o on: spuntata). Per hidden è il valore fisso inviato. Gli altri tipi lo ignorano. Un dato non vuoto di prefill vince." },
           "from": { "type": "string", "enum": ["post.id", "post.title", "post.url"] },
           "width": { "type": "string", "enum": ["full", "half"], "default": "full" },
           "group": { "type": "string" },

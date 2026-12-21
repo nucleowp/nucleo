@@ -559,8 +559,21 @@
 		}
 	}
 
+	// Controlli ancora al valore della pagina: nessuno li ha cambiati.
+	function untouched(controls) {
+		return controls.every((c) => {
+			if (c.type === 'checkbox' || c.type === 'radio') return c.checked === c.defaultChecked;
+			if (c.options) {
+				const initial = Array.from(c.options).find((o) => o.defaultSelected) || c.options[0];
+				return !initial || c.value === initial.value;
+			}
+			return c.value === c.defaultValue;
+		});
+	}
+
 	const api = {
 		visibleSteps,
+		untouched,
 		progressStates,
 		fillCounter,
 		messageText,
@@ -732,6 +745,7 @@
 		}
 
 		// Precompila i campi vuoti e abilitati con i valori della verifica; mai password né il campo del codice.
+		// Un campo fermo al suo valore iniziale (value, data-nc-initial) conta come vuoto.
 		function applyPrefill(prefill) {
 			const map = prefill && typeof prefill === 'object' ? prefill : {};
 			for (const field of fields()) {
@@ -741,12 +755,16 @@
 				const controls = Array.from(field.querySelectorAll(CONTROL))
 					.filter((c) => !c.disabled && c.type !== 'password' && c.type !== 'file');
 				const choices = controls.filter((c) => c.type === 'radio' || c.type === 'checkbox');
-				if (choices.length > 0 && !choices.some((c) => c.checked)) {
+				const free = field.hasAttribute('data-nc-initial') && api.untouched(controls);
+				if (choices.some((c) => wanted.includes(c.value)) && (free || !choices.some((c) => c.checked))) {
 					for (const c of choices) c.checked = wanted.includes(c.value);
 				}
 				for (const c of controls) {
 					if (choices.includes(c)) continue;
-					if (c.value === '' && wanted.length > 0) c.value = wanted[0];
+					if ((c.value !== '' && !free) || !wanted[0]) continue;
+					// Un valore fuori dalle opzioni svuoterebbe la select.
+					if (c.options && !Array.from(c.options).some((o) => o.value === wanted[0])) continue;
+					c.value = wanted[0];
 				}
 			}
 		}

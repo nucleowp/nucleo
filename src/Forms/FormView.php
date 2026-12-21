@@ -64,6 +64,10 @@ final class FormView
         $back = $status === 'error' ? self::fallback($doc, $node) : ['values' => [], 'errors' => [], 'message' => ''];
         $fill = ['values' => $back['values'], 'errors' => $back['errors']];
         $fill = self::prefilled($config, $fill, $loggedIn);
+        // Dopo un errore senza script vale solo ciò che è stato inviato: una casella tolta non torna spuntata.
+        if ($back === ['values' => [], 'errors' => [], 'message' => '']) {
+            $fill = self::withInitial($config, $fill);
+        }
         if ($loggedIn) {
             // Dati dell'utente e nonce nella pagina: niente cache.
             self::noCache();
@@ -231,10 +235,31 @@ final class FormView
             }
             // Il checkbox è spuntato con un valore vero (1, true, 'yes'...): il valore inviato è '1'.
             if ($field['type'] === 'checkbox') {
+                // Un dato presente ma falso (0, 'no') vince su value: la casella resta vuota.
+                if ($value !== null && $value !== '' && !in_array($value, self::TRUTHY, true)) {
+                    $fill['values'][(string) $field['name']] = '';
+                }
                 $value = in_array($value, self::TRUTHY, true) ? '1' : '';
             }
             if ($value !== null && $value !== '') {
                 $fill['values'][(string) $field['name']] = $value;
+            }
+        }
+
+        return $fill;
+    }
+
+    /**
+     * Valore iniziale (value) dei campi visibili che non ne hanno già uno da prefill.
+     * @param array{values: array<string,string|list<string>>, errors: array<string,string>} $fill
+     * @return array{values: array<string,string|list<string>>, errors: array<string,string>}
+     */
+    private static function withInitial(FormConfig $config, array $fill): array
+    {
+        foreach ($config->fields as $field) {
+            $initial = FormConfig::initial($field);
+            if ($initial !== '') {
+                $fill['values'][(string) $field['name']] ??= $initial;
             }
         }
 
@@ -674,8 +699,11 @@ final class FormView
 
         $width = $field['width'] === 'half' ? ' nc-native-form__field--half' : '';
         $boxed = $field['boxed'] ? ' nc-native-form__field--boxed' : '';
+        // Il campo parte da value: i dati ricevuti dopo la verifica del codice lo sostituiscono, se nessuno lo ha cambiato.
+        $initial = FormConfig::initial($field);
+        $initialAttr = $initial !== '' && $chosen === [$initial] ? ' data-nc-initial' : '';
 
-        return '<div class="nc-native-form__field' . $width . $boxed . $extra . '" data-field="' . esc_attr($name) . '"' . self::whenAttr($field) . '>'
+        return '<div class="nc-native-form__field' . $width . $boxed . $extra . '" data-field="' . esc_attr($name) . '"' . $initialAttr . self::whenAttr($field) . '>'
             . $control . $help . $error . '</div>';
     }
 

@@ -427,7 +427,6 @@
 	display: block;
 	width: 100%;
 	height: 100%;
-	fill: currentColor;
 }
 
 /* Icona dentro il pulsante di invio (settings.submitIcon). */
@@ -443,6 +442,11 @@
 	display: block;
 	width: 100%;
 	height: 100%;
+}
+
+/* Le icone a linea hanno fill="none" e restano a linea; :where() lascia la precedenza di prima. */
+.nc-native-form__button-icon svg:where(:not([fill="none"])),
+.nc-native-form__submit-icon svg:where(:not([fill="none"])) {
 	fill: currentColor;
 }
 

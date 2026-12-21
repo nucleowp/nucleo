@@ -14,6 +14,7 @@ use Nucleo\Quality\Rules\CollectionTargetUnknown;
 use Nucleo\Quality\Rules\ContrastRule;
 use Nucleo\Quality\Rules\ElementRoleTag;
 use Nucleo\Quality\Rules\FormConsequential;
+use Nucleo\Quality\Rules\FormInitialValue;
 use Nucleo\Quality\Rules\FormPrefillMeta;
 use Nucleo\Quality\Rules\FormRecipient;
 use Nucleo\Quality\Rules\H1Missing;
@@ -56,6 +57,7 @@ return [
     new FormConsequential(),
     new FormRecipient(),
     new FormPrefillMeta(),
+    new FormInitialValue(),
     new LayoutConflict(),
     new CollectionPrefixDuplicate(),
     new CollectionTargetUnknown(),

@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.18
+Stable tag: 0.8.19
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,12 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.19 =
+
+* New: In `nc/native-form`, `value` is the initial value of visible fields, for example "Italy" in a `select`; it also counts for `when` conditions. Before, it only worked with `hidden`: a `value` ignored until now shows up in the form.
+* New: The `form.value.invalid` warning reports a `value` that the field ignores or does not accept, for example because it is not one of the options.
+* Fixed: In `nc/native-form`, line icons in `submitIcon`, `nextIcon` and `backIcon`, for example `arrow-right`, are no longer filled.
 
 = 0.8.18 =
 

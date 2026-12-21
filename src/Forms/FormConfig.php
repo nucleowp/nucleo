@@ -43,6 +43,10 @@ final class FormConfig
     public const PARAM_PREFILL_RE = '/^param\.[A-Za-z0-9_-]{1,64}$/';
 
     private const PREFILL_TYPES = ['text', 'email', 'tel', 'url', 'textarea', 'number', 'date', 'select', 'radio', 'checkbox'];
+    /** Tipi visibili che partono da value. Non il consenso: lo dà solo chi compila. */
+    public const INITIAL_TYPES = [...self::PREFILL_TYPES, 'checkboxes'];
+    /** Valori di value che spuntano una casella singola. */
+    private const CHECKED = ['1', 'true', 'yes', 'on'];
     private const CONTEXT_FROM = ['post.id', 'post.title', 'post.url'];
     private const ACTION_TYPES = ['otp', 'save', 'email', 'webhook', 'create-post', 'component', ...UserActions::TYPES];
     private const NUMBERINGS = ['none', 'letters', 'numbers', 'letters-box', 'numbers-box', 'marker'];
@@ -526,6 +530,20 @@ final class FormConfig
     private static function display(mixed $raw, string $type): string
     {
         return $raw === 'segmented' && in_array($type, ['radio', 'checkboxes'], true) ? 'segmented' : '';
+    }
+
+    /**
+     * Valore iniziale di un campo visibile (value), '' se manca o se il tipo non lo usa. Casella singola: '1' se spuntata.
+     * @param array<string,mixed> $field campo normalizzato
+     */
+    public static function initial(array $field): string
+    {
+        $value = self::scalarStr($field['value'] ?? null);
+        if (!in_array($field['type'] ?? null, self::INITIAL_TYPES, true)) {
+            return '';
+        }
+
+        return $field['type'] !== 'checkbox' ? $value : (in_array(strtolower($value), self::CHECKED, true) ? '1' : '');
     }
 
     /**
