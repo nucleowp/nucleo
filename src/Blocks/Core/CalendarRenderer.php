@@ -13,11 +13,14 @@ use Nucleo\Bindings\BindSlot;
 use Nucleo\Blocks\DynamicRenderer;
 use Nucleo\Blocks\IconSlot;
 use Nucleo\Blocks\Node;
+use Nucleo\Blocks\NodeValidator;
 use Nucleo\Blocks\Renderer;
 use Nucleo\Blocks\RenderContext;
+use Nucleo\Expr\Day;
 use Nucleo\Messages\BlockMessages;
+use Nucleo\Schema\ValidationError;
 
-final class CalendarRenderer implements Renderer, DynamicRenderer
+final class CalendarRenderer implements Renderer, DynamicRenderer, NodeValidator
 {
     private const SERVICES = ['google', 'outlook', 'ics'];
 
@@ -61,6 +64,35 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
         return $this->build($class, $services, $content, $icon, $iconEnd, $messages);
     }
 
+    /**
+     * Un format su start o end collegati deve dare una data che il blocco sa leggere: con un formato discorsivo
+     * («25 dicembre 2026») il blocco non stampa nulla. Si prova il formato su una data d'esempio.
+     */
+    public function validateNode(array $node, string $path): array
+    {
+        $errors = [];
+        foreach (['start', 'end'] as $key) {
+            $format = $node['bind']["content.$key"]['format'] ?? null;
+            if (!is_string($format)) {
+                continue;
+            }
+            $sample = wp_date($format, (new DateTimeImmutable('2026-12-25 15:00', wp_timezone()))->getTimestamp());
+            if (self::parseDate(is_string($sample) ? $sample : '', wp_timezone()) !== null) {
+                continue;
+            }
+            $errors[] = new ValidationError(
+                "$path/bind/content.$key/format",
+                sprintf(/* translators: %s: date format */ __('nc/calendar cannot read the dates this format produces: %s', 'nucleo'), $format),
+                $format,
+                ['Y-m-d', 'Y-m-d H:i'],
+                __('remove format: a date field of the model is read as it is saved', 'nucleo'),
+                'calendar_date_format',
+            );
+        }
+
+        return $errors;
+    }
+
     public function renderSlot(array $data): string
     {
         $content = is_array($data['content'] ?? null) ? $data['content'] : [];
@@ -68,7 +100,7 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
             if (!is_string($key) || !is_array($spec)) {
                 continue;
             }
-            $value = BindSlot::resolve($spec) ?? '';
+            $value = in_array($key, ['start', 'end'], true) ? self::dateText(BindSlot::value($spec)) : BindSlot::resolve($spec) ?? '';
             $content[$key] = $value !== '' ? $value : (is_string($spec['fallback'] ?? null) ? $spec['fallback'] : '');
         }
         $services = array_values(array_filter(
@@ -287,6 +319,22 @@ final class CalendarRenderer implements Renderer, DynamicRenderer
         } catch (Exception) {
             return null;
         }
+    }
+
+    /**
+     * Data collegata come testo che parseDate legge: un campo date (Day) dà Y-m-d, cioè un giorno intero;
+     * un campo datetime dà data, ora e fuso del sito. Il testo resta com'è.
+     */
+    private static function dateText(mixed $value): string
+    {
+        if ($value instanceof Day) {
+            return $value->setTimezone(wp_timezone())->format('Y-m-d');
+        }
+        if ($value instanceof DateTimeImmutable) {
+            return $value->setTimezone(wp_timezone())->format('Y-m-d\\TH:i:sP');
+        }
+
+        return is_string($value) ? $value : '';
     }
 
     private static function utc(DateTimeImmutable $at, string $format): string

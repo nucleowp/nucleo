@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.21
+Stable tag: 0.8.22
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,13 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.22 =
+
+* Fixed: `nc/calendar` reads `start` and `end` bound to a `date` or `datetime` field of the model, with `source: nucleo` or with an expression such as `post.start`; before, it printed nothing, without warnings. A `date` field gives an all-day event, a `datetime` field uses the time and the site timezone. The `| date:'Y-m-d'` workaround keeps working.
+* Fixed: Texts bound with an expression and read when the page is requested, such as those of `nc/calendar` and of the `nc/collection` count, show dates, `select` fields and relations as the rest of the page does; before, they stayed empty.
+* New: The `calendar_date_format` error flags a `format` on `start` or `end` of `nc/calendar` that gives a date the block cannot read, for example `j F Y`.
+* Other: Pages already saved get these fixes with `nucleo-cache-rebuild`, and a calendar that was empty until now will appear. Tests and releases run on new infrastructure.
 
 = 0.8.21 =
 

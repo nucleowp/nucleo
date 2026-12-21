@@ -110,15 +110,28 @@ final class BindSlot implements DynamicRenderer
     }
 
     /**
-     * Espressione di un bind, valutata grezza: scalare o Stringable diventano testo, il resto è ''.
+     * Valore di un bind prima della conversione in testo: un'espressione dà il valore grezzo (una data resta una data),
+     * le altre forme il testo di resolve(). Serve ai blocchi che leggono una data collegata (nc/calendar).
+     *
+     * @param array<mixed> $bind
+     */
+    public static function value(array $bind): mixed
+    {
+        if (is_array($bind['expr'] ?? null)) {
+            return Expr::service()->evaluate($bind['expr'], RuntimeContext::current());
+        }
+
+        return self::resolve($bind);
+    }
+
+    /**
+     * Espressione di un bind come testo, senza escape: date, opzioni ed entità come nel resto della pagina.
      *
      * @param array<string,mixed> $ast
      */
     private static function evaluateText(array $ast): string
     {
-        $value = Expr::service()->evaluate($ast, RuntimeContext::current());
-
-        return is_scalar($value) || $value instanceof \Stringable ? (string) $value : '';
+        return Expr::service()->text($ast, RuntimeContext::current());
     }
 
     /**
