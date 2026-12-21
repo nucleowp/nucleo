@@ -11,6 +11,7 @@ use Nucleo\Content\ModelRegistrar;
 use Nucleo\Content\ModelRepository;
 use Nucleo\Extend\Components;
 use Nucleo\Runtime\CardRenderer;
+use Nucleo\Runtime\Loop;
 use Nucleo\Schema\JsonSchemaValidator;
 use WP_Query;
 use WP_Term;
@@ -31,6 +32,21 @@ final class CollectionQuery
      * @param array{taxonomy: string, term: int}|null $context termine dell'archivio (settings.archive), null senza
      */
     public static function page(CollectionConfig $config, CollectionState $state, array $template, ?array $context = null): CollectionPage
+    {
+        // Le schede leggono il testo cercato con collection.search.
+        Loop::enterCollection(trim(CollectionView::searchText($config, $state)));
+        try {
+            return self::sourcePage($config, $state, $template, $context);
+        } finally {
+            Loop::leaveCollection();
+        }
+    }
+
+    /**
+     * @param array<string,mixed> $template
+     * @param array{taxonomy: string, term: int}|null $context
+     */
+    private static function sourcePage(CollectionConfig $config, CollectionState $state, array $template, ?array $context): CollectionPage
     {
         if ($config->source === 'component') {
             return self::componentPage($config, $state, $template);
@@ -969,7 +985,8 @@ final class CollectionQuery
     }
 
     /**
-     * Conteggi per i filtri taxonomy e select/boolean, con gli altri filtri attivi.
+     * Conteggi per i filtri taxonomy e select/boolean, con gli altri filtri attivi. Il valore '' è la voce che azzera
+     * il filtro a scelta singola: il totale senza quel filtro.
      * @param array<string,list<array{value:string,label:string}>> $options
      * @param array{taxonomy: string, term: int}|null $context
      * @return array<string,array<string,int>>
@@ -985,10 +1002,12 @@ final class CollectionQuery
             if ($filter['type'] === 'taxonomy') {
                 $own = $free && $context !== null && $filter['taxonomy'] === $context['taxonomy'];
                 $free = $free && !$own;
-                $ids = self::matchingIds($config, $state->without($key), $own ? null : $context);
+                $scope = $own ? null : $context;
+                $ids = self::matchingIds($config, $state->without($key), $scope);
                 $counts[$key] = self::termCounts($ids, $filter['taxonomy']);
             } elseif ($filter['type'] === 'field' && in_array($filter['fieldType'], ['select', 'boolean', 'relation'], true)) {
-                $ids = self::matchingIds($config, $state->without($key), $context);
+                $scope = $context;
+                $ids = self::matchingIds($config, $state->without($key), $scope);
                 $counts[$key] = self::metaCounts($ids, $filter['field']);
             } else {
                 continue;
@@ -996,6 +1015,9 @@ final class CollectionQuery
             // Ogni opzione ha un conteggio, 0 se nessun risultato.
             foreach ($options[$key] ?? [] as $option) {
                 $counts[$key][$option['value']] ??= 0;
+            }
+            if (!$filter['multiple']) {
+                $counts[$key][''] = count($ids) < self::COUNT_LIMIT ? count($ids) : self::matchingTotal($config, $state->without($key), $scope);
             }
         }
 
@@ -1031,6 +1053,28 @@ final class CollectionQuery
         }
 
         return $ids;
+    }
+
+    /**
+     * Totale esatto quando matchingIds si ferma a COUNT_LIMIT.
+     * @param array{taxonomy: string, term: int}|null $context
+     */
+    private static function matchingTotal(CollectionConfig $config, CollectionState $state, ?array $context): int
+    {
+        $query = new WP_Query(array_merge(
+            [
+                'post_type' => $config->postType,
+                'post_status' => 'publish',
+                'posts_per_page' => 1,
+                'fields' => 'ids',
+                'orderby' => 'none',
+                'ignore_sticky_posts' => true,
+                'has_password' => false,
+            ],
+            self::filterArgs($config, $state, $context),
+        ));
+
+        return (int) $query->found_posts;
     }
 
     /**

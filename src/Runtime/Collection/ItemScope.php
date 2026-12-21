@@ -45,7 +45,7 @@ final class ItemScope
                 default => $text('postType'),
             };
 
-            return new ScopeContext('card', $parent->postType, $source, $itemType === '' ? null : $itemType);
+            return new ScopeContext('card', $parent->postType, $source, $itemType === '' ? null : $itemType, collectionCard: true);
         }
         if ($type === 'nc/repeater') {
             $field = $text('field');
@@ -54,7 +54,7 @@ final class ItemScope
                 $field = $parent->itemType . '.' . $field;
             }
 
-            return new ScopeContext('repeater', $postType, 'repeater', $field === '' ? null : $field);
+            return new ScopeContext('repeater', $postType, 'repeater', $field === '' ? null : $field, collectionCard: $parent->collectionCard);
         }
 
         return null;

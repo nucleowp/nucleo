@@ -695,7 +695,7 @@ final class CollectionView
         $options = self::options($page, $key);
         $controls = '';
         if (!$multiple) {
-            $controls .= self::control('radio', $name, '', $all, $chosen === [], null, $class);
+            $controls .= self::control('radio', $name, '', $all, $chosen === [], self::count($config, $page, $key, ''), $class, false, $filter['count']);
         }
         // Limit: le opzioni non scelte oltre le prime "limit" si collassano dietro il bottone "+N"; le scelte restano visibili.
         $collapsed = 0;
@@ -922,7 +922,8 @@ final class CollectionView
      */
     private static function control(string $type, string $name, string $value, string $label, bool $checked, ?int $count, string $class, bool $hide = false, string $countStyle = 'paren', string $meta = '', string $detail = ''): string
     {
-        $disabled = $count === 0 && !$checked;
+        // La voce che azzera il filtro (valore vuoto) resta sempre visibile e attiva.
+        $disabled = $count === 0 && !$checked && $value !== '';
         $hidden = $hide && $disabled ? ' hidden' : '';
         $html = '<label class="' . $class . '" data-option="' . self::e($value) . '" data-label="' . self::e($label) . '"' . $meta . $hidden . '><input type="' . $type . '" name="' . self::e($name) . '" value="' . self::e($value) . '"'
             . ($checked ? ' checked' : '') . ($disabled ? ' disabled' : '') . '> <span class="nc-collection__option-text">' . self::e($label) . $detail . '</span>';

@@ -18,6 +18,7 @@ defined('ABSPATH') || exit;
  * formFields: nome => tipo del campo del modulo (text, email, select, checkbox…).
  * vars: nomi delle variabili restituite dopo la verifica del codice.
  * client: la condizione si valuta anche nel browser (solo form e var).
+ * collectionCard: scheda di nc/collection (anche una riga di ripetitore al suo interno): la radice collection dà search.
  */
 final class ScopeContext
 {
@@ -35,6 +36,7 @@ final class ScopeContext
         public readonly array $formFields = [],
         public readonly array $vars = [],
         public readonly bool $client = false,
+        public readonly bool $collectionCard = false,
     ) {
     }
 

@@ -42,7 +42,8 @@ final class WpDataReader implements DataReader
             'item' => $this->itemRoot(),
             'woo' => $this->wooRoot(),
             'query' => $this->ctx->item === null ? new Entity('query', 0) : null,
-            'collection' => $this->ctx->item === null ? new Entity('collection', 0) : null,
+            // Nella scheda di nc/collection: la collection che la disegna, con il testo cercato.
+            'collection' => $this->ctx->item === null ? new Entity('collection', 0) : new Entity('row', 0, ['search' => $this->ctx->search]),
             'form' => new Entity('row', 0, $this->ctx->formValues),
             'var' => $this->ctx->vars === [] ? null : new Entity('row', 0, $this->ctx->vars),
             'acf', 'metabox', 'jetengine' => $this->ctx->postId !== null

@@ -52,7 +52,7 @@ final class ExprScopes
             return $parent;
         }
 
-        return new ScopeContext($scope->place, $scope->postType, $scope->itemSource, $scope->itemType, $parent->params);
+        return new ScopeContext($scope->place, $scope->postType, $scope->itemSource, $scope->itemType, $parent->params, collectionCard: $scope->collectionCard);
     }
 
     /** Valore {expr: "..."} di un bind o di una condizione: la stringa, oppure null per la forma vecchia. */

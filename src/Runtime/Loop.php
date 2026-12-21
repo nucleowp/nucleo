@@ -19,6 +19,9 @@ final class Loop
     /** @var list<WP_Post|WP_Term|array<string,mixed>> */
     private static array $stack = [];
 
+    /** @var list<string> testo cercato nelle nc/collection in corso di disegno, la più interna in fondo */
+    private static array $searches = [];
+
     /** @param WP_Post|WP_Term|array<string,mixed> $item */
     public static function push(WP_Post|WP_Term|array $item): void
     {
@@ -28,6 +31,25 @@ final class Loop
     public static function pop(): void
     {
         array_pop(self::$stack);
+    }
+
+    /** Una nc/collection inizia a disegnare le sue schede: il testo della sua ricerca, '' senza ricerca. */
+    public static function enterCollection(string $search): void
+    {
+        self::$searches[] = $search;
+    }
+
+    public static function leaveCollection(): void
+    {
+        array_pop(self::$searches);
+    }
+
+    /** Testo cercato nella nc/collection che disegna la scheda corrente; null fuori o senza ricerca. */
+    public static function search(): ?string
+    {
+        $search = self::$searches[count(self::$searches) - 1] ?? '';
+
+        return $search === '' ? null : $search;
     }
 
     public static function active(): bool

@@ -40,7 +40,7 @@
 			const values = counts[filter] || {};
 			for (const value of Object.keys(values)) {
 				const n = values[value];
-				list.push({ filter, value, n, disabled: n === 0 });
+				list.push({ filter, value, n, disabled: optionEmpty(value, n) });
 			}
 		}
 		return list;
@@ -52,6 +52,11 @@
 		if (!values || !Object.prototype.hasOwnProperty.call(values, value)) return 0;
 		const n = values[value];
 		return typeof n === 'number' ? n : 0;
+	}
+
+	// Opzione senza risultati. La voce che azzera il filtro (valore vuoto) non lo è mai: resta visibile e attiva.
+	function optionEmpty(value, n) {
+		return value !== '' && n === 0;
 	}
 
 	// Il server manda conteggi solo per i filtri che li calcola: senza chiave il filtro non si tocca.
@@ -396,7 +401,7 @@
 		}
 	}
 
-	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, hasCountsFor, mergeUrl, archiveTarget, withoutArchive, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
+	const api = { paramsFromEntries, endpointUrl, applyCounts, countFor, optionEmpty, hasCountsFor, mergeUrl, archiveTarget, withoutArchive, statusText, fillTemplate, messageText, chosenValues, storageKey, topLayer, matchesTarget, targetedNames, pairLive, swapLive, badgeCount, foldText, matchesQuery, filterEmpty, optionVisible, optionLetter, setLoading };
 
 	function setup(root) {
 		const endpoint = root.getAttribute('data-endpoint');
@@ -501,10 +506,12 @@
 				const mode = fieldset.getAttribute('data-count') || 'paren';
 				const hideEmpty = fieldset.getAttribute('data-empty') === 'hide';
 				for (const label of fieldset.querySelectorAll('[data-option]')) {
-					const n = api.countFor(data.counts, filter, label.getAttribute('data-option'));
+					const value = label.getAttribute('data-option') || '';
+					const n = api.countFor(data.counts, filter, value);
+					const none = api.optionEmpty(value, n);
 					const input = label.querySelector('input');
-					if (input) input.disabled = n === 0 && !input.checked;
-					label.hidden = hideEmpty && n === 0;
+					if (input) input.disabled = none && !input.checked;
+					label.hidden = hideEmpty && none;
 					const span = label.querySelector('[data-count]');
 					if (span) span.textContent = mode === 'plain' ? String(n) : mode === 'none' ? '' : '(' + n + ')';
 				}

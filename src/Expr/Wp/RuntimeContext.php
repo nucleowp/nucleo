@@ -12,6 +12,7 @@ use Nucleo\Runtime\Loop;
  * I dati di una richiesta per valutare un albero salvato. Contratto: docs/contracts/expr-integration.md.
  * item: elemento del ciclo (WP_Post, WP_Term o riga di un ripetitore o componente).
  * formValues e vars: già tagliati a maxLength da chi li passa.
+ * search: testo cercato nella nc/collection che disegna la scheda; null fuori da una sua scheda o senza ricerca.
  */
 final class RuntimeContext
 {
@@ -26,6 +27,7 @@ final class RuntimeContext
         public readonly \WP_Post|\WP_Term|array|null $item = null,
         public readonly array $formValues = [],
         public readonly array $vars = [],
+        public readonly ?string $search = null,
     ) {
     }
 
@@ -41,7 +43,7 @@ final class RuntimeContext
             $term = $queried instanceof \WP_Term ? $queried : null;
         }
 
-        return new self($postId > 0 ? $postId : null, $term?->term_id, $item);
+        return new self($postId > 0 ? $postId : null, $term?->term_id, $item, search: $item !== null ? Loop::search() : null);
     }
 
     /**
@@ -65,6 +67,6 @@ final class RuntimeContext
      */
     public function withForm(array $formValues, array $vars = []): self
     {
-        return new self($this->postId, $this->termId, $this->item, $formValues, $vars);
+        return new self($this->postId, $this->termId, $this->item, $formValues, $vars, $this->search);
     }
 }

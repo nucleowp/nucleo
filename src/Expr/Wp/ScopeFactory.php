@@ -105,6 +105,9 @@ final class ScopeFactory
             $roots['user'] = Type::of(TypeKind::User, $this->userSchema(true));
             $roots['query'] = Type::of(TypeKind::Row, $this->querySchema());
             $roots['collection'] = Type::of(TypeKind::Row, new CollectionsSchema());
+        } elseif ($context->collectionCard) {
+            // Nella scheda collection è la nc/collection che la disegna, non quella di un prefisso.
+            $roots['collection'] = Type::of(TypeKind::Row, new FieldMap(['search' => $this->plain(TypeKind::Text)]));
         }
         if ($context->itemSource !== null) {
             $roots['item'] = $this->itemType($context);
