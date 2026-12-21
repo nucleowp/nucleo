@@ -154,6 +154,11 @@
   padding-inline-end: 2.5em;
 }
 
+/* La X nativa di Chrome e Safari sparisce solo se il pulsante di Nucleo è visibile: senza script resta lei (#364). */
+.nc-search__field:has(+ .nc-search__clear:not([hidden]))::-webkit-search-cancel-button {
+  display: none;
+}
+
 .nc-search__clear {
   position: absolute;
   inset-inline-end: 0.4em;

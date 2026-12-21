@@ -329,8 +329,32 @@
 		return out;
 	}
 
-	// Sostituisce nel documento i nodi fra i marcatori con quelli dello stesso id nella risposta.
+	// Nodi con ascoltatori di questo script: collezione, suoi pezzi fuori dalla radice, modulo nc/search che la comanda.
+	const LIVE_KEEP = '.nc-collection, [data-nc-for], form[data-nc-target]';
+	const LIVE_OFF = 'data-nc-live-off';
+
+	function keepsNodes(n) {
+		return n.nodeType === 1 && !!n.matches && (n.matches(LIVE_KEEP) || !!n.querySelector(LIVE_KEEP));
+	}
+
+	// Nasconde o mostra i nodi di una zona che non si sostituisce.
+	function toggleKept(nodes, visible) {
+		for (const n of nodes) {
+			if (n.nodeType !== 1) continue;
+			if (!visible) {
+				n.setAttribute(LIVE_OFF, '');
+				n.style.setProperty('display', 'none', 'important');
+			} else if (n.hasAttribute(LIVE_OFF)) {
+				n.removeAttribute(LIVE_OFF);
+				n.style.removeProperty('display');
+			}
+		}
+	}
+
+	// Sostituisce nel documento i nodi fra i marcatori con quelli dello stesso id nella risposta. Restituisce i nodi inseriti.
 	// Salta le coppie il cui contenuto contiene il fuoco e quelle già rimosse da una sostituzione esterna.
+	// Una coppia che contiene una collezione non si sostituisce, perché perderebbe gli ascoltatori (#363): si nasconde se
+	// nella risposta è vuota, altrimenti si mostra. Le coppie al suo interno si aggiornano per conto loro.
 	function swapLive(current, fresh, active, importNode) {
 		const pairs = pairLive(current.map((c) => c.data));
 		const sources = pairLive(fresh.map((c) => c.data));
@@ -338,6 +362,7 @@
 		for (const p of sources) {
 			if (!byId.has(p.id)) byId.set(p.id, p);
 		}
+		const added = [];
 		for (const p of pairs) {
 			const open = current[p.start];
 			const close = current[p.end];
@@ -349,10 +374,17 @@
 			if (fOpen.parentNode !== fClose.parentNode) continue;
 			const old = nodesBetween(open, close);
 			if (active && old.some((n) => n.nodeType === 1 && n.contains(active))) continue;
-			const next = nodesBetween(fOpen, fClose).map((n) => importNode(n));
+			const incoming = nodesBetween(fOpen, fClose);
+			if (old.some(keepsNodes)) {
+				toggleKept(old, incoming.some((n) => n.nodeType === 1));
+				continue;
+			}
+			const next = incoming.map((n) => importNode(n));
 			for (const n of old) n.parentNode.removeChild(n);
 			for (const n of next) open.parentNode.insertBefore(n, close);
+			added.push(...next);
 		}
+		return added;
 	}
 
 	function liveComments(doc) {
@@ -375,7 +407,13 @@
 			return;
 		}
 		const fresh = new DOMParser().parseFromString(html, 'text/html');
-		swapLive(current, liveComments(fresh), document.activeElement, (n) => document.importNode(n, true));
+		const added = swapLive(current, liveComments(fresh), document.activeElement, (n) => document.importNode(n, true));
+		// Una collezione comparsa ora non è ancora avviata.
+		for (const n of added) {
+			if (n.nodeType !== 1 || !n.isConnected) continue;
+			if (n.matches('.nc-collection')) setup(n);
+			for (const root of n.querySelectorAll('.nc-collection')) setup(root);
+		}
 	}
 
 	// Debounce unico: filtri, pager e reset chiamano la stessa funzione.
