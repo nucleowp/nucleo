@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Nucleo\Runtime\Collection;
 
+use Nucleo\Expr\Eval\Builtins;
+
 defined('ABSPATH') || exit;
 
 /** Correzione dei refusi di una ricerca senza risultati (filters[].fuzzy): parole prese da titoli e termini della collezione. */
@@ -13,6 +15,8 @@ final class SearchCorrection
     private const TITLES_MAX = 50000;
     /** Parole sconosciute controllate al più per ricerca: ognuna può costare una ricerca nel sito. */
     private const WORDS_MAX = 5;
+    /** Contenuti e termini letti al più per sapere se una parola esiste nel sito. */
+    private const KNOWN_MAX = 50;
 
     /** @var array<string,bool> parola → presente nel sito, per questa richiesta */
     private static array $known = [];
@@ -72,7 +76,10 @@ final class SearchCorrection
         return $words;
     }
 
-    /** Vero se la parola compare in un contenuto pubblicato o in un termine pubblico del sito. */
+    /**
+     * Vero se una parola di un contenuto pubblicato o di un termine pubblico del sito comincia così.
+     * La ricerca di WordPress trova anche dentro le parole ("chinacea" in "echinacea"): i risultati vanno ricontrollati.
+     */
     private static function known(string $word): bool
     {
         return self::$known[$word] ??= self::inPosts($word) || self::inTerms($word);
@@ -85,22 +92,34 @@ final class SearchCorrection
             'post_status' => 'publish',
             'has_password' => false,
             's' => $word,
-            'posts_per_page' => 1,
+            'posts_per_page' => self::KNOWN_MAX,
             'orderby' => 'none',
-            'fields' => 'ids',
             'no_found_rows' => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
             'ignore_sticky_posts' => true,
         ]);
 
-        return $query->posts !== [];
+        foreach ($query->posts ?? [] as $post) {
+            if ($post instanceof \WP_Post && self::startsAWord($word, $post->post_title . ' ' . $post->post_excerpt . ' ' . $post->post_content)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static function inTerms(string $word): bool
     {
         $taxonomies = array_values(array_filter(get_taxonomies(), [CollectionQuery::class, 'taxonomyAllowed']));
-        $found = $taxonomies === [] ? [] : get_terms(['taxonomy' => $taxonomies, 'name__like' => $word, 'fields' => 'ids', 'hide_empty' => false, 'number' => 1]);
+        $found = $taxonomies === [] ? [] : get_terms(['taxonomy' => $taxonomies, 'name__like' => $word, 'fields' => 'names', 'hide_empty' => false, 'number' => self::KNOWN_MAX]);
 
-        return is_array($found) && $found !== [];
+        return is_array($found) && self::startsAWord($word, implode(' ', array_map('strval', $found)));
+    }
+
+    private static function startsAWord(string $word, string $text): bool
+    {
+        return preg_match('/(?<![\p{L}\p{N}])' . preg_quote(Builtins::foldText($word), '/') . '/u', Builtins::foldText($text)) === 1;
     }
 
     /** Solo per i test: svuota il memo della richiesta. */
