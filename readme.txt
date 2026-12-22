@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.22
+Stable tag: 0.8.23
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,13 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.23 =
+
+* New: In layouts, `meta.seo` accepts expressions in `title`, `description`, `image` and in every value of `schema`, for example `{"expr": "post.excerpt"}` or `{"expr": "term.name"}`. Posts, content types without a Nucleo document and term archives get their own title, meta description, Open Graph and structured data. Each field follows the order document, layout, WordPress.
+* New: `seo.sitemapExclude` in `nucleo-settings-set` leaves taxonomies, content types and authors out of the WordPress sitemap. It does not add `noindex`.
+* Fixed: `og:image` uses the featured image when `meta.seo.image` is missing. Pages with `meta.seo` and no image will show it when shared.
+* Other: A fixed text in `meta.seo` of a layout stays ignored, because it would be the same on every page. With Yoast SEO or Rank Math active nothing changes.
 
 = 0.8.22 =
 

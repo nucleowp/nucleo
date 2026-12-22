@@ -169,6 +169,7 @@ final class Plugin
         if (str_contains($uri, 'sitemap')) {
             StructuredData::registerSitemap();
             \Nucleo\Seo\Noindex::registerSitemap();
+            \Nucleo\Seo\SitemapExclusions::register();
         }
     }
 

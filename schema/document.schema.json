@@ -30,9 +30,27 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "title": { "type": "string", "maxLength": 70 },
-            "description": { "type": "string", "maxLength": 170 },
-            "image": { "type": "string", "format": "uri" },
+            "title": {
+              "description": "Testo fisso, oppure {expr} valutata a ogni richiesta sul post o sul termine corrente. In un layout conta solo {expr}.",
+              "oneOf": [
+                { "type": "string", "maxLength": 70 },
+                { "type": "object", "required": ["expr"], "additionalProperties": false, "properties": { "expr": { "type": "string", "minLength": 1 } } }
+              ]
+            },
+            "description": {
+              "description": "Testo fisso, oppure {expr} (per esempio post.excerpt o term.description), tagliata a 170 caratteri. In un layout conta solo {expr}.",
+              "oneOf": [
+                { "type": "string", "maxLength": 170 },
+                { "type": "object", "required": ["expr"], "additionalProperties": false, "properties": { "expr": { "type": "string", "minLength": 1 } } }
+              ]
+            },
+            "image": {
+              "description": "URL, oppure {expr} (per esempio post.image). Senza valore, Open Graph usa l'immagine in evidenza. In un layout conta solo {expr}.",
+              "oneOf": [
+                { "type": "string", "format": "uri" },
+                { "type": "object", "required": ["expr"], "additionalProperties": false, "properties": { "expr": { "type": "string", "minLength": 1 } } }
+              ]
+            },
             "noindex": {
               "description": "true: pagina fuori dagli indici. {expr}: condizione valutata a ogni richiesta (per esempio term.count < 2 in un layout di archivio); vale anche per la sitemap dei termini.",
               "oneOf": [
@@ -42,7 +60,7 @@
             },
             "breadcrumbs": { "type": "boolean", "description": "false: niente BreadcrumbList automatico su questa pagina." },
             "schema": {
-              "description": "Nodi schema.org della pagina (Service, Product, ContactPage...). Il valore \"@business\" rimanda all'azienda del sito.",
+              "description": "Nodi schema.org della pagina (Service, Product, ContactPage...). Il valore \"@business\" rimanda all'azienda del sito. Ogni valore tranne @type può essere {expr}; in un layout contano solo i nodi con almeno una {expr}.",
               "type": "array",
               "maxItems": 10,
               "items": {

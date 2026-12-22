@@ -27,6 +27,7 @@ use Nucleo\Expr\Wp\Destination;
 use Nucleo\Expr\Wp\Expr;
 use Nucleo\Expr\Wp\ScopeContext;
 use Nucleo\Messages\BlockMessages;
+use Nucleo\Seo\SeoMeta;
 use Nucleo\Site\SiteIcons;
 use Nucleo\Tokens\TokenResolver;
 use RuntimeException;
@@ -109,6 +110,7 @@ final class DocumentValidator
         if (is_array($noindex)) {
             $this->checkExprForm($noindex, '/meta/seo/noindex', Destination::for('visible'), ExprScopes::root($doc), [], $walked);
         }
+        $this->checkSeoExprs($doc['meta']['seo'] ?? null, ExprScopes::root($doc), $walked);
 
         // Un id o un className che la regola rifiuta lo segnala walk() con la regola e la proposta: l'errore dello schema sullo stesso campo si toglie.
         $idPaths = [];
@@ -1200,6 +1202,40 @@ final class DocumentValidator
         }
         if ($when !== [] && count($errors) === $keyErrors) {
             $this->checkLegacyTranslation('when', $when, Destination::for('visibility.when'), "$path/visibility/when", $scope, $errors);
+        }
+    }
+
+    /**
+     * Le {expr} di meta.seo: title, description, image e, a ogni profondità, i valori di schema.
+     *
+     * @param list<ValidationError> $errors
+     */
+    private function checkSeoExprs(mixed $seo, ScopeContext $scope, array &$errors): void
+    {
+        if (!is_array($seo)) {
+            return;
+        }
+        foreach (['title', 'description', 'image'] as $field) {
+            if (is_array($seo[$field] ?? null)) {
+                $this->checkExprForm($seo[$field], "/meta/seo/$field", SeoMeta::destination($field), $scope, [], $errors);
+            }
+        }
+        $this->checkSchemaExprs($seo['schema'] ?? null, '/meta/seo/schema', $scope, $errors);
+    }
+
+    /** @param list<ValidationError> $errors */
+    private function checkSchemaExprs(mixed $value, string $at, ScopeContext $scope, array &$errors): void
+    {
+        if (!is_array($value)) {
+            return;
+        }
+        if (array_key_exists('expr', $value)) {
+            $this->checkExprForm($value, $at, SeoMeta::destination('schema'), $scope, [], $errors);
+
+            return;
+        }
+        foreach ($value as $key => $item) {
+            $this->checkSchemaExprs($item, "$at/$key", $scope, $errors);
         }
     }
 

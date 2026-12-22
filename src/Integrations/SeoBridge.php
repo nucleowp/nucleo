@@ -6,6 +6,9 @@ namespace Nucleo\Integrations;
 
 defined('ABSPATH') || exit;
 
+use Nucleo\Expr\Wp\RuntimeContext;
+use Nucleo\Runtime\Areas;
+use Nucleo\Seo\SeoMeta;
 use Nucleo\Services;
 
 /** Legge title, meta description, noindex e canonical dal plugin SEO attivo (Yoast, Rank Math), altrimenti dal post. */
@@ -28,10 +31,15 @@ final class SeoBridge
                 'canonical' => self::string(get_post_meta($postId, 'rank_math_canonical_url', true)),
             ];
         } else {
-            $seo = self::documentSeo($postId) ?? [];
+            $document = Services::repository()->find($postId)['document'] ?? null;
+            $seo = SeoMeta::resolve(
+                SeoMeta::compile(is_array($document) ? $document : []),
+                Areas::seoForPost($postId),
+                new RuntimeContext(postId: $postId),
+            );
             $meta = [
-                'title' => self::string($seo['title'] ?? null) ?: get_the_title($postId),
-                'description' => self::string($seo['description'] ?? null),
+                'title' => $seo['title'] !== '' ? $seo['title'] : get_the_title($postId),
+                'description' => $seo['description'],
                 'source' => 'wordpress',
                 'noindex' => get_option('blog_public') === '0',
                 'canonical' => '',
@@ -39,22 +47,6 @@ final class SeoBridge
         }
 
         return apply_filters('nucleo/seo/meta', $meta, $postId);
-    }
-
-    /**
-     * meta.seo del documento Nucleo del post, null se il post non ha un documento Nucleo.
-     * @return array<string,mixed>|null
-     */
-    public static function documentSeo(int $postId): ?array
-    {
-        $document = Services::repository()->find($postId)['document'] ?? null;
-        if (!is_array($document)) {
-            return null;
-        }
-
-        $seo = $document['meta']['seo'] ?? null;
-
-        return is_array($seo) ? $seo : [];
     }
 
     /** Nome del plugin SEO attivo ('yoast' o 'rankmath'), altrimenti null. */

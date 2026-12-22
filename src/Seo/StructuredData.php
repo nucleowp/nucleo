@@ -7,6 +7,7 @@ namespace Nucleo\Seo;
 defined('ABSPATH') || exit;
 
 use JsonException;
+use Nucleo\Expr\Wp\RuntimeContext;
 use Nucleo\Integrations\SeoBridge;
 
 /**
@@ -27,6 +28,9 @@ final class StructuredData
 
     /** @var array<string,mixed> meta.seo della richiesta corrente */
     private static array $seo = [];
+
+    /** @var array<string,mixed> espressioni di meta.seo del layout della richiesta corrente */
+    private static array $layout = [];
 
     private static int $postId = 0;
 
@@ -51,7 +55,7 @@ final class StructuredData
      */
     public static function graph(int $postId, array $seo, array $nodes): array
     {
-        $permalink = (string) get_permalink($postId);
+        $permalink = $postId > 0 ? (string) get_permalink($postId) : HeadMeta::target()['url'];
         $front = self::isFrontPage($postId);
 
         $graph = [];
@@ -62,7 +66,9 @@ final class StructuredData
             if (!is_array($node)) {
                 continue;
             }
-            $node['url'] ??= $permalink;
+            if ($permalink !== '') {
+                $node['url'] ??= $permalink;
+            }
             $graph[] = $node;
         }
 
@@ -84,9 +90,10 @@ final class StructuredData
 
     /**
      * Registra la raccolta e la stampa del JSON-LD per la pagina singola. Senza SEO plugin attivo.
-     * @param array<string,mixed> $seo meta.seo del documento
+     * @param array<string,mixed> $seo meta.seo compilato del documento
+     * @param array<string,mixed> $layout espressioni del layout (SeoMeta::fromLayout)
      */
-    public static function register(int $postId, array $seo): void
+    public static function register(int $postId, array $seo, array $layout = []): void
     {
         if (SeoBridge::active() !== null) {
             return;
@@ -94,9 +101,29 @@ final class StructuredData
 
         self::$postId = $postId;
         self::$seo = $seo;
+        self::$layout = $layout;
         self::$nodes = [];
         // Priorità 999: il filtro arriva dopo il riempimento degli slot.
         add_filter('the_content', [self::class, 'extract'], 999);
+        add_action('wp_footer', [self::class, 'output']);
+    }
+
+    /**
+     * JSON-LD di una pagina senza documento proprio, dai nodi di schema del layout. Senza breadcrumb automatico e senza
+     * toccare il contenuto: gli script di altri plugin restano dove sono.
+     * @param int $postId id del contenuto, 0 su un archivio
+     * @param array<string,mixed> $layout espressioni del layout (SeoMeta::fromLayout)
+     */
+    public static function registerLayout(int $postId, array $layout): void
+    {
+        if (SeoBridge::active() !== null) {
+            return;
+        }
+
+        self::$postId = $postId;
+        self::$seo = ['breadcrumbs' => false];
+        self::$layout = $layout;
+        self::$nodes = [];
         add_action('wp_footer', [self::class, 'output']);
     }
 
@@ -128,7 +155,11 @@ final class StructuredData
     /** Script ld+json della pagina registrata con register(), se il @graph non è vuoto. Sul wp_footer. */
     public static function output(): void
     {
-        $graph = SchemaRegistry::merge(self::graph(self::$postId, self::$seo, self::$nodes), []);
+        $seo = self::$seo;
+        if (isset($seo['schema']) || isset(self::$layout['schema'])) {
+            $seo['schema'] = SeoMeta::resolve($seo, self::$layout, RuntimeContext::current())['schema'];
+        }
+        $graph = SchemaRegistry::merge(self::graph(self::$postId, $seo, self::$nodes), []);
         if ($graph === []) {
             return;
         }

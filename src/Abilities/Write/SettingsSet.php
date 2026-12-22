@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Abilities\Read\SettingsGet;
 use Nucleo\Forms\Captcha;
+use Nucleo\Seo\SitemapExclusions;
 use Nucleo\Users\Registration;
 use Nucleo\Users\UserPages;
 
@@ -17,7 +18,7 @@ final class SettingsSet implements AbilityDefinition
 {
     private const GROUPS = [
         'editor', 'performance', 'assets', 'fonts', 'quality',
-        'captcha', 'users', 'onboarding',
+        'captcha', 'users', 'onboarding', 'seo',
     ];
 
     public function name(): string
@@ -107,6 +108,22 @@ final class SettingsSet implements AbilityDefinition
                                 'type' => 'object',
                                 'properties' => [
                                     'dismissed' => ['type' => 'boolean', 'description' => 'Applies to the current user only.'],
+                                ],
+                                'additionalProperties' => false,
+                            ],
+                            'seo' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'sitemapExclude' => [
+                                        'type' => 'object',
+                                        'description' => 'Removes entries from the WordPress sitemap. It does not add noindex. Ignored when Yoast or Rank Math is active. Lists are replaced whole; an empty list clears them.',
+                                        'properties' => [
+                                            'taxonomies' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Taxonomy slugs left out of the sitemap. Replaces the whole list; [] clears it.'],
+                                            'postTypes' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'Post type slugs left out of the sitemap. Replaces the whole list; [] clears it.'],
+                                            'authors' => ['type' => 'boolean', 'description' => 'true leaves the author archives out of the sitemap.'],
+                                        ],
+                                        'additionalProperties' => false,
+                                    ],
                                 ],
                                 'additionalProperties' => false,
                             ],
@@ -289,6 +306,55 @@ final class SettingsSet implements AbilityDefinition
                 return __('"dismissed" must be a boolean.', 'nucleo');
             }
         }
+        if (array_key_exists('seo', $settings)) {
+            if (!is_array($settings['seo'])) {
+                return __('"seo" must be an object.', 'nucleo');
+            }
+            $unknown = array_diff(array_keys($settings['seo']), ['sitemapExclude']);
+            if ($unknown !== []) {
+                /* translators: %s: name of an unknown key in the seo settings. */
+                return sprintf(__('Unknown key in "seo": %s.', 'nucleo'), (string) reset($unknown));
+            }
+            if (array_key_exists('sitemapExclude', $settings['seo'])) {
+                $exclude = $settings['seo']['sitemapExclude'];
+                if (!is_array($exclude)) {
+                    return __('"sitemapExclude" must be an object.', 'nucleo');
+                }
+                $unknown = array_diff(array_keys($exclude), ['taxonomies', 'postTypes', 'authors']);
+                if ($unknown !== []) {
+                    /* translators: %s: name of an unknown key in sitemapExclude. */
+                    return sprintf(__('Unknown key in "sitemapExclude": %s.', 'nucleo'), (string) reset($unknown));
+                }
+                if (array_key_exists('taxonomies', $exclude)) {
+                    $error = self::checkList($exclude['taxonomies'], 'taxonomies', '/^[a-z0-9_-]{1,32}$/D', 50);
+                    if ($error !== null) {
+                        return $error;
+                    }
+                    foreach ($exclude['taxonomies'] as $slug) {
+                        if (!taxonomy_exists($slug)) {
+                            /* translators: %s: unknown taxonomy slug. */
+                            return sprintf(__('Unknown taxonomy: %s.', 'nucleo'), $slug);
+                        }
+                    }
+                }
+                if (array_key_exists('postTypes', $exclude)) {
+                    $error = self::checkList($exclude['postTypes'], 'postTypes', '/^[a-z0-9_-]{1,20}$/D', 50);
+                    if ($error !== null) {
+                        return $error;
+                    }
+                    foreach ($exclude['postTypes'] as $slug) {
+                        if (!post_type_exists($slug)) {
+                            /* translators: %s: unknown post type slug. */
+                            return sprintf(__('Unknown post type: %s.', 'nucleo'), $slug);
+                        }
+                    }
+                }
+                if (array_key_exists('authors', $exclude) && !is_bool($exclude['authors'])) {
+                    return __('"authors" must be a boolean.', 'nucleo');
+                }
+            }
+        }
+
 
         return null;
     }
@@ -370,6 +436,9 @@ final class SettingsSet implements AbilityDefinition
         }
         if (is_array($settings['users']['pages'] ?? null)) {
             UserPages::save($settings['users']['pages']);
+        }
+        if (is_array($settings['seo']['sitemapExclude'] ?? null)) {
+            SitemapExclusions::save($settings['seo']['sitemapExclude']);
         }
 
         $onboarding = $settings['onboarding'] ?? [];

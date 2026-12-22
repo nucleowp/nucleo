@@ -9,6 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Abilities\AbilityDefinition;
 use Nucleo\Admin\Access;
 use Nucleo\Forms\Captcha;
+use Nucleo\Seo\SitemapExclusions;
 use Nucleo\Users\Registration;
 use Nucleo\Users\UserPages;
 
@@ -25,7 +26,7 @@ final class SettingsGet implements AbilityDefinition
         return [
             'label' => __('Get settings', 'nucleo'),
             'description' => 'Nucleo settings: editor, performance, CSS purge mode, font subsets, quality rules, '
-                . 'captcha of the native forms (provider, siteKey, secretSet, threshold), where user.register opens (users.registration), the pages of login, lost password and logout (users.pages), onboarding state of the current user, and the detected integrations. These are the settings of the Nucleo plugin, written with nucleo/settings-set. The WordPress site options are not here: nucleo/site-describe returns the site name and the date formats, nucleo/site-options-set writes title, tagline, homepage, formats and icons.'
+                . 'captcha of the native forms (provider, siteKey, secretSet, threshold), where user.register opens (users.registration), the pages of login, lost password and logout (users.pages), the taxonomies, post types and authors left out of the WordPress sitemap (seo.sitemapExclude), onboarding state of the current user, and the detected integrations. These are the settings of the Nucleo plugin, written with nucleo/settings-set. The WordPress site options are not here: nucleo/site-describe returns the site name and the date formats, nucleo/site-options-set writes title, tagline, homepage, formats and icons.'
                 ,
             'input_schema' => ['type' => 'object', 'additionalProperties' => false],
             'output_schema' => [
@@ -96,6 +97,19 @@ final class SettingsGet implements AbilityDefinition
                                 'type' => 'object',
                                 'properties' => [
                                     'dismissed' => ['type' => 'boolean'],
+                                ],
+                            ],
+                            'seo' => [
+                                'type' => 'object',
+                                'properties' => [
+                                    'sitemapExclude' => [
+                                        'type' => 'object',
+                                        'properties' => [
+                                            'taxonomies' => ['type' => 'array', 'items' => ['type' => 'string']],
+                                            'postTypes' => ['type' => 'array', 'items' => ['type' => 'string']],
+                                            'authors' => ['type' => 'boolean'],
+                                        ],
+                                    ],
                                 ],
                             ],
                         ],
@@ -178,6 +192,7 @@ final class SettingsGet implements AbilityDefinition
             'onboarding' => [
                 'dismissed' => (bool) get_user_meta(get_current_user_id(), 'nucleo_onboarding_dismissed', true),
             ],
+            'seo' => ['sitemapExclude' => SitemapExclusions::settings()],
         ];
 
 

@@ -977,9 +977,8 @@ final class DocumentService
         }
 
         // meta.seo solo se il documento ne ha: senza, il frontend non carica il modulo SEO.
-        $seo = $document['meta']['seo'] ?? null;
-        if (is_array($seo) && $seo !== []) {
-            $runtime['seo'] = $seo;
+        if (is_array($document['meta']['seo'] ?? null) && $document['meta']['seo'] !== []) {
+            $runtime['seo'] = \Nucleo\Seo\SeoMeta::compile($document);
         }
 
         return $runtime;

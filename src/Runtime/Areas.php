@@ -10,6 +10,7 @@ use Nucleo\Content\PageSettings;
 use Nucleo\Layout\LayoutResolver;
 use Nucleo\Layout\RequestContext;
 use Nucleo\Runtime\Collection\CollectionIndex;
+use Nucleo\Seo\SeoMeta;
 use Nucleo\Storage\ArtifactStore;
 use Nucleo\Storage\ArtifactStoreFactory;
 
@@ -24,6 +25,8 @@ final class Areas
         'header', 'before-content', 'after-content', 'footer', 'product', 'product-archive', 'single', 'search', 'archive', 'notfound',
     ];
     private const ARCHIVE_KINDS = ['term_archive', 'post_type_archive', 'author_archive', 'blog'];
+    /** Aree che mostrano il contenuto della richiesta: solo il loro meta.seo vale per la pagina. */
+    private const CONTENT_AREAS = ['product', 'product-archive', 'single', 'search', 'archive', 'notfound'];
     private const PRODUCT_TERM_ARCHIVES = ['product_cat', 'product_tag'];
 
     /** Chiave della richiesta per cui sono stati preparati gli HTML. */
@@ -35,12 +38,53 @@ final class Areas
     /** @var array<string,list<string>> blocchi dinamici (slot) del layout di ogni area della richiesta. */
     private static array $blocks = [];
 
+    /** @var array<string,mixed> espressioni di meta.seo del layout del contenuto */
+    private static array $seo = [];
+
+    /**
+     * Espressioni di meta.seo del layout che mostra il contenuto della richiesta, dopo prepare(). Vuoto senza espressioni.
+     *
+     * @return array<string,mixed>
+     */
+    public static function seo(): array
+    {
+        return self::$seo;
+    }
+
+    /**
+     * Come seo(), per la pagina pubblica di un post fuori dal frontend (controlli di qualità).
+     *
+     * @return array<string,mixed>
+     */
+    public static function seoForPost(int $postId): array
+    {
+        $artifact = self::store()->get('layouts');
+        if ($artifact === null) {
+            return [];
+        }
+        $resolver = new LayoutResolver(
+            is_array($artifact['map'] ?? null) ? $artifact['map'] : [],
+            is_array($artifact['exclude'] ?? null) ? $artifact['exclude'] : [],
+            is_array($artifact['translations'] ?? null) ? $artifact['translations'] : [],
+        );
+        $plan = self::plan($resolver, RequestContext::fromUrl((string) get_permalink($postId)), $postId, null, class_exists('WooCommerce'));
+        foreach (array_intersect_key($plan, array_flip(self::CONTENT_AREAS)) as $hit) {
+            $seo = SeoMeta::fromLayout(self::store()->get('layout-' . $hit['layout'])['rt']['seo'] ?? null);
+            if ($seo !== []) {
+                return $seo;
+            }
+        }
+
+        return [];
+    }
+
     /** Risolve le aree della richiesta corrente, accoda stili e script e riempie gli slot. */
     public static function prepare(): void
     {
         self::$key = self::requestKey();
         self::$html = [];
         self::$blocks = [];
+        self::$seo = [];
 
         if (self::documentHasNoLayout()) {
             return;
@@ -66,6 +110,9 @@ final class Areas
             $rt = is_array($layout['rt'] ?? null) ? $layout['rt'] : [];
             if (isset($rt['noindex'])) {
                 \Nucleo\Seo\Noindex::apply($rt['noindex']);
+            }
+            if (self::$seo === [] && isset($rt['seo']) && in_array($area, self::CONTENT_AREAS, true)) {
+                self::$seo = SeoMeta::fromLayout($rt['seo']);
             }
             Frontend::ensureTokens();
             self::enqueue($rt);

@@ -100,6 +100,7 @@ final class Frontend
             ScriptRewriter::start();
         }
         if (!is_singular()) {
+            self::layoutSeo();
             return;
         }
         // Impostazioni Nucleo della pagina (larghezza, titolo nascosto, classi CSS): il filtro solo dove ci sono.
@@ -107,6 +108,7 @@ final class Frontend
             add_filter('body_class', ['Nucleo\\Content\\PageSettings', 'bodyClasses']);
         }
         if (!is_array($rt)) {
+            self::layoutSeo();
             self::queueMissing($postId);
             return;
         }
@@ -115,16 +117,14 @@ final class Frontend
         if (is_array($rt['noindex'] ?? null)) {
             \Nucleo\Seo\Noindex::apply($rt['noindex']);
         }
-        // meta.seo del documento: solo se presente, così le pagine senza SEO non caricano il modulo.
-        $seo = $rt['seo'] ?? null;
-        if (is_array($seo) && $seo !== []) {
-            HeadMeta::register($seo);
+        // meta.seo del documento o del layout: solo se presente, così le pagine senza SEO non caricano il modulo.
+        $seo = is_array($rt['seo'] ?? null) ? $rt['seo'] : [];
+        $layoutSeo = Areas::seo();
+        if ($seo !== [] || $layoutSeo !== []) {
+            HeadMeta::register($seo, $layoutSeo);
         }
         // JSON-LD su ogni pagina singola con runtime: senza meta.seo il @graph può contenere comunque il breadcrumb.
-        StructuredData::register(
-            $postId,
-            is_array($rt['seo'] ?? null) ? $rt['seo'] : [],
-        );
+        StructuredData::register($postId, $seo, $layoutSeo);
 
         self::ensureTokens();
         self::sendCacheTag($postId);
@@ -158,6 +158,19 @@ final class Frontend
         self::queueLazy($plan['lazy']);
         if (self::wantsBehaviors($rt)) {
             \Nucleo\Behaviors\PageAssets::enqueue($rt);
+        }
+    }
+
+    /** Pagina senza un documento proprio (contenuto, archivio, ricerca, 404): title, meta e JSON-LD dalle espressioni del layout. */
+    private static function layoutSeo(): void
+    {
+        $seo = Areas::seo();
+        if ($seo === []) {
+            return;
+        }
+        HeadMeta::register([], $seo);
+        if (isset($seo['schema'])) {
+            StructuredData::registerLayout(is_singular() ? get_queried_object_id() : 0, $seo);
         }
     }
 
