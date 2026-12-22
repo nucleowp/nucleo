@@ -23,7 +23,7 @@ final class DocPublish implements AbilityDefinition
     {
         return [
             'label' => __('Publish document', 'nucleo'),
-            'description' => 'Publishes the current document. Blocking quality issues require acknowledge.',
+            'description' => 'Publishes the current saved document of a post. Blocking quality issues stop it with code quality_blocking: fix them, or pass them in acknowledge. Some rules cannot be acknowledged. Ask the user before acknowledging accessibility or consent issues. Details: nucleo/catalog-get {topic: acknowledge}.',
             'input_schema' => [
                 'type' => 'object',
                 'required' => ['postId'],
@@ -31,7 +31,7 @@ final class DocPublish implements AbilityDefinition
                     'postId' => ['type' => 'integer', 'minimum' => 1],
                     'acknowledge' => [
                         'type' => 'array',
-                        'description' => 'Acknowledged quality issues, with a reason.',
+                        'description' => 'Acknowledged quality issues: rule and node as reported in quality, and the reason, with the answer of the user when one was needed.',
                         'items' => [
                             'type' => 'object',
                             'required' => ['rule', 'node', 'reason'],

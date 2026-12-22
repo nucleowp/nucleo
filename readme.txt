@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.23
+Stable tag: 0.8.24
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,11 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.24 =
+
+* Improved: Agents connected through MCP get more complete descriptions. `nucleo-doc-patch` lists the allowed operations and their fields, `nucleo-guide` explains its parameters and how to move to the next phase, `nucleo-doc-publish` explains how to acknowledge a blocking quality issue and when the consent of the user is needed.
+* Fixed: `nucleo-catalog-list` and `nucleo-catalog-get` present every reference topic, including `expressions`, `model` and `layouts`; before, some were missing. The description of `nucleo-gap-list` separates the fields `issueNumber` and `version`.
 
 = 0.8.23 =
 

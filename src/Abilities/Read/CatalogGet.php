@@ -49,7 +49,8 @@ final class CatalogGet implements AbilityDefinition
                     'topic' => [
                         'type' => 'string',
                         'enum' => Reference::TOPICS,
-                        'description' => 'expressions: the expr form (bind, visibility.when, settings.where, settings.orderBy, form when), grammar, roots, functions, filters, errors, destinations. tokens: groups, keys, units, merge rules. styles: every style key by group. bindings: sources, empty values, repeaters, relations, escape. visibility: breakpoints, visitor and field conditions. data: repeaters, related posts, terms, breadcrumbs. theme: base HTML and CSS, section widths, links. site-files: files of site-import/export and push, import order, dry-run. acknowledge: where it is saved, sections. components: what PHP components can do. layouts: areas, condition types and their format, how a layout is chosen.',
+                        'description' => 'documents: document kinds, node format, ids, links, section parameters. expressions: the expr form (bind, visibility.when, settings.where, settings.orderBy, form when), grammar, roots, functions, filters, errors, destinations. tokens: groups, keys, units, merge rules. styles: every style key by group. bindings: sources, empty values, repeaters, relations, escape. visibility: breakpoints, visitor and field conditions. data: repeaters, related posts, terms, breadcrumbs. theme: base HTML and CSS, section widths, links. site-files: files of site-import/export and push, import order, dry-run. acknowledge: where it is saved, sections. components: what PHP components can do. model: post types, taxonomies and field groups of the content model.'
+                            . ' layouts: areas, condition types and their format, how a layout is chosen.',
                     ],
                 ],
                 'additionalProperties' => false,

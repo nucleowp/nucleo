@@ -23,13 +23,13 @@ final class Guide implements AbilityDefinition
     {
         return [
             'label' => __('Guide', 'nucleo'),
-            'description' => 'Phase of the site guide: state of the site, rules of the phase, open tasks and exit conditions. Entry point: call it before writing, then follow next. Each rule names the tools to use. To read a block use nucleo/catalog-get {name}, a rule topic nucleo/catalog-get {topic}; when the name is unknown use nucleo/docs-search; the index of blocks is nucleo/catalog-list.',
+            'description' => 'Phase of the site guide: state of the site, rules of the phase, open tasks and exit conditions. Entry point: call it before writing; when the exit conditions are met, call it again with the next phase. Each rule names the tools to use. To read a block use nucleo/catalog-get {name}, a rule topic nucleo/catalog-get {topic}; when the name is unknown use nucleo/docs-search; the index of blocks is nucleo/catalog-list.',
             'input_schema' => [
                 'type' => 'object',
                 'additionalProperties' => false,
                 'properties' => [
-                    'phase' => ['type' => 'integer', 'minimum' => 0, 'maximum' => GuideRules::LAST],
-                    'design' => ['type' => 'string', 'maxLength' => self::DESIGN_MAX],
+                    'phase' => ['type' => 'integer', 'minimum' => 0, 'maximum' => GuideRules::LAST, 'description' => 'Phase to read. Omitted: the first phase from 1 to 4 that the site does not satisfy, or 4 when all are satisfied. Phase 0 (the Nucleo model) is returned only on request.'],
+                    'design' => ['type' => 'string', 'maxLength' => self::DESIGN_MAX, 'description' => 'Path or name of the design file, written into the commands of the rules and tasks. The file is not read.'],
                 ],
             ],
             'output_schema' => [
@@ -59,7 +59,7 @@ final class Guide implements AbilityDefinition
                         ],
                     ],
                     'exit' => ['type' => 'array', 'items' => ['type' => 'string']],
-                    'next' => ['type' => ['string', 'null']],
+                    'next' => ['type' => ['string', 'null'], 'description' => 'CLI command of the next phase, "nucleo guide <n>": as a tool call, pass <n> as phase. Null at phase 4.'],
                 ],
             ],
             'meta' => [

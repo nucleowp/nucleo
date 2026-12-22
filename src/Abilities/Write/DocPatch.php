@@ -30,7 +30,7 @@ final class DocPatch implements AbilityDefinition
                 'properties' => [
                     'postId' => ['type' => 'integer', 'minimum' => 1],
                     'baseRevision' => ['type' => 'integer', 'minimum' => 0, 'description' => 'Revision read before the change.'],
-                    'ops' => ['type' => 'array', 'items' => ['type' => 'object'], 'description' => 'Operations applied in order.'],
+                    'ops' => ['type' => 'array', 'items' => ['type' => 'object'], 'description' => 'Operations applied in order, all or none. Each has "op" and its fields. By node id: set {id, path, value} (path with dots, such as content.text; value null removes the key; id and children cannot be set), insert {parent, node, index?} (node with new ids; without index it goes last), move {id, parent, index?}, remove {id}, duplicate {id}, wrap {ids, with} (sibling nodes in a new container; with needs type). JSON Patch (RFC 6902) also works: add, replace, test, copy, move with from, remove with path. An invalid operation returns patch_failed with its index, from 0.'],
                     'publish' => ['type' => 'boolean', 'default' => false],
                     'dryRun' => ['type' => 'boolean', 'default' => false],
                     'acknowledge' => [
