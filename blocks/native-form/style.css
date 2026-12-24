@@ -496,6 +496,11 @@
 	display: none;
 }
 
+/* Gruppo senza campi visibili: vince sulle griglie del gruppo, anche in linea. */
+.nc-native-form .nc-native-form__group[hidden] {
+	display: none !important;
+}
+
 /* Trappola per i bot: fuori schermo, ancora nel documento per chi usa un lettore. */
 .nc-native-form__hp {
 	position: absolute;

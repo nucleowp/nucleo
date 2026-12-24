@@ -571,7 +571,14 @@
 		});
 	}
 
+	// Gruppo senza nulla da mostrare: ogni elemento dopo la legend è nascosto o contiene solo un campo hidden.
+	function groupEmpty(items) {
+		return items.every((el) => el.tagName === 'LEGEND' || el.hidden
+			|| (el.children.length === 1 && el.children[0].type === 'hidden'));
+	}
+
 	const api = {
+		groupEmpty,
 		visibleSteps,
 		untouched,
 		progressStates,
@@ -619,6 +626,7 @@
 		const progress = Array.from(form.querySelectorAll('.nc-native-form__progress-item'));
 		const kinds = progress.map((item) => item.getAttribute('data-progress') || '');
 		const conditional = Array.from(form.querySelectorAll('[data-nc-when]'));
+		const groups = Array.from(form.querySelectorAll('.nc-native-form__group'));
 		const nav = form.querySelector('.nc-native-form__nav');
 		const back = form.querySelector('[data-action="back"]');
 		// Il testo del pulsante sta nello span .nc-native-form__button-label se c'è (con l'icona accanto), altrimenti nel pulsante.
@@ -742,6 +750,8 @@
 				wrap.hidden = !holds;
 				for (const c of wrap.querySelectorAll('input, select, textarea')) c.disabled = !holds;
 			}
+			// Un gruppo con tutti i campi nascosti sparisce con la sua legend, e la numerazione lo salta.
+			for (const group of groups) group.hidden = api.groupEmpty(Array.from(group.children));
 		}
 
 		// Precompila i campi vuoti e abilitati con i valori della verifica; mai password né il campo del codice.

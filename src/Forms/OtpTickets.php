@@ -9,7 +9,7 @@ defined('ABSPATH') || exit;
 use Nucleo\Support\AtomicCounter;
 
 /**
- * Codici OTP: ticket in transient con hash del codice, valori dell'invio e scadenza.
+ * Codici OTP: ticket in transient con hash del codice, valori dell'invio cifrati (SealedValues) e scadenza.
  * I tentativi e il consumo del ticket sono contatori atomici, non campi del transient: richieste in parallelo non li perdono.
  * Ticket "step": verifica del codice a metà modulo (confirm), poi prova di verifica usata una sola volta all'invio finale (redeem).
  */
@@ -40,8 +40,7 @@ final class OtpTickets
             'doc' => $submission->doc,
             'node' => $submission->config->node,
             'hash' => self::hash($code),
-            'values' => $submission->values,
-            'files' => $submission->files,
+            'sealed' => SealedValues::seal(['values' => $submission->values, 'files' => $submission->files], $ticket),
             'context' => $submission->context === null ? 0 : $submission->context->ID,
             'until' => time() + $ttl,
         ], $ttl);
@@ -146,10 +145,14 @@ final class OtpTickets
             return 'expired';
         }
         delete_transient($name);
+        $data = SealedValues::open($state['sealed'] ?? $state, $ticket);
+        if ($data === null) {
+            return 'expired';
+        }
 
         return [
-            'values' => is_array($state['values'] ?? null) ? $state['values'] : [],
-            'files' => is_array($state['files'] ?? null) ? $state['files'] : [],
+            'values' => is_array($data['values'] ?? null) ? $data['values'] : [],
+            'files' => is_array($data['files'] ?? null) ? $data['files'] : [],
             'context' => is_int($state['context'] ?? null) ? $state['context'] : 0,
         ];
     }
@@ -220,8 +223,7 @@ final class OtpTickets
             return;
         }
 
-        $state['vars'] = $vars;
-        $state['prefill'] = $prefill;
+        $state['sealed'] = SealedValues::seal(['vars' => $vars, 'prefill' => $prefill], $ticket);
         set_transient($name, $state, $remaining);
     }
 
@@ -237,10 +239,11 @@ final class OtpTickets
         if (!self::isStep($state, $doc, $node) || !self::sameSecret($state, $secret) || ($state['verified'] ?? null) !== true) {
             return $empty;
         }
+        $data = SealedValues::open($state['sealed'] ?? $state, $ticket) ?? [];
 
         return [
-            'vars' => is_array($state['vars'] ?? null) ? $state['vars'] : [],
-            'prefill' => is_array($state['prefill'] ?? null) ? $state['prefill'] : [],
+            'vars' => is_array($data['vars'] ?? null) ? $data['vars'] : [],
+            'prefill' => is_array($data['prefill'] ?? null) ? $data['prefill'] : [],
         ];
     }
 

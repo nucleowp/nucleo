@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.25
+Stable tag: 0.8.26
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,11 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.26 =
+
+* Improved: The form values that `nc/native-form` keeps for a few minutes, while waiting for the OTP code or after an error without JavaScript, are encrypted in the database. A copy of the database is not enough to read them. It applies to all forms, with no settings; attached files are not encrypted.
+* Fixed: In `nc/native-form` a group disappears, with its title, when `when` hides all its fields. The numbering of groups skips it.
 
 = 0.8.25 =
 

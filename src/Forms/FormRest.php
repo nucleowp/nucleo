@@ -701,7 +701,7 @@ final class FormRest
     private const FALLBACK_TTL = 600;
 
     /**
-     * Errori e valori inviati di un invio non valido senza JS, nel transient legato a documento e nodo. Restituisce il
+     * Errori e valori inviati di un invio non valido senza JS, cifrati nel transient legato a documento e nodo. Restituisce il
      * token per nc_back, o '' se la risposta è JSON. I valori di hidden, context, consent, password e file non tornano nel modulo.
      * @param array<string,mixed> $params
      * @param array<string,string> $errors
@@ -728,7 +728,7 @@ final class FormRest
         $token = wp_generate_password(32, false);
         set_transient(
             self::fallbackKey($doc, $config->node, $token),
-            ['errors' => $errors, 'values' => $values, 'message' => $message],
+            SealedValues::seal(['errors' => $errors, 'values' => $values, 'message' => $message], $token),
             self::FALLBACK_TTL,
         );
 
@@ -753,10 +753,10 @@ final class FormRest
             return null;
         }
         $key = self::fallbackKey($doc, $node, $token);
-        $data = get_transient($key);
+        $data = SealedValues::open(get_transient($key), $token);
         delete_transient($key);
 
-        return is_array($data) && is_array($data['errors'] ?? null) && is_array($data['values'] ?? null)
+        return $data !== null && is_array($data['errors'] ?? null) && is_array($data['values'] ?? null)
             ? [
                 'errors' => $data['errors'],
                 'values' => $data['values'],
