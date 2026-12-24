@@ -4,7 +4,7 @@ Tags: page builder, ai, mcp, mcp server, ai agent
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.8.24
+Stable tag: 0.8.25
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -122,6 +122,15 @@ All PHP and JavaScript of Nucleo ships unminified. The only minified files are t
 The font metrics in data/font-metrics.json come from @capsizecss/metrics 3.7.0 (MIT, https://github.com/seek-oss/capsize). The license is in data/LICENSE-capsize-metrics.txt.
 
 == Changelog ==
+
+= 0.8.25 =
+
+* New: Archives of terms, content types and authors and the posts page have a canonical link, even without `meta.seo`. From the second page on it points to the current page, with the pagination of `nc/collection` too. Filtered or sorted lists point to the archive without filters. The PHP filter `nucleo/canonical` changes or removes it.
+* Fixed: The WordPress sitemap leaves out every content whose page has `noindex`, also when it comes from a layout or from an expression; before, only `noindex: true` in the document counted.
+* Fixed: `og:url` on archives points to the current page; before, from the second page on, it always pointed to the first.
+* Fixed: `nucleo-layout-explain` recognizes the posts page as the blog with permalinks enabled too.
+* Fixed: Two Nucleo sites on the same MySQL server no longer postpone each other's recompilations.
+* Other: With Yoast SEO or Rank Math active, canonical, `og:url` and sitemap do not change.
 
 = 0.8.24 =
 

@@ -77,8 +77,11 @@ final class HeadMeta
         if ($description !== '') {
             printf('<meta property="og:description" content="%s">' . "\n", esc_attr($description));
         }
-        if ($target['url'] !== '') {
-            printf('<meta property="og:url" content="%s">' . "\n", esc_url($target['url']));
+        // Sugli archivi l'indirizzo del canonical, con la pagina corrente.
+        $canonical = is_singular() ? '' : Canonical::url();
+        $url = $canonical !== '' ? $canonical : $target['url'];
+        if ($url !== '') {
+            printf('<meta property="og:url" content="%s">' . "\n", esc_url($url));
         }
         echo '<meta property="og:type" content="website">' . "\n";
         if (esc_url($image) !== '') {

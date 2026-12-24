@@ -57,8 +57,14 @@ final class DocumentLock
     /** Nome del lock, unico per database e post (MySQL limita i nomi a 64 caratteri). */
     public static function name(int $postId): string
     {
+        return 'nucleo_doc_' . self::siteKey() . '_' . $postId;
+    }
+
+    /** Chiave del sito nei nomi dei lock: GET_LOCK vale per tutto il server MySQL, anche fra database diversi. */
+    public static function siteKey(): string
+    {
         global $wpdb;
 
-        return 'nucleo_doc_' . substr(md5((string) $wpdb->dbname . '|' . $wpdb->prefix), 0, 12) . '_' . $postId;
+        return substr(md5((string) $wpdb->dbname . '|' . $wpdb->prefix), 0, 12);
     }
 }

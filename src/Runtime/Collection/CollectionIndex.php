@@ -51,6 +51,34 @@ final class CollectionIndex
     }
 
     /**
+     * Pagina corrente delle collection della richiesta, dalla seconda in poi, per nome del parametro nell'URL.
+     * Vuoto con un filtro o un ordinamento attivo (la pagina 2 filtrata non è la pagina 2 della lista) e oltre l'ultima pagina.
+     * @return array<string,int>
+     */
+    public static function pageParams(): array
+    {
+        $params = [];
+        foreach (self::$slots as $prefix => $entry) {
+            $raw = $entry['data']['config'] ?? null;
+            $config = is_array($raw) ? CollectionConfig::fromArray($raw) : null;
+            if ($config === null) {
+                continue;
+            }
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- parametri pubblici della lista, in sola lettura, sanificati da pickParams.
+            $state = CollectionState::fromRequest($config, CollectionState::pickParams($config, $_GET));
+            if (!$state->isEmpty() || $state->sort !== null) {
+                return [];
+            }
+            if ($state->page >= 2 && $state->page <= (self::page($prefix)->pages ?? 0)) {
+                $params[$config->param('page')] = $state->page;
+            }
+        }
+        ksort($params);
+
+        return $params;
+    }
+
+    /**
      * Nomi vecchi (filters[].urlAliases) di un parametro condiviso (filters[].urlParam) nelle collection della richiesta.
      * @return list<string>
      */

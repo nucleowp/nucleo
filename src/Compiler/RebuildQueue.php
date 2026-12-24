@@ -7,6 +7,7 @@ namespace Nucleo\Compiler;
 defined('ABSPATH') || exit;
 
 use Nucleo\Services;
+use Nucleo\Storage\DocumentLock;
 
 /**
  * Coda di ricompilazione in background: id dei documenti da ricompilare, elaborati a lotti via WP-Cron.
@@ -19,11 +20,11 @@ final class RebuildQueue
     private const OPTION = 'nucleo_rebuild_queue';
     private const GENERATION_OPTION = 'nucleo_rebuild_gen';
     private const FAILED_OPTION = 'nucleo_rebuild_failed';
-    private const MUTEX = 'nucleo_rebuild_mutex';
+    public const MUTEX = 'nucleo_rebuild_mutex';
     private const MUTEX_SECONDS = 5;
     /** Attesa della riserva pianificata prima di ogni lotto del worker. */
     private const FALLBACK_SECONDS = 60;
-    private const WORKER_LOCK = 'nucleo_rebuild_worker';
+    public const WORKER_LOCK = 'nucleo_rebuild_worker';
     private const BUDGET_SECONDS = 20;
     private const MAX_ATTEMPTS = 3;
     private const BACKOFF_SECONDS = 30;
@@ -257,8 +258,9 @@ final class RebuildQueue
     {
         global $wpdb;
 
+        $name = self::lockName(self::MUTEX);
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lock di MySQL, non un dato da mettere in cache.
-        $got = (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', self::MUTEX, self::MUTEX_SECONDS)) === '1';
+        $got = (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, %d)', $name, self::MUTEX_SECONDS)) === '1';
         if (!$got && !$anyway) {
             return;
         }
@@ -267,9 +269,15 @@ final class RebuildQueue
         } finally {
             if ($got) {
                 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lock di MySQL.
-                $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::MUTEX));
+                $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $name));
             }
         }
+    }
+
+    /** Nome di MUTEX o WORKER_LOCK per questo sito: due siti sullo stesso server MySQL non si bloccano. */
+    public static function lockName(string $lock): string
+    {
+        return $lock . '_' . DocumentLock::siteKey();
     }
 
     /** Lock del worker, senza attesa: un secondo worker sulla stessa coda esce subito. */
@@ -278,7 +286,7 @@ final class RebuildQueue
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lock di MySQL, legato alla connessione.
-        return (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', self::WORKER_LOCK)) === '1';
+        return (string) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', self::lockName(self::WORKER_LOCK))) === '1';
     }
 
     private static function releaseWorkerLock(): void
@@ -286,7 +294,7 @@ final class RebuildQueue
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- lock di MySQL.
-        $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::WORKER_LOCK));
+        $wpdb->query($wpdb->prepare('SELECT RELEASE_LOCK(%s)', self::lockName(self::WORKER_LOCK)));
     }
 
     public static function register(): void

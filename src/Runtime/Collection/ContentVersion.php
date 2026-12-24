@@ -46,10 +46,10 @@ final class ContentVersion
         update_option(self::OPTION, self::get() + 1, true);
     }
 
-    /** Solo le meta dei post contano: chiavi senza "_", più _thumbnail_id. */
+    /** Solo le meta dei post contano: chiavi senza "_", più _thumbnail_id e _nucleo_page (layout scelto nella pagina). */
     public static function onMeta(mixed $metaIds, mixed $objectId, mixed $metaKey): void
     {
-        if (!is_string($metaKey) || ($metaKey !== '_thumbnail_id' && str_starts_with($metaKey, '_'))) {
+        if (!is_string($metaKey) || (!in_array($metaKey, ['_thumbnail_id', '_nucleo_page'], true) && str_starts_with($metaKey, '_'))) {
             return;
         }
         self::onPost($objectId);

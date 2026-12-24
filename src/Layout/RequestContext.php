@@ -32,10 +32,6 @@ final class RequestContext
         $isHome = rtrim($path, '/') === rtrim(home_url('/'), '/');
 
         $id = url_to_postid($url);
-        // La pagina Shop di WooCommerce è l'archivio di product, come in detect().
-        if ($id > 0 && function_exists('wc_get_page_id') && $id === (int) wc_get_page_id('shop')) {
-            return ['kind' => 'post_type_archive', 'type' => 'product'];
-        }
         if ($id === 0) {
             $archive = self::archiveFromQuery($url) ?? ($isHome ? null : self::archiveFromPath($path));
             if ($archive !== null) {
@@ -53,11 +49,29 @@ final class RequestContext
         }
 
         $post = get_post($id);
-        if (!$post instanceof \WP_Post) {
-            return ['kind' => 'other'];
+
+        return $post instanceof \WP_Post ? self::forPost($post) : ['kind' => 'other'];
+    }
+
+    /**
+     * Contesto della pagina pubblica di un post, come in detect(): la pagina Shop di WooCommerce è l'archivio di product,
+     * la pagina degli articoli è il blog.
+     *
+     * @return array<string,mixed>
+     */
+    public static function forPost(\WP_Post $post): array
+    {
+        $id = $post->ID;
+        if (function_exists('wc_get_page_id') && $id === (int) wc_get_page_id('shop')) {
+            return ['kind' => 'post_type_archive', 'type' => 'product'];
+        }
+        $static = get_option('show_on_front') === 'page';
+        $front = $static && $id === (int) get_option('page_on_front');
+        if ($static && !$front && $id === (int) get_option('page_for_posts')) {
+            return ['kind' => 'blog'];
         }
 
-        $context = self::singular($post, $id === $frontId);
+        $context = self::singular($post, $front);
 
         return $context;
     }
@@ -123,7 +137,8 @@ final class RequestContext
         foreach (get_post_types(['public' => true], 'names') as $type) {
             $link = get_post_type_archive_link($type);
             if (is_string($link) && trim((string) wp_parse_url($link, PHP_URL_PATH), '/') === trim($home . '/' . $path, '/')) {
-                return ['kind' => 'post_type_archive', 'type' => $type];
+                // Il link di post è la pagina degli articoli: per detect() è il blog.
+                return $type === 'post' ? ['kind' => 'blog'] : ['kind' => 'post_type_archive', 'type' => $type];
             }
         }
         foreach (get_taxonomies(['public' => true], 'objects') as $taxonomy) {

@@ -101,6 +101,7 @@ final class Frontend
         }
         if (!is_singular()) {
             self::layoutSeo();
+            \Nucleo\Seo\Canonical::register();
             return;
         }
         // Impostazioni Nucleo della pagina (larghezza, titolo nascosto, classi CSS): il filtro solo dove ci sono.
